@@ -145,6 +145,8 @@ public final class DatabaseReadQueue: @unchecked Sendable {
 	/// A series of database read actions grouped into a transaction
 	///
 	/// - parameter database: A `Database` used for database access within the block
+	///
+	/// - returns: The value to return from the transaction
 	public typealias ReadTransactionBlock<T> = @Sendable (_ database: Database) throws -> sending T
 
 	/// Performs a synchronous read transaction on the database.
@@ -260,6 +262,8 @@ extension Database {
 	/// A series of database read actions grouped into a read transaction
 	///
 	/// - parameter database: A `Database` used for database access within the block
+	///
+	/// - returns: The value to return from the transaction
 	public typealias ReadTransactionBlock<T> = (_ database: Database) throws -> T
 
 	/// Performs a read transaction on the database.
