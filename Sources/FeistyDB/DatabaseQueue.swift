@@ -244,6 +244,7 @@ public final class DatabaseQueue: @unchecked Sendable {
 		dispatchPrecondition(condition: .onQueue(queue))
 #endif
 		let savepointUUID = UUID().uuidString
+		let startedTransaction = database.isInAutocommitMode
 		try database.begin(savepoint: savepointUUID)
 		do {
 			let result = try block(database)
@@ -257,8 +258,14 @@ public final class DatabaseQueue: @unchecked Sendable {
 			return result
 		}
 		catch let error {
-			try? database.rollback(to: savepointUUID)
-			try? database.release(savepoint: savepointUUID)
+			do {
+				try database.rollback(to: savepointUUID)
+				try database.release(savepoint: savepointUUID)
+			} catch {
+				if startedTransaction && !database.isInAutocommitMode {
+					try? database.rollback()
+				}
+			}
 			throw error
 		}
 	}

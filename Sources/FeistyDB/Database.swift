@@ -535,6 +535,7 @@ extension Database {
 	/// - note: If an error occurs releasing the savepoint a rollback and release will be attempted and the error will be re-thrown
 	@discardableResult public func savepoint<T>(block: SavepointBlock<T>) throws -> SavepointResult<T> {
 		let savepointUUID = UUID().uuidString
+		let startedTransaction = isInAutocommitMode
 		try begin(savepoint: savepointUUID)
 		do {
 			let result = try block(self)
@@ -546,10 +547,15 @@ extension Database {
 				try release(savepoint: savepointUUID)
 			}
 			return result
-		}
-		catch let error {
-			try? rollback(to: savepointUUID)
-			try? release(savepoint: savepointUUID)
+		} catch let error {
+			do {
+				try rollback(to: savepointUUID)
+				try release(savepoint: savepointUUID)
+			} catch {
+				if startedTransaction && !isInAutocommitMode {
+					try? rollback()
+				}
+			}
 			throw error
 		}
 	}
