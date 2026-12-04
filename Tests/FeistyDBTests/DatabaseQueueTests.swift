@@ -60,6 +60,61 @@ final class DatabaseQueueTests: XCTestCase {
 		XCTAssertEqual(item.value, 42)
 	}
 
+	func testTransactionReturnsValue() throws {
+		let dbQueue = try DatabaseQueue(label: "test")
+		let result = try dbQueue.transaction { db in
+			try db.execute(sql: "create table t1(a);")
+			try db.execute(sql: "insert into t1(a) values (1), (2), (3);")
+			return .commit(db.changes)
+		}
+		XCTAssertEqual(result, .commit(3))
+		XCTAssertEqual(result.value, 3)
+		XCTAssertTrue(result.isCommitted)
+	}
+
+	func testTransactionReturnsNonSendable() async throws {
+		let dbQueue = try DatabaseQueue(label: "test")
+		let result = try await dbQueue.performTransaction { db in
+			let value: Int = try db.prepare(sql: "select 42;").front()
+			return .rollback(Item(value: value))
+		}
+		XCTAssertFalse(result.isCommitted)
+		XCTAssertEqual(result.value.value, 42)
+	}
+
+	func testQueueSavepointRollbackEndsTransaction() throws {
+		let dbQueue = try DatabaseQueue(label: "test")
+		try dbQueue.sync { db in try db.execute(sql: "create table t1(a);") }
+
+		let result = try dbQueue.savepoint { db in
+			try db.execute(sql: "insert into t1(a) values (1);")
+			return .rollback
+		}
+		XCTAssertFalse(result.isReleased)
+
+		let inAutocommit = try dbQueue.sync { db in db.isInAutocommitMode }
+		XCTAssertTrue(inAutocommit)
+		try dbQueue.transaction { _ in .commit }   // fails if the savepoint left a transaction open
+
+		let count: Int = try dbQueue.sync { db in try db.prepare(sql: "select count(*) from t1;").front() }
+		XCTAssertEqual(count, 0)
+	}
+
+	func testAsyncTransactionCompletionReceivesValue() async throws {
+		let dbQueue = try DatabaseQueue(label: "test")
+		let expectation = expectation(description: "completion called")
+
+		dbQueue.asyncTransaction({ db in
+			try db.execute(sql: "create table t1(a);")
+			return .commit("done")
+		}, completion: { result in
+			XCTAssertEqual(try? result.get(), .commit("done"))
+			expectation.fulfill()
+		})
+
+		await fulfillment(of: [expectation], timeout: 5)
+	}
+
 	/// Many concurrent `perform` calls must be serialized: each block's insert and
 	/// `lastInsertRowid` read happen without another block running in between.
 	func testConcurrentPerform() async throws {
