@@ -92,7 +92,7 @@ final class DatabaseQueueTests: XCTestCase {
 		}
 		XCTAssertFalse(result.isReleased)
 
-		let inAutocommit = try dbQueue.sync { db in db.isInAutocommitMode }
+		let inAutocommit = dbQueue.sync { db in db.isInAutocommitMode }
 		XCTAssertTrue(inAutocommit)
 		try dbQueue.transaction { _ in .commit }   // fails if the savepoint left a transaction open
 
