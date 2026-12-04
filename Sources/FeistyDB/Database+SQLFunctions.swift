@@ -141,9 +141,7 @@ extension Database {
 
 			do {
 				set_sqlite3_result(sqlite_context, value: try function_ptr.pointee(arguments))
-			}
-
-			catch let error {
+			} catch let error {
 				sqlite3_result_error(sqlite_context, "\(error)", -1)
 			}
 		}, nil, nil, { context in
@@ -205,9 +203,7 @@ extension Database {
 
 			do {
 				try function.step(arguments)
-			}
-
-			catch let error {
+			} catch let error {
 				sqlite3_result_error(sqlite_context, "\(error)", -1)
 			}
 		}, { sqlite_context in
@@ -217,9 +213,7 @@ extension Database {
 
 			do {
 				set_sqlite3_result(sqlite_context, value: try function.final())
-			}
-
-			catch let error {
+			} catch let error {
 				sqlite3_result_error(sqlite_context, "\(error)", -1)
 			}
 		}, { context in
@@ -294,9 +288,7 @@ extension Database {
 
 			do {
 				try function.step(arguments)
-			}
-
-			catch let error {
+			} catch let error {
 				sqlite3_result_error(sqlite_context, "\(error)", -1)
 			}
 		}, { sqlite_context in
@@ -306,9 +298,7 @@ extension Database {
 
 			do {
 				set_sqlite3_result(sqlite_context, value: try function.final())
-			}
-
-			catch let error {
+			} catch let error {
 				sqlite3_result_error(sqlite_context, "\(error)", -1)
 			}
 		}, { sqlite_context in
@@ -318,9 +308,7 @@ extension Database {
 
 			do {
 				set_sqlite3_result(sqlite_context, value: try function.value())
-			}
-
-			catch let error {
+			} catch let error {
 				sqlite3_result_error(sqlite_context, "\(error)", -1)
 			}
 		}, { sqlite_context, argc, argv in
@@ -333,9 +321,7 @@ extension Database {
 
 			do {
 				try function.inverse(arguments)
-			}
-
-			catch let error {
+			} catch let error {
 				sqlite3_result_error(sqlite_context, "\(error)", -1)
 			}
 		}, { context in

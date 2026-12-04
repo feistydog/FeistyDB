@@ -137,9 +137,7 @@ extension Database {
 			do {
 				let creator = Unmanaged<FTS5TokenizerCreator>.fromOpaque(UnsafeRawPointer(user_data.unsafelyUnwrapped)).takeUnretainedValue()
 				tokenizer = try creator.construct(arguments)
-			}
-
-			catch let error {
+			} catch let error {
 				os_log("Error constructing FTS5 tokenizer: %{public}@", type: .info, error.localizedDescription)
 				return SQLITE_ERROR
 			}
@@ -183,9 +181,7 @@ extension Database {
 					guard result == SQLITE_OK else {
 						return result
 					}
-				}
-
-				catch {
+				} catch {
 					// The token was too large to fit in buf
 					guard let token = tokenizer.currentToken() else {
 						continue

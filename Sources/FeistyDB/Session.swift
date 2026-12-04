@@ -597,9 +597,7 @@ extension Database {
 					default:
 						preconditionFailure("Unexpected conflict type")
 					}
-				}
-
-				catch let error {
+				} catch let error {
 					os_log("Error processing changeset conflict: %{public}@", type: .info, (error as? SQLiteError)?.description ?? error.localizedDescription)
 					return SQLITE_CHANGESET_ABORT
 				}

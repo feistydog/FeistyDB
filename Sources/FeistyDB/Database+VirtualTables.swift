@@ -347,16 +347,12 @@ func xDestroy(_ pVTab: UnsafeMutablePointer<sqlite3_vtab>?) -> Int32 {
 		let virtualTable = Unmanaged<AnyObject>.fromOpaque(UnsafeRawPointer(vtab.pointee.virtual_table_module_ptr.unsafelyUnwrapped)).takeUnretainedValue() as! VirtualTableModule
 		do {
 			try virtualTable.destroy()
-		}
-
-		catch let error as SQLiteError {
+		} catch let error as SQLiteError {
 			os_log("Error in destroy(): %{public}@", type: .info, error.description)
 			sqlite3_free(vtab.pointee.base.zErrMsg)
 			vtab.pointee.base.zErrMsg = csqlite_sqlite3_strdup(error.message)
 			return error.code.code
-		}
-
-		catch let error {
+		} catch let error {
 			os_log("Error in destroy(): %{public}@", type: .info, error.localizedDescription)
 			sqlite3_free(vtab.pointee.base.zErrMsg)
 			vtab.pointee.base.zErrMsg = csqlite_sqlite3_strdup(error.localizedDescription)
@@ -385,15 +381,11 @@ func init_vtab(_ db: OpaquePointer?, _ pAux: UnsafeMutableRawPointer?, _ argc: I
 	do {
 		let clientData = Unmanaged<Database.VirtualTableModuleClientData>.fromOpaque(UnsafeRawPointer(pAux.unsafelyUnwrapped)).takeUnretainedValue()
 		virtualTable = try clientData.construct(arguments, create)
-	}
-
-	catch let error as SQLiteError {
+	} catch let error as SQLiteError {
 		os_log("Error connecting to virtual table module: %{public}@", type: .info, error.description)
 		pzErr.unsafelyUnwrapped.pointee = csqlite_sqlite3_strdup(error.message)
 		return error.code.code
-	}
-
-	catch let error {
+	} catch let error {
 		os_log("Error connecting to virtual table module: %{public}@", type: .info, error.localizedDescription)
 		pzErr.unsafelyUnwrapped.pointee = csqlite_sqlite3_strdup(error.localizedDescription)
 		return SQLITE_ERROR
@@ -448,16 +440,12 @@ func xBestIndex(_ pVTab: UnsafeMutablePointer<sqlite3_vtab>?, _ pIdxInfo: Unsafe
 			case .ok: 			return SQLITE_OK
 			case .constraint: 	return SQLITE_CONSTRAINT
 			}
-		}
-
-		catch let error as SQLiteError {
+		} catch let error as SQLiteError {
 			os_log("Error in bestIndex(): %{public}@", type: .info, error.description)
 			sqlite3_free(vtab.pointee.base.zErrMsg)
 			vtab.pointee.base.zErrMsg = csqlite_sqlite3_strdup(error.message)
 			return error.code.code
-		}
-
-		catch let error {
+		} catch let error {
 			os_log("Error in bestIndex(): %{public}@", type: .info, error.localizedDescription)
 			sqlite3_free(vtab.pointee.base.zErrMsg)
 			vtab.pointee.base.zErrMsg = csqlite_sqlite3_strdup(error.localizedDescription)
@@ -473,16 +461,12 @@ func xOpen(_ pVTab: UnsafeMutablePointer<sqlite3_vtab>?, _ ppCursor: UnsafeMutab
 		let cursor: VirtualTableCursor
 		do {
 			cursor = try virtualTable.openCursor()
-		}
-
-		catch let error as SQLiteError {
+		} catch let error as SQLiteError {
 			os_log("Error in openCursor(): %{public}@", type: .info, error.description)
 			sqlite3_free(vtab.pointee.base.zErrMsg)
 			vtab.pointee.base.zErrMsg = csqlite_sqlite3_strdup(error.message)
 			return error.code.code
-		}
-
-		catch let error {
+		} catch let error {
 			os_log("Error in openCursor(): %{public}@", type: .info, error.localizedDescription)
 			sqlite3_free(vtab.pointee.base.zErrMsg)
 			vtab.pointee.base.zErrMsg = csqlite_sqlite3_strdup(error.localizedDescription)
@@ -530,16 +514,12 @@ func xFilter(_ pCursor: UnsafeMutablePointer<sqlite3_vtab_cursor>?, _ idxNum: In
 		do {
 			try cursor.filter(arguments, indexNumber: idxNum, indexName: name)
 			return SQLITE_OK
-		}
-
-		catch let error as SQLiteError {
+		} catch let error as SQLiteError {
 			os_log("Error in filter(): %{public}@", type: .info, error.description)
 			sqlite3_free(curs.pointee.base.pVtab.pointee.zErrMsg)
 			curs.pointee.base.pVtab.pointee.zErrMsg = csqlite_sqlite3_strdup(error.message)
 			return error.code.code
-		}
-
-		catch let error {
+		} catch let error {
 			os_log("Error in filter(): %{public}@", type: .info, error.localizedDescription)
 			sqlite3_free(curs.pointee.base.pVtab.pointee.zErrMsg)
 			curs.pointee.base.pVtab.pointee.zErrMsg = csqlite_sqlite3_strdup(error.localizedDescription)
@@ -554,16 +534,12 @@ func xNext(_ pCursor: UnsafeMutablePointer<sqlite3_vtab_cursor>?) -> Int32 {
 		do {
 			try cursor.next()
 			return SQLITE_OK
-		}
-
-		catch let error as SQLiteError {
+		} catch let error as SQLiteError {
 			os_log("Error in next(): %{public}@", type: .info, error.description)
 			sqlite3_free(curs.pointee.base.pVtab.pointee.zErrMsg)
 			curs.pointee.base.pVtab.pointee.zErrMsg = csqlite_sqlite3_strdup(error.message)
 			return error.code.code
-		}
-
-		catch let error {
+		} catch let error {
 			os_log("Error in next(): %{public}@", type: .info, error.localizedDescription)
 			sqlite3_free(curs.pointee.base.pVtab.pointee.zErrMsg)
 			curs.pointee.base.pVtab.pointee.zErrMsg = csqlite_sqlite3_strdup(error.localizedDescription)
@@ -586,16 +562,12 @@ func xColumn(_ pCursor: UnsafeMutablePointer<sqlite3_vtab_cursor>?, _ pCtx: Opaq
 			let value = try cursor.column(i)
 			set_sqlite3_result(pCtx, value: value)
 			return SQLITE_OK
-		}
-
-		catch let error as SQLiteError {
+		} catch let error as SQLiteError {
 			os_log("Error in column(%i): %{public}@", type: .info, i, error.description)
 			sqlite3_free(curs.pointee.base.pVtab.pointee.zErrMsg)
 			curs.pointee.base.pVtab.pointee.zErrMsg = csqlite_sqlite3_strdup(error.message)
 			return error.code.code
-		}
-
-		catch let error {
+		} catch let error {
 			os_log("Error in column(%i): %{public}@", type: .info, i, error.localizedDescription)
 			sqlite3_free(curs.pointee.base.pVtab.pointee.zErrMsg)
 			curs.pointee.base.pVtab.pointee.zErrMsg = csqlite_sqlite3_strdup(error.localizedDescription)
@@ -611,16 +583,12 @@ func xRowid(_ pCursor: UnsafeMutablePointer<sqlite3_vtab_cursor>?, _ pRowid: Uns
 			let rowid = try cursor.rowid()
 			pRowid.unsafelyUnwrapped.pointee = rowid
 			return SQLITE_OK
-		}
-
-		catch let error as SQLiteError {
+		} catch let error as SQLiteError {
 			os_log("Error in rowid(): %{public}@", type: .info, error.description)
 			sqlite3_free(curs.pointee.base.pVtab.pointee.zErrMsg)
 			curs.pointee.base.pVtab.pointee.zErrMsg = csqlite_sqlite3_strdup(error.message)
 			return error.code.code
-		}
-
-		catch let error {
+		} catch let error {
 			os_log("Error in rowid(): %{public}@", type: .info, error.localizedDescription)
 			sqlite3_free(curs.pointee.base.pVtab.pointee.zErrMsg)
 			curs.pointee.base.pVtab.pointee.zErrMsg = csqlite_sqlite3_strdup(error.localizedDescription)
