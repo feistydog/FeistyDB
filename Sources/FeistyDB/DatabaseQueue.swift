@@ -191,9 +191,9 @@ public final class DatabaseQueue: @unchecked Sendable {
 				try database.rollback()
 			}
 			return result
-		} catch {
+		} catch let error {
 			if !database.isInAutocommitMode {
-				try database.rollback()
+				try? database.rollback()
 			}
 			throw error
 		}

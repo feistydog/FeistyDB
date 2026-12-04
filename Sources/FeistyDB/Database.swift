@@ -435,7 +435,7 @@ extension Database {
 		}
 		catch let error {
 			if !isInAutocommitMode {
-				try rollback()
+				try? rollback()
 			}
 			throw error
 		}
