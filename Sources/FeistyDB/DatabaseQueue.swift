@@ -324,7 +324,7 @@ extension DatabaseQueue {
 	/// - parameter type: The type of transaction to perform
 	/// - parameter block: A closure performing the database operation
 	///
-	/// - throws: Any error thrown in `block`.
+	/// - throws: Any error thrown in `block` or an error if the transaction could not be started, rolled back, or committed
 	///
 	/// - returns: The result of the transaction.
 	@discardableResult public func performTransaction<T>(type: Database.TransactionType = .deferred, _ block: @escaping TransactionBlock<T>) async throws -> sending Database.TransactionResult<T> {
@@ -335,7 +335,7 @@ extension DatabaseQueue {
 	///
 	/// - parameter block: A closure performing the database operation
 	///
-	/// - throws: Any error thrown in `block`.
+	/// - throws: Any error thrown in `block` or an error if the savepoint could not be started, rolled back, or released
 	///
 	/// - returns: The result of the savepoint.
 	@discardableResult public func performSavepoint<T>(block: @escaping SavepointBlock<T>) async throws -> sending Database.SavepointResult<T> {
