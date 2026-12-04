@@ -255,8 +255,7 @@ public final class DatabaseQueue: @unchecked Sendable {
 				try database.rollbackSavepoint(savepointUUID, startedTransaction: startedTransaction)
 			}
 			return result
-		}
-		catch let error {
+		} catch let error {
 			try? database.rollbackSavepoint(savepointUUID, startedTransaction: startedTransaction)
 			throw error
 		}
