@@ -262,7 +262,7 @@ class FeistyDBTests: XCTestCase {
 		let count: Int = try db.prepare(sql: "select count(*) from t1;").front()
 		XCTAssertEqual(count, 0)
 	}
-	
+
 	func testIteration2() {
 		let db = try! Database()
 
