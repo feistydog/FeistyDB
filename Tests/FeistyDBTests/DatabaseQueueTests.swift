@@ -33,8 +33,8 @@ final class DatabaseQueueTests: XCTestCase {
 		requireSendable(DatabaseQueue.self)
 		requireSendable(DatabaseReadQueue.self)
 		requireSendable(DatabaseValue.self)
-		requireSendable(Database.TransactionCompletion.self)
-		requireSendable(Database.SavepointCompletion.self)
+		requireSendable(Database.TransactionResult<Int>.self)
+		requireSendable(Database.SavepointResult<Int>.self)
 	}
 
 	final class Item {   // deliberately not Sendable
@@ -142,23 +142,23 @@ final class DatabaseQueueTests: XCTestCase {
 		}
 
 		// Commit
-		var completion = try await dbQueue.performTransaction { db in
+		var result = try await dbQueue.performTransaction { db in
 			try db.execute(sql: "insert into t1(a) values (1);")
 			return .commit
 		}
-		XCTAssertEqual(completion, .commit)
+		XCTAssertTrue(result.isCommitted)
 
 		// Explicit rollback
-		completion = try await dbQueue.performTransaction { db in
+		result = try await dbQueue.performTransaction { db in
 			try db.execute(sql: "insert into t1(a) values (2);")
 			return .rollback
 		}
-		XCTAssertEqual(completion, .rollback)
+		XCTAssertFalse(result.isCommitted)
 
 		// Thrown error rolls back and is rethrown
 		struct TestError: Swift.Error {}
 		do {
-			try await dbQueue.performTransaction { db in
+			try await dbQueue.performTransaction { db -> Database.TransactionResult<Void> in
 				try db.execute(sql: "insert into t1(a) values (3);")
 				throw TestError()
 			}
