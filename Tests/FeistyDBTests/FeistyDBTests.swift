@@ -231,6 +231,17 @@ class FeistyDBTests: XCTestCase {
 		XCTAssertEqual(count, rowCount)
 	}
 
+	func testSavepointRollbackEndsTransaction() throws {
+		let db = try Database()
+		try db.execute(sql: "create table t1(a);")
+		try db.savepoint { db in
+			try db.execute(sql: "insert into t1(a) values (1);")
+			return .rollback
+		}
+		XCTAssertTrue(db.isInAutocommitMode)
+		try db.transaction { _ in .commit }
+	}
+
 	func testIteration2() {
 		let db = try! Database()
 
