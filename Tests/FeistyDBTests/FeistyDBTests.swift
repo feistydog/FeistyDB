@@ -241,6 +241,28 @@ class FeistyDBTests: XCTestCase {
 		try db.transaction { _ in .commit }
 	}
 
+	func testSavepointRollbackDoesNotInvokeCommitHook() throws {
+		let db = try Database()
+		try db.execute(sql: "create table t1(a);")
+		db.setCommitHook { false }
+
+		try db.savepoint { db in
+			try db.execute(sql: "insert into t1(a) values (1);")
+			return .rollback
+		}
+		XCTAssertTrue(db.isInAutocommitMode)
+
+		XCTAssertThrowsError(try db.savepoint { db in
+			try db.execute(sql: "insert into t1(a) values (2);")
+			return .release
+		})
+		XCTAssertTrue(db.isInAutocommitMode)
+
+		db.removeCommitHook()
+		let count: Int = try db.prepare(sql: "select count(*) from t1;").front()
+		XCTAssertEqual(count, 0)
+	}
+	
 	func testIteration2() {
 		let db = try! Database()
 

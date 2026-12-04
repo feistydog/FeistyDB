@@ -252,20 +252,12 @@ public final class DatabaseQueue: @unchecked Sendable {
 			case .release:
 				try database.release(savepoint: savepointUUID)
 			case .rollback:
-				try database.rollback(to: savepointUUID)
-				try database.release(savepoint: savepointUUID)
+				try database.rollbackSavepoint(savepointUUID, startedTransaction: startedTransaction)
 			}
 			return result
 		}
 		catch let error {
-			do {
-				try database.rollback(to: savepointUUID)
-				try database.release(savepoint: savepointUUID)
-			} catch {
-				if startedTransaction && !database.isInAutocommitMode {
-					try? database.rollback()
-				}
-			}
+			try? database.rollbackSavepoint(savepointUUID, startedTransaction: startedTransaction)
 			throw error
 		}
 	}

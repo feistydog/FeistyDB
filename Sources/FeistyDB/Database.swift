@@ -542,20 +542,28 @@ extension Database {
 			case .release:
 				try release(savepoint: savepointUUID)
 			case .rollback:
-				try rollback(to: savepointUUID)
-				try release(savepoint: savepointUUID)
+				try rollbackSavepoint(savepointUUID, startedTransaction: startedTransaction)
 			}
 			return result
 		} catch let error {
-			do {
-				try rollback(to: savepointUUID)
-				try release(savepoint: savepointUUID)
-			} catch {
-				if startedTransaction && !isInAutocommitMode {
-					try? rollback()
-				}
-			}
+			try? rollbackSavepoint(savepointUUID, startedTransaction: startedTransaction)
 			throw error
+		}
+	}
+
+	/// Rolls back a savepoint's changes and removes the savepoint.
+	///
+	/// - parameter name: The name of the savepoint
+	/// - parameter startedTransaction: `true` if the savepoint began the current transaction
+	func rollbackSavepoint(_ name: String, startedTransaction: Bool) throws {
+		if startedTransaction {
+			// The transaction may already have ended, e.g. if SQLite rolled it back automatically after an error
+			if !isInAutocommitMode {
+				try rollback()
+			}
+		} else {
+			try rollback(to: name)
+			try release(savepoint: name)
 		}
 	}
 }
