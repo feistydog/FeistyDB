@@ -116,7 +116,7 @@ public final class DatabaseReadQueue: @unchecked Sendable {
 	/// - parameter block: A closure performing the database operation
 	/// - parameter database: A `Database` used for database access within `block`
 	/// - parameter completion: A closure called with the result of the operation.
-	public func async<T: Sendable>(group: DispatchGroup? = nil, qos: DispatchQoS = .default, block: @escaping DatabaseBlock<T>, completion: @escaping CompletionHandler<T>) {
+	public func async<T>(group: DispatchGroup? = nil, qos: DispatchQoS = .default, block: @escaping DatabaseBlock<T>, completion: @escaping CompletionHandler<T>) {
 		queue.async(group: group, qos: qos) {
 			do {
 				let result = try block(self.database)
@@ -145,7 +145,9 @@ public final class DatabaseReadQueue: @unchecked Sendable {
 	/// A series of database read actions grouped into a transaction
 	///
 	/// - parameter database: A `Database` used for database access within the block
-	public typealias ReadTransactionBlock = @Sendable (_ database: Database) throws -> Void
+	///
+	/// - returns: The value to return from the transaction
+	public typealias ReadTransactionBlock<T> = @Sendable (_ database: Database) throws -> sending T
 
 	/// Performs a synchronous read transaction on the database.
 	///
@@ -153,11 +155,11 @@ public final class DatabaseReadQueue: @unchecked Sendable {
 	///
 	/// - throws: Any error thrown in `block` or an error if the transaction could not be started or rolled back.
 	///
+	/// - returns: The result of the transaction.
+	///
 	/// - note: If `block` throws an error the transaction will be rolled back and the error will be re-thrown.
-	public func readTransaction(_ block: ReadTransactionBlock) throws {
-		try queue.sync {
-			try database.readTransaction(block)
-		}
+	public func readTransaction<T>(_ block: ReadTransactionBlock<T>) throws -> sending T {
+		try queue.sync { try runReadTransaction(block) }
 	}
 
 	/// Submits an asynchronous read transaction to the database queue.
@@ -165,15 +167,34 @@ public final class DatabaseReadQueue: @unchecked Sendable {
 	/// - parameter group: An optional `DispatchGroup` with which to associate `block`
 	/// - parameter qos: The quality of service for `block`
 	/// - parameter block: A closure performing the database operation
-	/// - parameter completion: A closure called with the result of the read transaction.
-	public func asyncReadTransaction(group: DispatchGroup? = nil, qos: DispatchQoS = .default, _ block: @escaping ReadTransactionBlock, completion: @escaping CompletionHandler<Void>) {
+	/// - parameter completion: A closure called with the result of the transaction.
+	public func asyncReadTransaction<T>(group: DispatchGroup? = nil, qos: DispatchQoS = .default, _ block: @escaping ReadTransactionBlock<T>, completion: @escaping CompletionHandler<T>) {
 		queue.async(group: group, qos: qos) {
 			do {
-				try self.database.readTransaction(block)
-				completion(.success(()))
+				let result = try self.runReadTransaction(block)
+				completion(.success(result))
 			} catch let error {
 				completion(.failure(error))
 			}
+		}
+	}
+
+	/// Runs a read transaction
+	/// - Important: Must be called on ``queue``
+	private func runReadTransaction<T>(_ block: ReadTransactionBlock<T>) throws -> sending T {
+#if DEBUG
+		dispatchPrecondition(condition: .onQueue(queue))
+#endif
+		try database.begin(type: .deferred)
+		do {
+			let result = try block(database)
+			try database.rollback()
+			return result
+		} catch let error {
+			if !database.isInAutocommitMode {
+				try? database.rollback()
+			}
+			throw error
 		}
 	}
 }
@@ -241,7 +262,9 @@ extension Database {
 	/// A series of database read actions grouped into a read transaction
 	///
 	/// - parameter database: A `Database` used for database access within the block
-	public typealias ReadTransactionBlock = (_ database: Database) throws -> Void
+	///
+	/// - returns: The value to return from the transaction
+	public typealias ReadTransactionBlock<T> = (_ database: Database) throws -> T
 
 	/// Performs a read transaction on the database.
 	///
@@ -249,15 +272,18 @@ extension Database {
 	///
 	/// - throws: Any error thrown in `block` or an error if the transaction could not be started or rolled back.
 	///
+	/// - returns: The result of the transaction.
+	///
 	/// - note: If `block` throws an error the transaction will be rolled back and the error will be re-thrown.
-	public func readTransaction(_ block: ReadTransactionBlock) throws {
+	public func readTransaction<T>(_ block: ReadTransactionBlock<T>) throws -> T {
 		try begin(type: .deferred)
 		do {
-			try block(self)
+			let result = try block(self)
 			try rollback()
+			return result
 		} catch let error {
 			if !isInAutocommitMode {
-				try rollback()
+				try? rollback()
 			}
 			throw error
 		}
@@ -285,13 +311,14 @@ extension DatabaseReadQueue {
 		}
 	}
 
-	/// Performs an asynchronous transaction on the database.
+	/// Performs an asynchronous read transaction on the database.
 	///
-	/// - parameter type: The type of transaction to perform
 	/// - parameter block: A closure performing the database operation
 	///
-	/// - throws: Any error thrown in `block`.
-	public func performReadTransaction(block: @escaping ReadTransactionBlock) async throws -> Void {
-		try await perform { try $0.readTransaction(block) }
+	/// - throws: Any error thrown in `block` or an error if the transaction could not be started or rolled back.
+	///
+	/// - returns: The result of the transaction.
+	public func performReadTransaction<T>(block: @escaping ReadTransactionBlock<T>) async throws -> sending T {
+		try await perform { _ in try self.runReadTransaction(block) }
 	}
 }

@@ -33,8 +33,8 @@ final class DatabaseQueueTests: XCTestCase {
 		requireSendable(DatabaseQueue.self)
 		requireSendable(DatabaseReadQueue.self)
 		requireSendable(DatabaseValue.self)
-		requireSendable(Database.TransactionCompletion.self)
-		requireSendable(Database.SavepointCompletion.self)
+		requireSendable(Database.TransactionResult<Int>.self)
+		requireSendable(Database.SavepointResult<Int>.self)
 	}
 
 	final class Item {   // deliberately not Sendable
@@ -58,6 +58,61 @@ final class DatabaseQueueTests: XCTestCase {
 			return Item(value: value)
 		}
 		XCTAssertEqual(item.value, 42)
+	}
+
+	func testTransactionReturnsValue() throws {
+		let dbQueue = try DatabaseQueue(label: "test")
+		let result = try dbQueue.transaction { db in
+			try db.execute(sql: "create table t1(a);")
+			try db.execute(sql: "insert into t1(a) values (1), (2), (3);")
+			return .commit(db.changes)
+		}
+		XCTAssertEqual(result, .commit(3))
+		XCTAssertEqual(result.value, 3)
+		XCTAssertTrue(result.isCommitted)
+	}
+
+	func testTransactionReturnsNonSendable() async throws {
+		let dbQueue = try DatabaseQueue(label: "test")
+		let result = try await dbQueue.performTransaction { db in
+			let value: Int = try db.prepare(sql: "select 42;").front()
+			return .rollback(Item(value: value))
+		}
+		XCTAssertFalse(result.isCommitted)
+		XCTAssertEqual(result.value.value, 42)
+	}
+
+	func testQueueSavepointRollbackEndsTransaction() throws {
+		let dbQueue = try DatabaseQueue(label: "test")
+		try dbQueue.sync { db in try db.execute(sql: "create table t1(a);") }
+
+		let result = try dbQueue.savepoint { db in
+			try db.execute(sql: "insert into t1(a) values (1);")
+			return .rollback
+		}
+		XCTAssertFalse(result.isReleased)
+
+		let inAutocommit = dbQueue.sync { db in db.isInAutocommitMode }
+		XCTAssertTrue(inAutocommit)
+		try dbQueue.transaction { _ in .commit }   // fails if the savepoint left a transaction open
+
+		let count: Int = try dbQueue.sync { db in try db.prepare(sql: "select count(*) from t1;").front() }
+		XCTAssertEqual(count, 0)
+	}
+
+	func testAsyncTransactionCompletionReceivesValue() async throws {
+		let dbQueue = try DatabaseQueue(label: "test")
+		let expectation = expectation(description: "completion called")
+
+		dbQueue.asyncTransaction({ db in
+			try db.execute(sql: "create table t1(a);")
+			return .commit("done")
+		}, completion: { result in
+			XCTAssertEqual(try? result.get(), .commit("done"))
+			expectation.fulfill()
+		})
+
+		await fulfillment(of: [expectation], timeout: 5)
 	}
 
 	/// Many concurrent `perform` calls must be serialized: each block's insert and
@@ -142,23 +197,23 @@ final class DatabaseQueueTests: XCTestCase {
 		}
 
 		// Commit
-		var completion = try await dbQueue.performTransaction { db in
+		var result = try await dbQueue.performTransaction { db in
 			try db.execute(sql: "insert into t1(a) values (1);")
 			return .commit
 		}
-		XCTAssertEqual(completion, .commit)
+		XCTAssertTrue(result.isCommitted)
 
 		// Explicit rollback
-		completion = try await dbQueue.performTransaction { db in
+		result = try await dbQueue.performTransaction { db in
 			try db.execute(sql: "insert into t1(a) values (2);")
 			return .rollback
 		}
-		XCTAssertEqual(completion, .rollback)
+		XCTAssertFalse(result.isCommitted)
 
 		// Thrown error rolls back and is rethrown
 		struct TestError: Swift.Error {}
 		do {
-			try await dbQueue.performTransaction { db in
+			try await dbQueue.performTransaction { db -> Database.TransactionResult<Void> in
 				try db.execute(sql: "insert into t1(a) values (3);")
 				throw TestError()
 			}
@@ -240,10 +295,36 @@ final class DatabaseQueueTests: XCTestCase {
 
 		// After all writes, every read queue sees all rows
 		for readQueue in readQueues {
-			try await readQueue.performReadTransaction { db in
-				let count: Int = try db.prepare(sql: "select count(*) from t1;").front()
-				XCTAssertEqual(count, batchCount * batchSize)
+			let count: Int = try await readQueue.performReadTransaction { db in
+				try db.prepare(sql: "select count(*) from t1;").front()
 			}
+			XCTAssertEqual(count, batchCount * batchSize)
 		}
+	}
+
+	func testQueueSavepointRollbackDoesNotInvokeCommitHook() throws {
+		let dbQueue = try DatabaseQueue(label: "test")
+		try dbQueue.sync { db in
+			try db.execute(sql: "create table t1(a);")
+			db.setCommitHook { false }
+		}
+
+		try dbQueue.savepoint { db in
+			try db.execute(sql: "insert into t1(a) values (1);")
+			return .rollback
+		}
+		XCTAssertTrue(dbQueue.sync { $0.isInAutocommitMode })
+
+		XCTAssertThrowsError(try dbQueue.savepoint { db in
+			try db.execute(sql: "insert into t1(a) values (2);")
+			return .release
+		})
+		XCTAssertTrue(dbQueue.sync { $0.isInAutocommitMode })
+
+		let count: Int = try dbQueue.sync { db in
+			db.removeCommitHook()
+			return try db.prepare(sql: "select count(*) from t1;").front()
+		}
+		XCTAssertEqual(count, 0)
 	}
 }

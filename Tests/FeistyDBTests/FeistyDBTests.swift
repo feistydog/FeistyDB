@@ -126,8 +126,7 @@ class FeistyDBTests: XCTestCase {
 					// Verify that the file no longer exists after the deletion.
 					XCTAssertFalse(fileManager.fileExists(atPath: fileURL.path))
 				}
-			}
-			catch {
+			} catch {
 				// Treat any errors during file deletion as a test failure.
 				XCTFail("Error while deleting temporary file: \(error)")
 			}
@@ -229,6 +228,39 @@ class FeistyDBTests: XCTestCase {
 		}
 
 		XCTAssertEqual(count, rowCount)
+	}
+
+	func testSavepointRollbackEndsTransaction() throws {
+		let db = try Database()
+		try db.execute(sql: "create table t1(a);")
+		try db.savepoint { db in
+			try db.execute(sql: "insert into t1(a) values (1);")
+			return .rollback
+		}
+		XCTAssertTrue(db.isInAutocommitMode)
+		try db.transaction { _ in .commit }
+	}
+
+	func testSavepointRollbackDoesNotInvokeCommitHook() throws {
+		let db = try Database()
+		try db.execute(sql: "create table t1(a);")
+		db.setCommitHook { false }
+
+		try db.savepoint { db in
+			try db.execute(sql: "insert into t1(a) values (1);")
+			return .rollback
+		}
+		XCTAssertTrue(db.isInAutocommitMode)
+
+		XCTAssertThrowsError(try db.savepoint { db in
+			try db.execute(sql: "insert into t1(a) values (2);")
+			return .release
+		})
+		XCTAssertTrue(db.isInAutocommitMode)
+
+		db.removeCommitHook()
+		let count: Int = try db.prepare(sql: "select count(*) from t1;").front()
+		XCTAssertEqual(count, 0)
 	}
 
 	func testIteration2() {
@@ -949,8 +981,7 @@ class FeistyDBTests: XCTestCase {
 
 			do {
 				XCTAssertThrowsError(try change.oldValue(at: 0))
-			}
-			catch {}
+			} catch {}
 		}
 		try! db.execute(sql: "insert into t1(a) values (?);", parameterValues: ["skeleton"])
 
@@ -988,8 +1019,7 @@ class FeistyDBTests: XCTestCase {
 
 			do {
 				XCTAssertThrowsError(try change.newValue(at: 0))
-			}
-			catch {}
+			} catch {}
 		}
 		try! db.execute(sql: "delete from t1 where a='beta';")
 

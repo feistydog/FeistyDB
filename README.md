@@ -181,7 +181,7 @@ let result = try db.transaction { db in
     // Do something with `db`
     return .commit
 }
-// Result is either `.commit`. or `.rollback`
+// Result is either `.commit(value)` or `.rollback(value)`
 ```
 
 Database transactions may also be performed asynchronously using `DatabaseQueue`.
