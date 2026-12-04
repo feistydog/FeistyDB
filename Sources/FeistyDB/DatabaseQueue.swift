@@ -138,7 +138,7 @@ public final class DatabaseQueue: @unchecked Sendable {
 	///
 	/// - parameter database: A `Database` used for database access within the block
 	///
-	/// - returns: `.commit` if the transaction should be committed or `.rollback` if the transaction should be rolled back
+	/// - returns: `.commit(value)` to commit the transaction or `.rollback(value)` to roll the transaction back
 	public typealias TransactionBlock<T> = @Sendable (_ database: Database) throws -> sending Database.TransactionResult<T>
 
 	/// Performs a synchronous transaction on the database.
@@ -203,7 +203,7 @@ public final class DatabaseQueue: @unchecked Sendable {
 	///
 	/// - parameter database: A `Database` used for database access within the block
 	///
-	/// - returns: `.release` if the savepoint should be released or `.rollback` if the savepoint should be rolled back
+	/// - returns: `.release(value)` to release the savepoint or `.rollback(value)` to roll the savepoint back
 	public typealias SavepointBlock<T> = @Sendable (_ database: Database) throws -> sending Database.SavepointResult<T>
 
 	/// Performs a synchronous savepoint on the database.

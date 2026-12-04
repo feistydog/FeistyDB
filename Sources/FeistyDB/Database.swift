@@ -520,7 +520,7 @@ extension Database {
 	///
 	/// - parameter database: A `Database` used for database access within the block
 	///
-	/// - returns: `.release` if the savepoint should be released or `.rollback` if the savepoint should be rolled back
+	/// - returns: `.release(value)` to release the savepoint or `.rollback(value)` to roll the savepoint back
 	public typealias SavepointBlock<T> = (_ database: Database) throws -> SavepointResult<T>
 
 	/// Performs a savepoint on the database.
