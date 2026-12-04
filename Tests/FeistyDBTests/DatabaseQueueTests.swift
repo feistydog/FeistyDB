@@ -301,4 +301,30 @@ final class DatabaseQueueTests: XCTestCase {
 			XCTAssertEqual(count, batchCount * batchSize)
 		}
 	}
+
+	func testQueueSavepointRollbackDoesNotInvokeCommitHook() throws {
+		let dbQueue = try DatabaseQueue(label: "test")
+		try dbQueue.sync { db in
+			try db.execute(sql: "create table t1(a);")
+			db.setCommitHook { false }
+		}
+
+		try dbQueue.savepoint { db in
+			try db.execute(sql: "insert into t1(a) values (1);")
+			return .rollback
+		}
+		XCTAssertTrue(dbQueue.sync { $0.isInAutocommitMode })
+
+		XCTAssertThrowsError(try dbQueue.savepoint { db in
+			try db.execute(sql: "insert into t1(a) values (2);")
+			return .release
+		})
+		XCTAssertTrue(dbQueue.sync { $0.isInAutocommitMode })
+
+		let count: Int = try dbQueue.sync { db in
+			db.removeCommitHook()
+			return try db.prepare(sql: "select count(*) from t1;").front()
+		}
+		XCTAssertEqual(count, 0)
+	}
 }
