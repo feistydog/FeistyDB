@@ -260,7 +260,7 @@ extension Database {
 	/// A series of database read actions grouped into a read transaction
 	///
 	/// - parameter database: A `Database` used for database access within the block
-	public typealias ReadTransactionBlock<T> = (_ database: Database) throws -> sending T
+	public typealias ReadTransactionBlock<T> = (_ database: Database) throws -> T
 
 	/// Performs a read transaction on the database.
 	///
@@ -271,7 +271,7 @@ extension Database {
 	/// - returns: The result of the transaction.
 	///
 	/// - note: If `block` throws an error the transaction will be rolled back and the error will be re-thrown.
-	public func readTransaction<T>(_ block: ReadTransactionBlock<T>) throws -> sending T {
+	public func readTransaction<T>(_ block: ReadTransactionBlock<T>) throws -> T {
 		try begin(type: .deferred)
 		do {
 			let result = try block(self)
