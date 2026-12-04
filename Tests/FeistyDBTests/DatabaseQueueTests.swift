@@ -295,10 +295,10 @@ final class DatabaseQueueTests: XCTestCase {
 
 		// After all writes, every read queue sees all rows
 		for readQueue in readQueues {
-			try await readQueue.performReadTransaction { db in
-				let count: Int = try db.prepare(sql: "select count(*) from t1;").front()
-				XCTAssertEqual(count, batchCount * batchSize)
+			let count: Int = try await readQueue.performReadTransaction { db in
+				try db.prepare(sql: "select count(*) from t1;").front()
 			}
+			XCTAssertEqual(count, batchCount * batchSize)
 		}
 	}
 }
