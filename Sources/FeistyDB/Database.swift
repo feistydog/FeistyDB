@@ -407,7 +407,7 @@ extension Database {
 	///
 	/// - parameter database: A `Database` used for database access within the block
 	///
-	/// - returns: `.commit` if the transaction should be committed or `.rollback` if the transaction should be rolled back
+	/// - returns: `.commit(value)` to commit the transaction or `.rollback(value)` to roll the transaction back
 	public typealias TransactionBlock<T> = (_ database: Database) throws -> TransactionResult<T>
 
 	/// Performs a transaction on the database.
