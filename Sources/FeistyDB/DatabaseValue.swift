@@ -335,8 +335,7 @@ extension Row: Collection {
 	public subscript(position: Int) -> DatabaseValue {
 		do {
 			return try value(at: position)
-		}
-		catch {
+		} catch {
 			return .null
 		}
 	}
