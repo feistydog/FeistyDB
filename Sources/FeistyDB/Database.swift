@@ -432,8 +432,7 @@ extension Database {
 				try rollback()
 			}
 			return result
-		}
-		catch let error {
+		} catch let error {
 			if !isInAutocommitMode {
 				try? rollback()
 			}
@@ -686,8 +685,7 @@ extension Database {
 			let result = try block(statement)
 			try statement.reset()
 			return result
-		}
-		catch let error {
+		} catch let error {
 			try? statement.reset()
 			throw error
 		}

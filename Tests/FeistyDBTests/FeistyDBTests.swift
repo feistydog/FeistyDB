@@ -126,8 +126,7 @@ class FeistyDBTests: XCTestCase {
 					// Verify that the file no longer exists after the deletion.
 					XCTAssertFalse(fileManager.fileExists(atPath: fileURL.path))
 				}
-			}
-			catch {
+			} catch {
 				// Treat any errors during file deletion as a test failure.
 				XCTFail("Error while deleting temporary file: \(error)")
 			}
@@ -960,8 +959,7 @@ class FeistyDBTests: XCTestCase {
 
 			do {
 				XCTAssertThrowsError(try change.oldValue(at: 0))
-			}
-			catch {}
+			} catch {}
 		}
 		try! db.execute(sql: "insert into t1(a) values (?);", parameterValues: ["skeleton"])
 
@@ -999,8 +997,7 @@ class FeistyDBTests: XCTestCase {
 
 			do {
 				XCTAssertThrowsError(try change.newValue(at: 0))
-			}
-			catch {}
+			} catch {}
 		}
 		try! db.execute(sql: "delete from t1 where a='beta';")
 
