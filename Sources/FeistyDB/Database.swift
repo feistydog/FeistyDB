@@ -458,6 +458,7 @@ extension Database.TransactionResult {
 	}
 }
 
+extension Database.TransactionResult: Equatable where T: Equatable {}
 extension Database.TransactionResult: Sendable where T: Sendable {}
 
 extension Database.TransactionResult where T == Void {
@@ -530,8 +531,8 @@ extension Database {
 	///
 	/// - returns: The result of the savepoint.
 	///
-	/// - note: If `block` throws an error the savepoint will be rolled back and the error will be re-thrown
-	/// - note: If an error occurs releasing the savepoint a rollback will be attempted and the error will be re-thrown
+	/// - note: If `block` throws an error the savepoint will be rolled back, released, and the error will be re-thrown
+	/// - note: If an error occurs releasing the savepoint a rollback and release will be attempted and the error will be re-thrown
 	@discardableResult public func savepoint<T>(block: SavepointBlock<T>) throws -> SavepointResult<T> {
 		let savepointUUID = UUID().uuidString
 		try begin(savepoint: savepointUUID)
@@ -542,11 +543,13 @@ extension Database {
 				try release(savepoint: savepointUUID)
 			case .rollback:
 				try rollback(to: savepointUUID)
+				try release(savepoint: savepointUUID)
 			}
 			return result
 		}
 		catch let error {
 			try? rollback(to: savepointUUID)
+			try? release(savepoint: savepointUUID)
 			throw error
 		}
 	}
@@ -568,6 +571,7 @@ extension Database.SavepointResult {
 	}
 }
 
+extension Database.SavepointResult: Equatable where T: Equatable {}
 extension Database.SavepointResult: Sendable where T: Sendable {}
 
 extension Database.SavepointResult where T == Void {
