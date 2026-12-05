@@ -88,7 +88,7 @@ extension Row {
 	///
 	/// - Parameter name: The name of the desired column.
 	///
-	/// - Throws: An error if the column wasn't found or contains an illegal value.
+	/// - Throws: An error if the column was not found or contains an illegal value.
 	///
 	/// - Returns: The column's value.
 	public func value<T: DatabaseSerializable>(named name: String) throws -> T {
