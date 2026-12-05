@@ -304,7 +304,7 @@ extension Database {
 		///
 		/// - Parameter index: The index of the desired column.
 		///
-		/// - Throws: An error if `index` is out of bounds or an other error occurs.
+		/// - Throws: An error if `index` is out of bounds or another error occurs.
 		public func oldValue(at index: Int) throws -> DatabaseValue {
 			if case .insert(_) = changeType {
 				throw DatabaseError("sqlite3_preupdate_old() is undefined for insertions")
@@ -327,7 +327,7 @@ extension Database {
 		///
 		/// - Parameter index: The index of the desired column.
 		///
-		/// - Throws: An error if `index` is out of bounds or an other error occurs.
+		/// - Throws: An error if `index` is out of bounds or another error occurs.
 		public func newValue(at index: Int) throws -> DatabaseValue {
 			if case .delete(_) = changeType {
 				throw DatabaseError("sqlite3_preupdate_new() is undefined for deletions")

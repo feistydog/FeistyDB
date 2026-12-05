@@ -717,11 +717,11 @@ extension Database {
 		case schemaUsed
 		/// The approximate number of bytes of heap and lookaside memory used by all prepared statements.
 		case stmtUsed
-		/// The number malloc attempts that were satisfied using lookaside memory.
+		/// The number of malloc attempts that were satisfied using lookaside memory.
 		case lookasideHit
-		/// The number malloc attempts that might have been satisfied using lookaside memory but failed due to the amount of memory requested being larger than the lookaside slot size.
+		/// The number of malloc attempts that might have been satisfied using lookaside memory but failed due to the amount of memory requested being larger than the lookaside slot size.
 		case lookasideMissSize
-		/// The number malloc attempts that might have been satisfied using lookaside memory but failed due to all lookaside memory already being in use.
+		/// The number of malloc attempts that might have been satisfied using lookaside memory but failed due to all lookaside memory already being in use.
 		case lookasideMissFull
 		/// The number of pager cache hits that have occurred.
 		case cacheHit

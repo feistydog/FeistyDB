@@ -275,7 +275,7 @@ public struct ChangesetOperation {
 	///
 	/// - Returns: The new value for column `index`.
 	///
-	/// - Throws: An error if `index` is out of bounds or an other error occurs.
+	/// - Throws: An error if `index` is out of bounds or another error occurs.
 	public func newValue(at index: Int) throws -> DatabaseValue {
 		var value: SQLiteValue?
 		let rc = sqlite3changeset_new(iterator, Int32(index), &value)
@@ -298,7 +298,7 @@ public struct ChangesetOperation {
 	///
 	/// - Returns: The conflicting value for column `index` or `nil` if no conflict.
 	///
-	/// - Throws: An error if `index` is out of bounds or an other error occurs.
+	/// - Throws: An error if `index` is out of bounds or another error occurs.
 	public func conflictingValue(at index: Int) throws -> DatabaseValue? {
 		guard isConflict else {
 			return nil
