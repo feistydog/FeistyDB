@@ -1,7 +1,8 @@
 //
-// Copyright (c) 2020 - 2026 Feisty Dog, LLC
+// SPDX-FileCopyrightText: 2020 Feisty Dog, LLC <contact@feisty-dog.com>
+// SPDX-License-Identifier: MIT
 //
-// See https://github.com/feistydog/FeistyDB/blob/master/LICENSE.txt for license information
+// Part of https://github.com/feistydog/FeistyDB
 //
 
 import Foundation
