@@ -1,5 +1,10 @@
 // swift-tools-version:6.0
-// The swift-tools-version declares the minimum version of Swift required to build this package.
+//
+// SPDX-FileCopyrightText: 2020 Feisty Dog, LLC <contact@feisty-dog.com>
+// SPDX-License-Identifier: MIT
+//
+// Part of https://github.com/feistydog/FeistyDB
+//
 
 import PackageDescription
 
