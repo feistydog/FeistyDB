@@ -152,8 +152,8 @@ public final class DatabaseQueue: @unchecked Sendable {
 	/// - returns: The result of the transaction.
 	///
 	/// - important: The transaction commits unless `action` is set to `.rollback` or `block` throws an error.
-	///   If `block` throws an error the transaction will be rolled back and the error will be re-thrown
-	/// - note: If an error occurs committing the transaction a rollback will be attempted and the error will be re-thrown
+	///   If `block` throws an error the transaction is rolled back and the error is re-thrown
+	/// - note: If an error occurs committing the transaction a rollback is attempted and the error is re-thrown
 	@discardableResult public func transaction<T>(type: Database.TransactionType = .deferred, _ block: TransactionBlock<T>) throws -> sending T {
 		try queue.sync { try runTransaction(type: type, block) }
 	}
@@ -167,8 +167,8 @@ public final class DatabaseQueue: @unchecked Sendable {
 	/// - parameter completion: A closure called with the result of the transaction.
 	///
 	/// - important: The transaction commits unless `action` is set to `.rollback` or `block` throws an error.
-	///   If `block` throws an error the transaction will be rolled back and the error will be passed to `completion` as `.failure`.
-	/// - note: If an error occurs committing the transaction a rollback will be attempted and the error will be passed to `completion` as `.failure`.
+	///   If `block` throws an error the transaction is rolled back and the error is passed to `completion` as `.failure`.
+	/// - note: If an error occurs committing the transaction a rollback is attempted and the error is passed to `completion` as `.failure`.
 	public func asyncTransaction<T>(type: Database.TransactionType = .deferred, group: DispatchGroup? = nil, qos: DispatchQoS = .default, _ block: @escaping TransactionBlock<T>, completion: @escaping CompletionHandler<T>) {
 		queue.async(group: group, qos: qos) {
 			do {
@@ -223,7 +223,7 @@ public final class DatabaseQueue: @unchecked Sendable {
 	///
 	/// - important: The savepoint releases unless `action` is set to `.rollback` or `block` throws an error.
 	///   If `block` throws an error the savepoint's changes are rolled back and the error is re-thrown
-	/// - note: If an error occurs releasing the savepoint a rollback is attempted and the error will be re-thrown
+	/// - note: If an error occurs releasing the savepoint a rollback is attempted and the error is re-thrown
 	@discardableResult public func savepoint<T>(block: SavepointBlock<T>) throws -> sending T {
 		try queue.sync { try runSavepoint(block: block) }
 	}
@@ -237,7 +237,7 @@ public final class DatabaseQueue: @unchecked Sendable {
 	///
 	/// - important: The savepoint releases unless `action` is set to `.rollback` or `block` throws an error.
 	///   If `block` throws an error the savepoint's changes are rolled back and the error is passed to `completion` as `.failure`.
-	/// - note: If an error occurs releasing the savepoint a rollback is attempted and the error will be passed to `completion` as `.failure`.
+	/// - note: If an error occurs releasing the savepoint a rollback is attempted and the error is passed to `completion` as `.failure`.
 	public func asyncSavepoint<T>(group: DispatchGroup? = nil, qos: DispatchQoS = .default, block: @escaping SavepointBlock<T>, completion: @escaping CompletionHandler<T>) {
 		queue.async(group: group, qos: qos) {
 			do {
@@ -340,8 +340,8 @@ extension DatabaseQueue {
 	/// - returns: The result of the transaction.
 	///
 	/// - important: The transaction commits unless `action` is set to `.rollback` or `block` throws an error.
-	///   If `block` throws an error the transaction will be rolled back and the error will be re-thrown
-	/// - note: If an error occurs committing the transaction a rollback will be attempted and the error will be re-thrown
+	///   If `block` throws an error the transaction is rolled back and the error is re-thrown
+	/// - note: If an error occurs committing the transaction a rollback is attempted and the error is re-thrown
 	@discardableResult public func performTransaction<T>(type: Database.TransactionType = .deferred, _ block: @escaping TransactionBlock<T>) async throws -> sending T {
 		try await perform { _ in try self.runTransaction(type: type, block) }
 	}
@@ -356,7 +356,7 @@ extension DatabaseQueue {
 	///
 	/// - important: The savepoint releases unless `action` is set to `.rollback` or `block` throws an error.
 	///   If `block` throws an error the savepoint's changes are rolled back and the error is re-thrown
-	/// - note: If an error occurs releasing the savepoint a rollback is attempted and the error will be re-thrown
+	/// - note: If an error occurs releasing the savepoint a rollback is attempted and the error is re-thrown
 	@discardableResult public func performSavepoint<T>(block: @escaping SavepointBlock<T>) async throws -> sending T {
 		try await perform { _ in try self.runSavepoint(block: block) }
 	}

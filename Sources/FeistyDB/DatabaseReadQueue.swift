@@ -157,7 +157,7 @@ public final class DatabaseReadQueue: @unchecked Sendable {
 	///
 	/// - returns: The result of the transaction.
 	///
-	/// - note: If `block` throws an error the transaction will be rolled back and the error will be re-thrown.
+	/// - note: If `block` throws an error the transaction is rolled back and the error is re-thrown.
 	public func readTransaction<T>(_ block: ReadTransactionBlock<T>) throws -> sending T {
 		try queue.sync { try runReadTransaction(block) }
 	}
@@ -274,7 +274,7 @@ extension Database {
 	///
 	/// - returns: The result of the transaction.
 	///
-	/// - note: If `block` throws an error the transaction will be rolled back and the error will be re-thrown.
+	/// - note: If `block` throws an error the transaction is rolled back and the error is re-thrown.
 	public func readTransaction<T>(_ block: ReadTransactionBlock<T>) throws -> T {
 		try begin(type: .deferred)
 		do {
