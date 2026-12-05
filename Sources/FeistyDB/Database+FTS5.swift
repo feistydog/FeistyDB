@@ -8,7 +8,7 @@ import os.log
 import Foundation
 import CSQLite
 
-// Protocol declarations can't be nested, otherwise this would be inside Database
+// Protocol declarations cannot be nested, otherwise this would be inside Database
 
 /// An interface to a custom FTS5 tokenizer.
 public protocol FTS5Tokenizer {
@@ -120,11 +120,11 @@ extension Database {
 	/// - Parameter name: The name of the tokenizer.
 	/// - Parameter type: The class implementing the tokenizer.
 	///
-	/// - Throws: An error if the tokenizer can't be added.
+	/// - Throws: An error if the tokenizer cannot be added.
 	///
 	/// - SeeAlso: [Custom Tokenizers](https://www.sqlite.org/fts5.html#custom_tokenizers).
 	public func addTokenizer<T: FTS5Tokenizer>(_ name: String, type: T.Type) throws where T: AnyObject {
-		// Fail early if FTS5 isn't available
+		// Fail early if FTS5 is not available
 		let api_ptr = try get_fts5_api(for: db)
 
 		// Flesh out the struct containing the xCreate, xDelete, and xTokenize functions used by SQLite

@@ -186,7 +186,7 @@ extension Database {
 	/// - Parameter name: The name of the virtual table module.
 	/// - Parameter type: The class implementing the virtual table module.
 	///
-	/// - Throws: An error if the virtual table module can't be registered.
+	/// - Throws: An error if the virtual table module cannot be registered.
 	///
 	/// - SeeAlso: [Register A Virtual Table Implementation](https://www.sqlite.org/c3ref/create_module.html).
 	/// - SeeAlso: [The Virtual Table Mechanism Of SQLite](https://sqlite.org/vtab.html).
@@ -268,7 +268,7 @@ extension Database {
 	/// - Parameter name: The name of the virtual table module.
 	/// - Parameter type: The class implementing the virtual table module.
 	///
-	/// - Throws: An error if the virtual table module can't be registered.
+	/// - Throws: An error if the virtual table module cannot be registered.
 	///
 	/// - SeeAlso: [Register A Virtual Table Implementation](https://www.sqlite.org/c3ref/create_module.html).
 	/// - SeeAlso: [The Virtual Table Mechanism Of SQLite](https://sqlite.org/vtab.html).

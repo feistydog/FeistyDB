@@ -82,7 +82,7 @@ public struct Row {
 	///
 	/// - Parameter name: The name of the desired column.
 	///
-	/// - Throws: An error if the column doesn't exist.
+	/// - Throws: An error if the column does not exist.
 	///
 	/// - Returns: The index of the column.
 	public func index(ofColumn name: String) throws -> Int {

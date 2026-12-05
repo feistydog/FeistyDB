@@ -75,7 +75,7 @@ public final class Database {
 	/// Creates a read-write database from a file.
 	///
 	/// - Parameter url: The location of the SQLite database.
-	/// - Parameter create: Whether to create the database if it doesn't exist.
+	/// - Parameter create: Whether to create the database if it does not exist.
 	///
 	/// - Throws: An error if the database could not be opened.
 	public init(url: URL, create: Bool = true) throws {
@@ -464,7 +464,7 @@ extension Database {
 	///
 	/// - Parameter name: The name of the savepoint.
 	///
-	/// - Throws: An error if the savepoint could not be rolled back or doesn't exist.
+	/// - Throws: An error if the savepoint could not be rolled back or does not exist.
 	public func rollback(to name: String) throws {
 		guard sqlite3_exec(db, "ROLLBACK TO '\(name)';", nil, nil, nil) == SQLITE_OK else {
 			throw SQLiteError("Error rolling back savepoint", takingDescriptionFromDatabase: db)
@@ -477,7 +477,7 @@ extension Database {
 	///
 	/// - Parameter name: The name of the savepoint.
 	///
-	/// - Throws: An error if the savepoint could not be released or doesn't exist.
+	/// - Throws: An error if the savepoint could not be released or does not exist.
 	public func release(savepoint name: String) throws {
 		guard sqlite3_exec(db, "RELEASE '\(name)';", nil, nil, nil) == SQLITE_OK else {
 			throw SQLiteError("Error releasing savepoint", takingDescriptionFromDatabase: db)
@@ -569,7 +569,7 @@ extension Database {
 	///
 	/// - Parameter type: The type of checkpoint to perform.
 	///
-	/// - Throws: An error if the checkpoint failed or if the database isn't in WAL mode.
+	/// - Throws: An error if the checkpoint failed or if the database is not in WAL mode.
 	///
 	/// - SeeAlso: [Checkpoint a database](https://www.sqlite.org/c3ref/wal_checkpoint_v2.html).
 	/// - SeeAlso: [PRAGMA wal_checkpoint](https://www.sqlite.org/pragma.html#pragma_wal_checkpoint).

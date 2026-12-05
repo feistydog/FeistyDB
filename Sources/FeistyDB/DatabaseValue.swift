@@ -196,7 +196,7 @@ extension Row {
 	///
 	/// - Parameter name: The name of the desired column.
 	///
-	/// - Throws: An error if the column doesn't exist.
+	/// - Throws: An error if the column does not exist.
 	///
 	/// - Returns: The column's value.
 	public func value(named name: String) throws -> DatabaseValue {
@@ -317,7 +317,7 @@ extension Row {
 	///
 	/// - Parameter name: The name of the desired column.
 	///
-	/// - Returns: The column's value or `nil` if the column doesn't exist.
+	/// - Returns: The column's value or `nil` if the column does not exist.
 	public subscript(name: String) -> DatabaseValue? {
 		return try? value(named: name)
 	}

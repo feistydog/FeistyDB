@@ -184,7 +184,7 @@ extension Database {
 	/// - Parameter flags: Flags affecting the function's use by SQLite.
 	/// - Parameter aggregateFunction: An object defining the aggregate function.
 	///
-	/// - Throws: An error if the SQL aggregate function can't be added.
+	/// - Throws: An error if the SQL aggregate function cannot be added.
 	///
 	/// - SeeAlso: [Create Or Redefine SQL Functions](https://sqlite.org/c3ref/create_function.html).
 	public func addAggregateFunction(_ name: String, arity: Int = -1, flags: SQLFunctionFlags = [.deterministic, .directOnly], _ function: SQLAggregateFunction) throws {
@@ -270,7 +270,7 @@ extension Database {
 	/// - Parameter flags: Flags affecting the function's use by SQLite.
 	/// - Parameter aggregateWindowFunction: An object defining the aggregate window function.
 	///
-	/// - Throws: An error if the SQL aggregate window function can't be added.
+	/// - Throws: An error if the SQL aggregate window function cannot be added.
 	///
 	/// - SeeAlso: [User-Defined Aggregate Window Functions](https://sqlite.org/windowfunctions.html#udfwinfunc).
 	public func addAggregateWindowFunction(_ name: String, arity: Int = -1, flags: SQLFunctionFlags = [.deterministic, .directOnly], _ function: SQLAggregateWindowFunction) throws {

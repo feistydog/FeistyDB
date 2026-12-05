@@ -93,7 +93,7 @@ extension Row {
 	///
 	/// - Parameter name: The name of the desired column.
 	///
-	/// - Throws: An error if the column doesn't exist or contains an illegal value.
+	/// - Throws: An error if the column does not exist or contains an illegal value.
 	///
 	/// - Returns: The column's value or `nil` if null.
 	public func value<T: ColumnConvertible>(named name: String) throws -> T? {
@@ -104,7 +104,7 @@ extension Row {
 	///
 	/// - Parameter name: The name of the desired column.
 	///
-	/// - Throws: An error if the column doesn't exist or contains a null or illegal value.
+	/// - Throws: An error if the column does not exist or contains a null or illegal value.
 	///
 	/// - Returns: The column's value.
 	public func value<T: ColumnConvertible>(named name: String) throws -> T {
@@ -120,7 +120,7 @@ extension Row {
 	///
 	/// - Parameter index: The index of the desired column.
 	///
-	/// - Returns: The column's value or `nil` if null, the column doesn't exist, or contains an illegal value.
+	/// - Returns: The column's value or `nil` if null, the column does not exist, or contains an illegal value.
 	public subscript<T: ColumnConvertible>(at index: Int) -> T? {
 		return try? value(at: index)
 	}
@@ -129,7 +129,7 @@ extension Row {
 	///
 	/// - Parameter name: The name of the desired column.
 	///
-	/// - Returns: The column's value or `nil` if null, the column doesn't exist, or contains an illegal value.
+	/// - Returns: The column's value or `nil` if null, the column does not exist, or contains an illegal value.
 	public subscript<T: ColumnConvertible>(named name: String) -> T? {
 		return try? value(named: name)
 	}
@@ -322,7 +322,7 @@ extension UUID: ColumnConvertible {
 	public init(_ stmt: SQLitePreparedStatement, column idx: Int32) throws {
 		let s = String(cString: sqlite3_column_text(stmt, idx))
 		guard let u = UUID(uuidString: s) else {
-			throw DatabaseError("String \"\(s)\" isn't a valid UUID")
+			throw DatabaseError("String \"\(s)\" is not a valid UUID")
 		}
 		self = u
 	}
@@ -332,7 +332,7 @@ extension URL: ColumnConvertible {
 	public init(_ stmt: SQLitePreparedStatement, column idx: Int32) throws {
 		let s = String(cString: sqlite3_column_text(stmt, idx))
 		guard let u = URL(string: s) else {
-			throw DatabaseError("String \"\(s)\" isn't a valid URL")
+			throw DatabaseError("String \"\(s)\" is not a valid URL")
 		}
 
 		self = u
