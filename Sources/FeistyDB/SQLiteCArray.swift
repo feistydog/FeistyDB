@@ -1,5 +1,5 @@
 //
-// Copyright (c) 2019 - 2020 Feisty Dog, LLC
+// Copyright (c) 2019 - 2026 Feisty Dog, LLC
 //
 // See https://github.com/feistydog/FeistyDB/blob/master/LICENSE.txt for license information
 //
@@ -9,7 +9,7 @@ import CSQLite
 
 // MARK: - Int32
 extension Statement {
-	/// Binds the values in `array` to the SQL parameter at `index` using the sqlite3 Carray extension
+	/// Binds the values in `array` to the SQL parameter at `index` using the sqlite3 Carray extension.
 	///
 	/// ```
 	/// let primes = [ 3, 5, 7 ]
@@ -17,17 +17,17 @@ extension Statement {
 	/// try statement.bind(array: primes, toParameter: 1)
 	/// ```
 	///
-	/// - note: Parameter indexes are 1-based.  The leftmost parameter in a statement has index 1.
+	/// - Note: Parameter indexes are 1-based. The leftmost parameter in a statement has index 1.
 	///
-	/// - requires: `index > 0`
-	/// - requires: `index < parameterCount`
+	/// - Requires: `index > 0`.
+	/// - Requires: `index < parameterCount`.
 	///
-	/// - parameter array: An array of values to bind to the SQL parameter
-	/// - parameter index: The index of the SQL parameter to bind
+	/// - Parameter array: An array of values to bind to the SQL parameter.
+	/// - Parameter index: The index of the SQL parameter to bind.
 	///
-	/// - throws: An error if `array` couldn't be bound
+	/// - Throws: An error if `array` could not be bound.
 	///
-	/// - seealso: [The Carray() Table-Valued Function](https://www.sqlite.org/carray.html)
+	/// - SeeAlso: [The Carray() Table-Valued Function](https://www.sqlite.org/carray.html).
 	public func bind<S: Collection>(array: S, toParameter index: Int) throws where S.Element == Int32 {
 		let idx = Int32(index)
 
@@ -41,7 +41,7 @@ extension Statement {
 		}
 	}
 
-	/// Binds the values in `array` to SQL parameter `name` using the sqlite3 Carray extension
+	/// Binds the values in `array` to SQL parameter `name` using the sqlite3 Carray extension.
 	///
 	/// ```
 	/// let primes = [ 3, 5, 7 ]
@@ -49,12 +49,12 @@ extension Statement {
 	/// try statement.bind(array: primes, toParameter: ":primes")
 	/// ```
 	///
-	/// - parameter array: An array of values to bind to the SQL parameter
-	/// - parameter name: The name of the SQL parameter to bind
+	/// - Parameter array: An array of values to bind to the SQL parameter.
+	/// - Parameter name: The name of the SQL parameter to bind.
 	///
-	/// - throws: An error if the SQL parameter `name` doesn't exist or `array` couldn't be bound
+	/// - Throws: An error if the SQL parameter `name` does not exist or `array` could not be bound.
 	///
-	/// - seealso: [The Carray() Table-Valued Function](https://www.sqlite.org/carray.html)
+	/// - SeeAlso: [The Carray() Table-Valued Function](https://www.sqlite.org/carray.html).
 	public func bind<S: Collection>(array: S, toParameter name: String) throws where S.Element == Int32 {
 		let idx = sqlite3_bind_parameter_index(stmt, name)
 		guard idx > 0 else {
@@ -67,7 +67,7 @@ extension Statement {
 
 // MARK: - Int64
 extension Statement {
-	/// Binds the values in `array` to the SQL parameter at `index` using the sqlite3 Carray extension
+	/// Binds the values in `array` to the SQL parameter at `index` using the sqlite3 Carray extension.
 	///
 	/// ```
 	/// let primes = [ 87178291199, 99194853094755497 ]
@@ -75,17 +75,17 @@ extension Statement {
 	/// try statement.bind(array: primes, toParameter: 1)
 	/// ```
 	///
-	/// - note: Parameter indexes are 1-based.  The leftmost parameter in a statement has index 1.
+	/// - Note: Parameter indexes are 1-based. The leftmost parameter in a statement has index 1.
 	///
-	/// - requires: `index > 0`
-	/// - requires: `index < parameterCount`
+	/// - Requires: `index > 0`.
+	/// - Requires: `index < parameterCount`.
 	///
-	/// - parameter array: An array of values to bind to the SQL parameter
-	/// - parameter index: The index of the SQL parameter to bind
+	/// - Parameter array: An array of values to bind to the SQL parameter.
+	/// - Parameter index: The index of the SQL parameter to bind.
 	///
-	/// - throws: An error if `array` couldn't be bound
+	/// - Throws: An error if `array` could not be bound.
 	///
-	/// - seealso: [The Carray() Table-Valued Function](https://www.sqlite.org/carray.html)
+	/// - SeeAlso: [The Carray() Table-Valued Function](https://www.sqlite.org/carray.html).
 	public func bind<S: Collection>(array: S, toParameter index: Int) throws where S.Element == Int64 {
 		let idx = Int32(index)
 
@@ -99,7 +99,7 @@ extension Statement {
 		}
 	}
 
-	/// Binds the values in `array` to SQL parameter `name` using the sqlite3 Carray extension
+	/// Binds the values in `array` to SQL parameter `name` using the sqlite3 Carray extension.
 	///
 	/// ```
 	/// let primes = [ 87178291199, 99194853094755497 ]
@@ -107,12 +107,12 @@ extension Statement {
 	/// try statement.bind(array: primes, toParameter: ":primes")
 	/// ```
 	///
-	/// - parameter array: An array of values to bind to the SQL parameter
-	/// - parameter name: The name of the SQL parameter to bind
+	/// - Parameter array: An array of values to bind to the SQL parameter.
+	/// - Parameter name: The name of the SQL parameter to bind.
 	///
-	/// - throws: An error if the SQL parameter `name` doesn't exist or `array` couldn't be bound
+	/// - Throws: An error if the SQL parameter `name` does not exist or `array` could not be bound.
 	///
-	/// - seealso: [The Carray() Table-Valued Function](https://www.sqlite.org/carray.html)
+	/// - SeeAlso: [The Carray() Table-Valued Function](https://www.sqlite.org/carray.html).
 	public func bind<S: Collection>(array: S, toParameter name: String) throws where S.Element == Int64 {
 		let idx = sqlite3_bind_parameter_index(stmt, name)
 		guard idx > 0 else {
@@ -125,7 +125,7 @@ extension Statement {
 
 // MARK: - Double
 extension Statement {
-	/// Binds the values in `array` to the SQL parameter at `index` using the sqlite3 Carray extension
+	/// Binds the values in `array` to the SQL parameter at `index` using the sqlite3 Carray extension.
 	///
 	/// ```
 	/// let specials = [ Double.pi, Double.nan, Double.infinity ]
@@ -133,17 +133,17 @@ extension Statement {
 	/// try statement.bind(array: specials, toParameter: 1)
 	/// ```
 	///
-	/// - note: Parameter indexes are 1-based.  The leftmost parameter in a statement has index 1.
+	/// - Note: Parameter indexes are 1-based. The leftmost parameter in a statement has index 1.
 	///
-	/// - requires: `index > 0`
-	/// - requires: `index < parameterCount`
+	/// - Requires: `index > 0`.
+	/// - Requires: `index < parameterCount`.
 	///
-	/// - parameter array: An array of values to bind to the SQL parameter
-	/// - parameter index: The index of the SQL parameter to bind
+	/// - Parameter array: An array of values to bind to the SQL parameter.
+	/// - Parameter index: The index of the SQL parameter to bind.
 	///
-	/// - throws: An error if `array` couldn't be bound
+	/// - Throws: An error if `array` could not be bound.
 	///
-	/// - seealso: [The Carray() Table-Valued Function](https://www.sqlite.org/carray.html)
+	/// - SeeAlso: [The Carray() Table-Valued Function](https://www.sqlite.org/carray.html).
 	public func bind<S: Collection>(array: S, toParameter index: Int) throws where S.Element == Double {
 		let idx = Int32(index)
 
@@ -157,7 +157,7 @@ extension Statement {
 		}
 	}
 
-	/// Binds the values in `array` to SQL parameter `name` using the sqlite3 Carray extension
+	/// Binds the values in `array` to SQL parameter `name` using the sqlite3 Carray extension.
 	///
 	/// ```
 	/// let specials = [ Double.pi, Double.nan, Double.infinity ]
@@ -165,12 +165,12 @@ extension Statement {
 	/// try statement.bind(array: specials, toParameter: ":specials")
 	/// ```
 	///
-	/// - parameter array: An array of values to bind to the SQL parameter
-	/// - parameter name: The name of the SQL parameter to bind
+	/// - Parameter array: An array of values to bind to the SQL parameter.
+	/// - Parameter name: The name of the SQL parameter to bind.
 	///
-	/// - throws: An error if the SQL parameter `name` doesn't exist or `array` couldn't be bound
+	/// - Throws: An error if the SQL parameter `name` does not exist or `array` could not be bound.
 	///
-	/// - seealso: [The Carray() Table-Valued Function](https://www.sqlite.org/carray.html)
+	/// - SeeAlso: [The Carray() Table-Valued Function](https://www.sqlite.org/carray.html).
 	public func bind<S: Collection>(array: S, toParameter name: String) throws where S.Element == Double {
 		let idx = sqlite3_bind_parameter_index(stmt, name)
 		guard idx > 0 else {
@@ -183,7 +183,7 @@ extension Statement {
 
 // MARK: - String
 extension Statement {
-	/// Binds the values in `array` to the SQL parameter at `index` using the sqlite3 Carray extension
+	/// Binds the values in `array` to the SQL parameter at `index` using the sqlite3 Carray extension.
 	///
 	/// ```
 	/// let pets = [ "dog", "dragon", "hedgehog" ]
@@ -191,17 +191,17 @@ extension Statement {
 	/// try statement.bind(array: pets, toParameter: 1)
 	/// ```
 	///
-	/// - note: Parameter indexes are 1-based.  The leftmost parameter in a statement has index 1.
+	/// - Note: Parameter indexes are 1-based. The leftmost parameter in a statement has index 1.
 	///
-	/// - requires: `index > 0`
-	/// - requires: `index < parameterCount`
+	/// - Requires: `index > 0`.
+	/// - Requires: `index < parameterCount`.
 	///
-	/// - parameter array: An array of values to bind to the SQL parameter
-	/// - parameter index: The index of the SQL parameter to bind
+	/// - Parameter array: An array of values to bind to the SQL parameter.
+	/// - Parameter index: The index of the SQL parameter to bind.
 	///
-	/// - throws: An error if `array` couldn't be bound
+	/// - Throws: An error if `array` could not be bound.
 	///
-	/// - seealso: [The Carray() Table-Valued Function](https://www.sqlite.org/carray.html)
+	/// - SeeAlso: [The Carray() Table-Valued Function](https://www.sqlite.org/carray.html).
 	public func bind<S: Collection>(array: S, toParameter index: Int) throws where S.Element == String {
 		let idx = Int32(index)
 
@@ -232,7 +232,7 @@ extension Statement {
 		}
 	}
 
-	/// Binds the values in `array` to SQL parameter `name` using the sqlite3 Carray extension
+	/// Binds the values in `array` to SQL parameter `name` using the sqlite3 Carray extension.
 	///
 	/// ```
 	/// let pets = [ "dog", "dragon", "hedgehog" ]
@@ -240,12 +240,12 @@ extension Statement {
 	/// try statement.bind(array: pets, toParameter: ":pets")
 	/// ```
 	///
-	/// - parameter array: An array of values to bind to the SQL parameter
-	/// - parameter name: The name of the SQL parameter to bind
+	/// - Parameter array: An array of values to bind to the SQL parameter.
+	/// - Parameter name: The name of the SQL parameter to bind.
 	///
-	/// - throws: An error if the SQL parameter `name` doesn't exist or `array` couldn't be bound
+	/// - Throws: An error if the SQL parameter `name` does not exist or `array` could not be bound.
 	///
-	/// - seealso: [The Carray() Table-Valued Function](https://www.sqlite.org/carray.html)
+	/// - SeeAlso: [The Carray() Table-Valued Function](https://www.sqlite.org/carray.html).
 	public func bind<S: Collection>(array: S, toParameter name: String) throws where S.Element == String {
 		let idx = sqlite3_bind_parameter_index(stmt, name)
 		guard idx > 0 else {
@@ -258,7 +258,7 @@ extension Statement {
 
 // MARK: - Internals
 
-/// Computes the accumulated result  of `seq`
+/// Computes the accumulated result of `seq`.
 private func accumulate<S: Sequence, U>(_ seq: S, _ initial: U, _ combine: (U, S.Element) -> U) -> [U] {
 	var result: [U] = []
 	result.reserveCapacity(seq.underestimatedCount)

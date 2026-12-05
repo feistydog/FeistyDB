@@ -7,288 +7,288 @@
 import Foundation
 import CSQLite
 
-/// A result code from SQLite
+/// A result code from SQLite.
 ///
-/// - seealso: [Result and Error Codes](https://www.sqlite.org/rescode.html)
+/// - SeeAlso: [Result and Error Codes](https://www.sqlite.org/rescode.html).
 public enum SQLiteResult: Sendable {
-	/// Successful result
+	/// Successful result.
 	case ok(OKExtendedResult? = nil)
-	/// Generic error
+	/// Generic error.
 	case error(ErrorExtendedResult? = nil)
-	/// Internal logic error in SQLite
+	/// Internal logic error in SQLite.
 	case `internal`
-	/// Access permission denied
+	/// Access permission denied.
 	case perm
-	/// Callback routine requested an abort
+	/// Callback routine requested an abort.
 	case abort(AbortExtendedResult? = nil)
-	/// The database file is locked
+	/// The database file is locked.
 	case busy(BusyExtendedResult? = nil)
-	/// A table in the database is locked
+	/// A table in the database is locked.
 	case locked(LockedExtendedResult? = nil)
-	/// A malloc() failed
+	/// A malloc() failed.
 	case noMem
-	/// Attempt to write a readonly database
+	/// Attempt to write a readonly database.
 	case readOnly(ReadOnlyExtendedResult? = nil)
-	/// Operation terminated by `sqlite3_interrupt()`
+	/// Operation terminated by `sqlite3_interrupt()`.
 	case interrupt
-	/// Some kind of disk I/O error occurred
+	/// Some kind of disk I/O error occurred.
 	case ioErr(IOErrExtendedResult? = nil)
-	/// The database disk image is malformed
+	/// The database disk image is malformed.
 	case corrupt(CorruptExtendedResult? = nil)
-	/// Unknown opcode in `sqlite3_file_control()`
+	/// Unknown opcode in `sqlite3_file_control()`.
 	case notFound
-	/// Insertion failed because database is full
+	/// Insertion failed because database is full.
 	case full
-	/// Unable to open the database file
+	/// Unable to open the database file.
 	case cantOpen(CantOpenExtendedResult? = nil)
-	/// Database lock protocol error
+	/// Database lock protocol error.
 	case `protocol`
-	/// Internal use only
+	/// Internal use only.
 	case empty
-	/// The database schema changed
+	/// The database schema changed.
 	case schema
-	/// String or BLOB exceeds size limit
+	/// String or BLOB exceeds size limit.
 	case tooBig
-	/// Abort due to constraint violation
+	/// Abort due to constraint violation.
 	case constraint(ConstraintExtendedResult? = nil)
-	/// Data type mismatch
+	/// Data type mismatch.
 	case mismatch
-	/// Library used incorrectly
+	/// Library used incorrectly.
 	case misuse
-	/// Uses OS features not supported on host
+	/// Uses OS features not supported on host.
 	case noLFS
-	/// Authorization denied
+	/// Authorization denied.
 	case auth(AuthExtendedResult? = nil)
-	/// Not used
+	/// Not used.
 	case format
-	/// 2nd parameter to `sqlite3_bind()` out of range
+	/// 2nd parameter to `sqlite3_bind()` out of range.
 	case range
-	/// File opened that is not a database file
+	/// File opened that is not a database file.
 	case notADB
-	/// Notifications from `sqlite3_log()`
+	/// Notifications from `sqlite3_log()`.
 	case notice(NoticeExtendedResult? = nil)
-	/// Warnings from sqlite3_log()
+	/// Warnings from sqlite3_log().
 	case warning(WarningExtendedResult? = nil)
-	/// `sqlite3_step()` has another row ready
+	/// `sqlite3_step()` has another row ready.
 	case row
-	/// `sqlite3_step()` has finished executing
+	/// `sqlite3_step()` has finished executing.
 	case done
 
 	// Extended result codes
 
-	/// SQLITE_OK_* extended result codes
+	/// SQLITE_OK_* extended result codes.
 	public enum OKExtendedResult: Sendable {
-		/// SQLITE_OK_LOAD_PERMANENTLY
+		/// SQLITE_OK_LOAD_PERMANENTLY.
 		case loadPermanently
-		/// SQLITE_OK_LOAD_SYMLINK
+		/// SQLITE_OK_LOAD_SYMLINK.
 		case symLink
 	}
 
-	/// SQLITE_ERROR_* extended result codes
+	/// SQLITE_ERROR_* extended result codes.
 	public enum ErrorExtendedResult: Sendable {
-		/// SQLITE_ERROR_MISSING_COLLSEQ
+		/// SQLITE_ERROR_MISSING_COLLSEQ.
 		case missingCollSeq
-		/// SQLITE_ERROR_RETRY
+		/// SQLITE_ERROR_RETRY.
 		case retry
-		/// SQLITE_ERROR_SNAPSHOT
+		/// SQLITE_ERROR_SNAPSHOT.
 		case snapshot
-		/// SQLITE_ERROR_RESERVESIZE
+		/// SQLITE_ERROR_RESERVESIZE.
 		case reserveSize
-		/// SQLITE_ERROR_KEY
+		/// SQLITE_ERROR_KEY.
 		case key
-		/// SQLITE_ERROR_UNABLE
+		/// SQLITE_ERROR_UNABLE.
 		case unable
 	}
 
-	/// SQLITE_ABORT_* extended result codes
+	/// SQLITE_ABORT_* extended result codes.
 	public enum AbortExtendedResult: Sendable {
-		/// SQLITE_ABORT_ROLLBACK
+		/// SQLITE_ABORT_ROLLBACK.
 		case rollback
 	}
 
-	/// SQLITE_BUSY_* extended result codes
+	/// SQLITE_BUSY_* extended result codes.
 	public enum BusyExtendedResult: Sendable {
-		/// SQLITE_BUSY_RECOVERY
+		/// SQLITE_BUSY_RECOVERY.
 		case recovery
-		/// SQLITE_BUSY_SNAPSHOT
+		/// SQLITE_BUSY_SNAPSHOT.
 		case snapshot
-		/// SQLITE_BUSY_TIMEOUT
+		/// SQLITE_BUSY_TIMEOUT.
 		case timeout
 	}
 
-	/// SQLITE_LOCKED_* extended result codes
+	/// SQLITE_LOCKED_* extended result codes.
 	public enum LockedExtendedResult: Sendable {
-		/// SQLITE_LOCKED_SHAREDCACHE
+		/// SQLITE_LOCKED_SHAREDCACHE.
 		case sharedCache
-		/// SQLITE_LOCKED_VTAB
+		/// SQLITE_LOCKED_VTAB.
 		case vtab
 	}
 
-	/// SQLITE_READONLY_* extended result codes
+	/// SQLITE_READONLY_* extended result codes.
 	public enum ReadOnlyExtendedResult: Sendable {
-		/// SQLITE_READONLY_RECOVERY
+		/// SQLITE_READONLY_RECOVERY.
 		case recovery
-		/// SQLITE_READONLY_CANTLOCK
+		/// SQLITE_READONLY_CANTLOCK.
 		case cantLock
-		/// SQLITE_READONLY_ROLLBACK
+		/// SQLITE_READONLY_ROLLBACK.
 		case rollback
-		/// SQLITE_READONLY_DBMOVED
+		/// SQLITE_READONLY_DBMOVED.
 		case dbMoved
-		/// SQLITE_READONLY_CANTINIT
+		/// SQLITE_READONLY_CANTINIT.
 		case cantInit
-		/// SQLITE_READONLY_DIRECTORY
+		/// SQLITE_READONLY_DIRECTORY.
 		case directory
 	}
 
-	/// SQLITE_IOERR_* extended result codes
+	/// SQLITE_IOERR_* extended result codes.
 	public enum IOErrExtendedResult: Sendable {
-		/// SQLITE_IOERR_READ
+		/// SQLITE_IOERR_READ.
 		case read
-		/// SQLITE_IOERR_SHORT_READ
+		/// SQLITE_IOERR_SHORT_READ.
 		case shortRead
-		/// SQLITE_IOERR_WRITE
+		/// SQLITE_IOERR_WRITE.
 		case write
-		/// SQLITE_IOERR_FSYNC
+		/// SQLITE_IOERR_FSYNC.
 		case fSync
-		/// SQLITE_IOERR_DIR_FSYNC
+		/// SQLITE_IOERR_DIR_FSYNC.
 		case dirFSync
-		/// SQLITE_IOERR_TRUNCATE
+		/// SQLITE_IOERR_TRUNCATE.
 		case truncate
-		/// SQLITE_IOERR_FSTAT
+		/// SQLITE_IOERR_FSTAT.
 		case fStat
-		/// SQLITE_IOERR_UNLOCK
+		/// SQLITE_IOERR_UNLOCK.
 		case unlock
-		/// SQLITE_IOERR_RDLOCK
+		/// SQLITE_IOERR_RDLOCK.
 		case rdLock
-		/// SQLITE_IOERR_DELETE
+		/// SQLITE_IOERR_DELETE.
 		case delete
-		/// SQLITE_IOERR_BLOCKED
+		/// SQLITE_IOERR_BLOCKED.
 		case blocked
-		/// SQLITE_IOERR_NOMEM
+		/// SQLITE_IOERR_NOMEM.
 		case noMem
-		/// SQLITE_IOERR_ACCESS
+		/// SQLITE_IOERR_ACCESS.
 		case access
-		/// SQLITE_IOERR_CHECKRESERVEDLOCK
+		/// SQLITE_IOERR_CHECKRESERVEDLOCK.
 		case checkReservedLock
-		/// SQLITE_IOERR_LOCK
+		/// SQLITE_IOERR_LOCK.
 		case lock
-		/// SQLITE_IOERR_CLOSE
+		/// SQLITE_IOERR_CLOSE.
 		case close
-		/// SQLITE_IOERR_DIR_CLOSE
+		/// SQLITE_IOERR_DIR_CLOSE.
 		case dirClose
-		/// SQLITE_IOERR_SHMOPEN
+		/// SQLITE_IOERR_SHMOPEN.
 		case shmOpen
-		/// SQLITE_IOERR_SHMSIZE
+		/// SQLITE_IOERR_SHMSIZE.
 		case shmSize
-		/// SQLITE_IOERR_SHMLOCK
+		/// SQLITE_IOERR_SHMLOCK.
 		case shmLock
-		/// SQLITE_IOERR_SHMMAP
+		/// SQLITE_IOERR_SHMMAP.
 		case shmMap
-		/// SQLITE_IOERR_SEEK
+		/// SQLITE_IOERR_SEEK.
 		case seek
-		/// SQLITE_IOERR_DELETE_NOENT
+		/// SQLITE_IOERR_DELETE_NOENT.
 		case deleteNoEnt
-		/// SQLITE_IOERR_MMAP
+		/// SQLITE_IOERR_MMAP.
 		case mmap
-		/// SQLITE_IOERR_GETTEMPPATH
+		/// SQLITE_IOERR_GETTEMPPATH.
 		case getTempPath
-		/// SQLITE_IOERR_CONVPATH
+		/// SQLITE_IOERR_CONVPATH.
 		case convPath
-		/// SQLITE_IOERR_VNODE
+		/// SQLITE_IOERR_VNODE.
 		case vnode
-		/// SQLITE_IOERR_AUTH
+		/// SQLITE_IOERR_AUTH.
 		case auth
-		/// SQLITE_IOERR_BEGIN_ATOMIC
+		/// SQLITE_IOERR_BEGIN_ATOMIC.
 		case beginAtomic
-		/// SQLITE_IOERR_COMMIT_ATOMIC
+		/// SQLITE_IOERR_COMMIT_ATOMIC.
 		case commitAtomic
-		/// SQLITE_IOERR_ROLLBACK_ATOMIC
+		/// SQLITE_IOERR_ROLLBACK_ATOMIC.
 		case rollbackAtomic
-		/// SQLITE_IOERR_ROLLBACK_DATA
+		/// SQLITE_IOERR_ROLLBACK_DATA.
 		case data
-		/// SQLITE_IOERR_CORRUPTFS
+		/// SQLITE_IOERR_CORRUPTFS.
 		case corruptFS
-		/// SQLITE_IOERR_IN_PAGE
+		/// SQLITE_IOERR_IN_PAGE.
 		case inPage
-		/// SQLITE_IOERR_BADKEY
+		/// SQLITE_IOERR_BADKEY.
 		case badkey
-		/// SQLITE_IOERR_CODEC
+		/// SQLITE_IOERR_CODEC.
 		case codec
 	}
 
-	/// SQLITE_CORRUPT_* extended result codes
+	/// SQLITE_CORRUPT_* extended result codes.
 	public enum CorruptExtendedResult: Sendable {
-		/// SQLITE_CORRUPT_VTAB
+		/// SQLITE_CORRUPT_VTAB.
 		case vtab
-		/// SQLITE_CORRUPT_SEQUENCE
+		/// SQLITE_CORRUPT_SEQUENCE.
 		case sequence
-		/// SQLITE_CORRUPT_INDEX
+		/// SQLITE_CORRUPT_INDEX.
 		case index
 	}
 
-	/// SQLITE_CANTOPEN_* extended result codes
+	/// SQLITE_CANTOPEN_* extended result codes.
 	public enum CantOpenExtendedResult: Sendable {
-		/// SQLITE_CANTOPEN_NOTEMPDIR
+		/// SQLITE_CANTOPEN_NOTEMPDIR.
 		case noTempDir
-		/// SQLITE_CANTOPEN_ISDIR
+		/// SQLITE_CANTOPEN_ISDIR.
 		case isDir
-		/// SQLITE_CANTOPEN_FULLPATH
+		/// SQLITE_CANTOPEN_FULLPATH.
 		case fullPath
-		/// SQLITE_CANTOPEN_CONVPATH
+		/// SQLITE_CANTOPEN_CONVPATH.
 		case convPath
-		/// SQLITE_CANTOPEN_DIRTYWAL
+		/// SQLITE_CANTOPEN_DIRTYWAL.
 		case dirtyWAL /* Not Used */
-		/// SQLITE_CANTOPEN_SYMLINK
+		/// SQLITE_CANTOPEN_SYMLINK.
 		case symLink
 	}
 
-	/// SQLITE_CONSTRAINT_* extended result codes
+	/// SQLITE_CONSTRAINT_* extended result codes.
 	public enum ConstraintExtendedResult: Sendable {
-		/// SQLITE_CONSTRAINT_CHECK
+		/// SQLITE_CONSTRAINT_CHECK.
 		case check
-		/// SQLITE_CONSTRAINT_COMMITHOOK
+		/// SQLITE_CONSTRAINT_COMMITHOOK.
 		case commitHook
-		/// SQLITE_CONSTRAINT_FOREIGNKEY
+		/// SQLITE_CONSTRAINT_FOREIGNKEY.
 		case foreignKey
-		/// SQLITE_CONSTRAINT_FUNCTION
+		/// SQLITE_CONSTRAINT_FUNCTION.
 		case function
-		/// SQLITE_CONSTRAINT_NOTNULL
+		/// SQLITE_CONSTRAINT_NOTNULL.
 		case notNull
-		/// SQLITE_CONSTRAINT_PRIMARYKEY
+		/// SQLITE_CONSTRAINT_PRIMARYKEY.
 		case primaryKey
-		/// SQLITE_CONSTRAINT_TRIGGER
+		/// SQLITE_CONSTRAINT_TRIGGER.
 		case trigger
-		/// SQLITE_CONSTRAINT_UNIQUE
+		/// SQLITE_CONSTRAINT_UNIQUE.
 		case unique
-		/// SQLITE_CONSTRAINT_VTAB
+		/// SQLITE_CONSTRAINT_VTAB.
 		case vtab
-		/// SQLITE_CONSTRAINT_ROWID
+		/// SQLITE_CONSTRAINT_ROWID.
 		case rowid
-		/// SQLITE_CONSTRAINT_PINNED
+		/// SQLITE_CONSTRAINT_PINNED.
 		case pinned
-		/// SQLITE_CONSTRAINT_DATATYPE
+		/// SQLITE_CONSTRAINT_DATATYPE.
 		case datatype
 	}
 
-	/// SQLITE_AUTH_* extended result codes
+	/// SQLITE_AUTH_* extended result codes.
 	public enum AuthExtendedResult: Sendable {
-		/// SQLITE_AUTH_USER
+		/// SQLITE_AUTH_USER.
 		case user
 	}
 
-	/// SQLITE_NOTICE_* extended result codes
+	/// SQLITE_NOTICE_* extended result codes.
 	public enum NoticeExtendedResult: Sendable {
-		/// SQLITE_NOTICE_RECOVER_WAL
+		/// SQLITE_NOTICE_RECOVER_WAL.
 		case recoverWAL
-		/// SQLITE_NOTICE_RECOVER_ROLLBACK
+		/// SQLITE_NOTICE_RECOVER_ROLLBACK.
 		case recoverRollback
-		/// SQLITE_NOTICE_RBU
+		/// SQLITE_NOTICE_RBU.
 		case rbu
 	}
 
-	/// SQLITE_WARNING_* extended result codes
+	/// SQLITE_WARNING_* extended result codes.
 	public enum WarningExtendedResult: Sendable {
-		/// SQLITE_WARNING_AUTOINDEX
+		/// SQLITE_WARNING_AUTOINDEX.
 		case autoindex
 	}
 }

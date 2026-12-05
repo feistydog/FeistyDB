@@ -1,5 +1,5 @@
 //
-// Copyright (c) 2015 - 2020 Feisty Dog, LLC
+// Copyright (c) 2015 - 2026 Feisty Dog, LLC
 //
 // See https://github.com/feistydog/FeistyDB/blob/master/LICENSE.txt for license information
 //
@@ -25,27 +25,27 @@ import CSQLite
 public protocol ParameterBindable {
 	/// Binds the value of `self` to the SQL parameter at `idx` in `stmt`.
 	///
-	/// - note: Parameter indexes are 1-based.  The leftmost parameter in a statement has index 1.
+	/// - Note: Parameter indexes are 1-based. The leftmost parameter in a statement has index 1.
 	///
-	/// - requires: `index > 0`
-	/// - requires: `index < parameterCount`
+	/// - Requires: `index > 0`.
+	/// - Requires: `index < parameterCount`.
 	///
-	/// - parameter stmt: An `sqlite3_stmt *` object
-	/// - parameter idx: The index of the SQL parameter to bind
+	/// - Parameter stmt: An `sqlite3_stmt *` object.
+	/// - Parameter idx: The index of the SQL parameter to bind.
 	///
-	/// - throws: An error if `idx` is out of bounds or `self` couldn't be bound
+	/// - Throws: An error if `idx` is out of bounds or `self` could not be bound.
 	func bind(to stmt: SQLitePreparedStatement, parameter idx: Int32) throws
 }
 
 extension Database {
 	/// Executes `sql` with the *n* parameters in `values` bound to the first *n* SQL parameters of `sql` and applies `block` to each result row.
 	///
-	/// - parameter sql: The SQL statement to execute
-	/// - parameter values: A collection of values to bind to SQL parameters
-	/// - parameter block: A closure called for each result row
-	/// - parameter row: A result row of returned data
+	/// - Parameter sql: The SQL statement to execute.
+	/// - Parameter values: A collection of values to bind to SQL parameters.
+	/// - Parameter block: A closure called for each result row.
+	/// - Parameter row: A result row of returned data.
 	///
-	/// - throws: Any error thrown in `block` or an error if `sql` couldn't be compiled, `values` couldn't be bound, or the statement couldn't be executed
+	/// - Throws: Any error thrown in `block` or an error if `sql` could not be compiled, `values` could not be bound, or the statement could not be executed.
 	public func execute<C: Collection>(sql: String, parameterValues values: C, _ block: ((_ row: Row) throws -> ())? = nil) throws where C.Element: ParameterBindable {
 		let statement = try prepare(sql: sql)
 		try statement.bind(parameterValues: values)
@@ -59,12 +59,12 @@ extension Database {
 
 	/// Executes `sql` with *value* bound to SQL parameter *name* for each (*name*, *value*) in `parameters` and applies `block` to each result row.
 	///
-	/// - parameter sql: The SQL statement to execute
-	/// - parameter parameters: A collection of name and value pairs to bind to SQL parameters
-	/// - parameter block: A closure called for each result row
-	/// - parameter row: A result row of returned data
+	/// - Parameter sql: The SQL statement to execute.
+	/// - Parameter parameters: A collection of name and value pairs to bind to SQL parameters.
+	/// - Parameter block: A closure called for each result row.
+	/// - Parameter row: A result row of returned data.
 	///
-	/// - throws: Any error thrown in `block` or an error if `sql` couldn't be compiled, `parameters` couldn't be bound, or the statement couldn't be executed
+	/// - Throws: Any error thrown in `block` or an error if `sql` could not be compiled, `parameters` could not be bound, or the statement could not be executed.
 	public func execute<C: Collection>(sql: String, parameters: C, _ block: ((_ row: Row) throws -> ())? = nil) throws where C.Element == (String, V: ParameterBindable) {
 		let statement = try prepare(sql: sql)
 		try statement.bind(parameters: parameters)
@@ -80,12 +80,12 @@ extension Database {
 extension Database {
 	/// Executes `sql` with the *n* parameters in `values` bound to the first *n* SQL parameters of `sql` and applies `block` to each result row.
 	///
-	/// - parameter sql: The SQL statement to execute
-	/// - parameter values: A series of values to bind to SQL parameters
-	/// - parameter block: A closure called for each result row
-	/// - parameter row: A result row of returned data
+	/// - Parameter sql: The SQL statement to execute.
+	/// - Parameter values: A series of values to bind to SQL parameters.
+	/// - Parameter block: A closure called for each result row.
+	/// - Parameter row: A result row of returned data.
 	///
-	/// - throws: Any error thrown in `block` or an error if `sql` couldn't be compiled, `values` couldn't be bound, or the statement couldn't be executed
+	/// - Throws: Any error thrown in `block` or an error if `sql` could not be compiled, `values` could not be bound, or the statement could not be executed.
 	public func execute(sql: String, parameterValues values: [ParameterBindable?], _ block: ((_ row: Row) throws -> ())? = nil) throws {
 		let statement = try prepare(sql: sql)
 		try statement.bind(parameterValues: values)
@@ -99,12 +99,12 @@ extension Database {
 
 	/// Executes `sql` with *value* bound to SQL parameter *name* for each (*name*, *value*) in `parameters` and applies `block` to each result row.
 	///
-	/// - parameter sql: The SQL statement to execute
-	/// - parameter parameters: A dictionary of names and values to bind to SQL parameters
-	/// - parameter block: A closure called for each result row
-	/// - parameter row: A result row of returned data
+	/// - Parameter sql: The SQL statement to execute.
+	/// - Parameter parameters: A dictionary of names and values to bind to SQL parameters.
+	/// - Parameter block: A closure called for each result row.
+	/// - Parameter row: A result row of returned data.
 	///
-	/// - throws: Any error thrown in `block` or an error if `sql` couldn't be compiled, `parameters` couldn't be bound, or the statement couldn't be executed
+	/// - Throws: Any error thrown in `block` or an error if `sql` could not be compiled, `parameters` could not be bound, or the statement could not be executed.
 	public func execute(sql: String, parameters: [String: ParameterBindable?], _ block: ((_ row: Row) throws -> ())? = nil) throws {
 		let statement = try prepare(sql: sql)
 		try statement.bind(parameters: parameters)
@@ -120,14 +120,14 @@ extension Database {
 extension Statement {
 	/// Binds database `NULL` to the SQL parameter at `index`.
 	///
-	/// - note: Parameter indexes are 1-based.  The leftmost parameter in a statement has index 1.
+	/// - Note: Parameter indexes are 1-based. The leftmost parameter in a statement has index 1.
 	///
-	/// - requires: `index > 0`
-	/// - requires: `index < parameterCount`
+	/// - Requires: `index > 0`.
+	/// - Requires: `index < parameterCount`.
 	///
-	/// - parameter index: The index of the SQL parameter to bind
+	/// - Parameter index: The index of the SQL parameter to bind.
 	///
-	/// - throws: An error if `NULL` couldn't be bound
+	/// - Throws: An error if `NULL` could not be bound.
 	public func bindNull(toParameter index: Int) throws {
 		let idx = Int32(index)
 		guard sqlite3_bind_null(stmt, idx) == SQLITE_OK else {
@@ -137,9 +137,9 @@ extension Statement {
 
 	/// Binds database `NULL` to the SQL parameter `name`.
 	///
-	/// - parameter name: The name of the SQL parameter to bind
+	/// - Parameter name: The name of the SQL parameter to bind.
 	///
-	/// - throws: An error if the SQL parameter `name` doesn't exist or `NULL` couldn't be bound
+	/// - Throws: An error if the SQL parameter `name` does not exist or `NULL` could not be bound.
 	public func bindNull(toParameter name: String) throws {
 		let idx = sqlite3_bind_parameter_index(stmt, name)
 		guard idx > 0 else {
@@ -156,16 +156,16 @@ extension Statement {
 	///
 	/// The BLOB's contents may be updated using [incremental BLOB I/O](https://sqlite.org/c3ref/blob_open.html).
 	///
-	/// - note: Parameter indexes are 1-based.  The leftmost parameter in a statement has index 1.
+	/// - Note: Parameter indexes are 1-based. The leftmost parameter in a statement has index 1.
 	///
-	/// - requires: `index > 0`
-	/// - requires: `index < parameterCount`
-	/// - requires: `length >= 0`
+	/// - Requires: `index > 0`.
+	/// - Requires: `index < parameterCount`.
+	/// - Requires: `length >= 0`.
 	///
-	/// - parameter index: The index of the SQL parameter to bind
-	/// - parameter length: The desired length of the BLOB in bytes
+	/// - Parameter index: The index of the SQL parameter to bind.
+	/// - Parameter length: The desired length of the BLOB in bytes.
 	///
-	/// - throws: An error if the BLOB couldn't be bound
+	/// - Throws: An error if the BLOB could not be bound.
 	public func bindZeroBLOB(toParameter index: Int, length: Int) throws {
 		let idx = Int32(index)
 		let n = Int32(length)
@@ -178,12 +178,12 @@ extension Statement {
 	///
 	/// The BLOB's contents may be updated using [incremental BLOB I/O](https://sqlite.org/c3ref/blob_open.html).
 	///
-	/// - requires: `length >= 0`
+	/// - Requires: `length >= 0`.
 	///
-	/// - parameter name: The name of the SQL parameter to bind
-	/// - parameter length: The desired length of the BLOB in bytes
+	/// - Parameter name: The name of the SQL parameter to bind.
+	/// - Parameter length: The desired length of the BLOB in bytes.
 	///
-	/// - throws: An error if the SQL parameter `name` doesn't exist or the BLOB couldn't be bound
+	/// - Throws: An error if the SQL parameter `name` does not exist or the BLOB could not be bound.
 	public func bindZeroBLOB(toParameter name: String, length: Int) throws {
 		let idx = sqlite3_bind_parameter_index(stmt, name)
 		guard idx > 0 else {
@@ -199,15 +199,15 @@ extension Statement {
 extension Statement {
 	/// Binds `value` to the SQL parameter at `index`.
 	///
-	/// - note: Parameter indexes are 1-based.  The leftmost parameter in a statement has index 1.
+	/// - Note: Parameter indexes are 1-based. The leftmost parameter in a statement has index 1.
 	///
-	/// - requires: `index > 0`
-	/// - requires: `index < parameterCount`
+	/// - Requires: `index > 0`.
+	/// - Requires: `index < parameterCount`.
 	///
-	/// - parameter value: The desired value of the SQL parameter
-	/// - parameter index: The index of the SQL parameter to bind
+	/// - Parameter value: The desired value of the SQL parameter.
+	/// - Parameter index: The index of the SQL parameter to bind.
 	///
-	/// - throws: An error if `value` couldn't be bound
+	/// - Throws: An error if `value` could not be bound.
 	public func bind<T: ParameterBindable>(value: T, toParameter index: Int) throws {
 		let idx = Int32(index)
 		try value.bind(to: stmt, parameter: idx)
@@ -215,15 +215,15 @@ extension Statement {
 
 	/// Binds `value` to the SQL parameter at `index`.
 	///
-	/// - note: Parameter indexes are 1-based.  The leftmost parameter in a statement has index 1.
+	/// - Note: Parameter indexes are 1-based. The leftmost parameter in a statement has index 1.
 	///
-	/// - requires: `index > 0`
-	/// - requires: `index < parameterCount`
+	/// - Requires: `index > 0`.
+	/// - Requires: `index < parameterCount`.
 	///
-	/// - parameter value: The desired value of the SQL parameter
-	/// - parameter index: The index of the SQL parameter to bind
+	/// - Parameter value: The desired value of the SQL parameter.
+	/// - Parameter index: The index of the SQL parameter to bind.
 	///
-	/// - throws: An error if `value` couldn't be bound
+	/// - Throws: An error if `value` could not be bound.
 	public func bind<T: ParameterBindable>(value: T?, toParameter index: Int) throws {
 		let idx = Int32(index)
 		if let value = value {
@@ -238,10 +238,10 @@ extension Statement {
 
 	/// Binds `value` to the SQL parameter `name`.
 	///
-	/// - parameter value: The desired value of the SQL parameter
-	/// - parameter name: The name of the SQL parameter to bind
+	/// - Parameter value: The desired value of the SQL parameter.
+	/// - Parameter name: The name of the SQL parameter to bind.
 	///
-	/// - throws: An error if the SQL parameter `name` doesn't exist or `value` couldn't be bound
+	/// - Throws: An error if the SQL parameter `name` does not exist or `value` could not be bound.
 	public func bind<T: ParameterBindable>(value: T, toParameter name: String) throws {
 		let idx = sqlite3_bind_parameter_index(stmt, name)
 		guard idx > 0 else {
@@ -253,10 +253,10 @@ extension Statement {
 
 	/// Binds `value` to the SQL parameter `name`.
 	///
-	/// - parameter value: The desired value of the SQL parameter
-	/// - parameter name: The name of the SQL parameter to bind
+	/// - Parameter value: The desired value of the SQL parameter.
+	/// - Parameter name: The name of the SQL parameter to bind.
 	///
-	/// - throws: An error if the SQL parameter `name` doesn't exist or `value` couldn't be bound
+	/// - Throws: An error if the SQL parameter `name` does not exist or `value` could not be bound.
 	public func bind<T: ParameterBindable>(value: T?, toParameter name: String) throws {
 		let idx = sqlite3_bind_parameter_index(stmt, name)
 		guard idx > 0 else {
@@ -277,11 +277,11 @@ extension Statement {
 extension Statement {
 	/// Binds the *n* parameters in `values` to the first *n* SQL parameters of `self`.
 	///
-	/// - parameter values: A collection of values to bind to SQL parameters
+	/// - Parameter values: A collection of values to bind to SQL parameters.
 	///
-	/// - throws: An error if one of `values` couldn't be bound
+	/// - Throws: An error if one of `values` could not be bound.
 	///
-	/// - returns: `self`
+	/// - Returns: `self`.
 	@discardableResult public func bind<C: Collection>(parameterValues values: C) throws -> Statement where C.Element: ParameterBindable {
 		var index: Int32 = 1
 		for value in values {
@@ -293,11 +293,11 @@ extension Statement {
 
 	/// Binds *value* to SQL parameter *name* for each (*name*, *value*) in `parameters`.
 	///
-	/// - parameter parameters: A collection of name and value pairs to bind to SQL parameters
+	/// - Parameter parameters: A collection of name and value pairs to bind to SQL parameters.
 	///
-	/// - throws: An error if the SQL parameter *name* doesn't exist or *value* couldn't be bound
+	/// - Throws: An error if the SQL parameter *name* does not exist or *value* could not be bound.
 	///
-	/// - returns: `self`
+	/// - Returns: `self`.
 	@discardableResult public func bind<C: Collection>(parameters: C) throws -> Statement where C.Element == (String, V: ParameterBindable) {
 		for (name, value) in parameters {
 			let index = sqlite3_bind_parameter_index(stmt, name)
@@ -313,13 +313,13 @@ extension Statement {
 extension Statement {
 	/// Binds the *n* parameters in `values` to the first *n* SQL parameters of `self`.
 	///
-	/// - requires: `values.count <= self.parameterCount`
+	/// - Requires: `values.count <= self.parameterCount`.
 	///
-	/// - parameter values: A series of values to bind to SQL parameters
+	/// - Parameter values: A series of values to bind to SQL parameters.
 	///
-	/// - throws: An error if one of `values` couldn't be bound
+	/// - Throws: An error if one of `values` could not be bound.
 	///
-	/// - returns: `self`
+	/// - Returns: `self`.
 	@discardableResult public func bind(parameterValues values: [ParameterBindable?]) throws -> Statement {
 		var index: Int32 = 1
 		for value in values {
@@ -338,11 +338,11 @@ extension Statement {
 
 	/// Binds *value* to SQL parameter *name* for each (*name*, *value*) in `parameters`.
 	///
-	/// - parameter parameters: A series of name and value pairs to bind to SQL parameters
+	/// - Parameter parameters: A series of name and value pairs to bind to SQL parameters.
 	///
-	/// - throws: An error if the SQL parameter *name* doesn't exist or *value* couldn't be bound
+	/// - Throws: An error if the SQL parameter *name* does not exist or *value* could not be bound.
 	///
-	/// - returns: `self`
+	/// - Returns: `self`.
 	@discardableResult public func bind(parameters: [String: ParameterBindable?]) throws -> Statement {
 		for (name, value) in parameters {
 			let index = sqlite3_bind_parameter_index(stmt, name)

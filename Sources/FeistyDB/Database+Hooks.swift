@@ -10,14 +10,14 @@ import CSQLite
 extension Database {
 	/// A hook called when a database transaction is committed.
 	///
-	/// - returns: `true` if the commit operation is allowed to proceed, `false` otherwise
+	/// - Returns: `true` if the commit operation is allowed to proceed, `false` otherwise.
 	///
-	/// - seealso: [Commit And Rollback Notification Callbacks](https://www.sqlite.org/c3ref/commit_hook.html)
+	/// - SeeAlso: [Commit And Rollback Notification Callbacks](https://www.sqlite.org/c3ref/commit_hook.html).
 	public typealias CommitHook = () -> Bool
 
 	/// Sets the hook called when a database transaction is committed.
 	///
-	/// - parameter commitHook: A closure called when a transaction is committed
+	/// - Parameter commitHook: A closure called when a transaction is committed.
 	public func setCommitHook(_ block: @escaping CommitHook) {
 		let context = UnsafeMutablePointer<CommitHook>.allocate(capacity: 1)
 		context.initialize(to: block)
@@ -42,12 +42,12 @@ extension Database {
 
 	/// A hook called when a database transaction is rolled back.
 	///
-	/// - seealso: [Commit And Rollback Notification Callbacks](https://www.sqlite.org/c3ref/commit_hook.html)
+	/// - SeeAlso: [Commit And Rollback Notification Callbacks](https://www.sqlite.org/c3ref/commit_hook.html).
 	public typealias RollbackHook = () -> Void
 
 	/// Sets the hook called when a database transaction is rolled back.
 	///
-	/// - parameter rollbackHook: A closure called when a transaction is rolled back
+	/// - Parameter rollbackHook: A closure called when a transaction is rolled back.
 	public func setRollbackHook(_ block: @escaping RollbackHook) {
 		let context = UnsafeMutablePointer<RollbackHook>.allocate(capacity: 1)
 		context.initialize(to: block)
@@ -74,17 +74,17 @@ extension Database {
 extension Database {
 	/// A hook called when a database transaction is committed in write-ahead log mode.
 	///
-	/// - parameter databaseName: The name of the database that was written to
-	/// - parameter pageCount: The number of pages in the write-ahead log file
+	/// - Parameter databaseName: The name of the database that was written to.
+	/// - Parameter pageCount: The number of pages in the write-ahead log file.
 	///
-	/// - returns: Normally `SQLITE_OK`
+	/// - Returns: Normally `SQLITE_OK`.
 	///
-	/// - seealso: [Write-Ahead Log Commit Hook](https://www.sqlite.org/c3ref/wal_hook.html)
+	/// - SeeAlso: [Write-Ahead Log Commit Hook](https://www.sqlite.org/c3ref/wal_hook.html).
 	public typealias WALCommitHook = (_ databaseName: String, _ pageCount: Int) -> Int32
 
 	/// Sets the hook called when a database transaction is committed in write-ahead log mode.
 	///
-	/// - parameter commitHook: A closure called when a transaction is committed
+	/// - Parameter commitHook: A closure called when a transaction is committed.
 	public func setWALCommitHook(_ block: @escaping WALCommitHook) {
 		let context = UnsafeMutablePointer<WALCommitHook>.allocate(capacity: 1)
 		context.initialize(to: block)
@@ -115,28 +115,28 @@ extension Database {
 extension Database {
 	/// Possible types of database row changes.
 	public enum RowChangeType: Sendable {
-		/// A row was inserted
+		/// A row was inserted.
 		case insert
-		/// A row was deleted
+		/// A row was deleted.
 		case delete
-		/// A row was updated
+		/// A row was updated.
 		case update
 	}
 
 	/// A hook called when a row is inserted, deleted, or updated in a rowid table.
 	///
-	/// - parameter change: The type of change triggering the hook
-	/// - parameter database: The name of the database containing the affected row
-	/// - parameter table: The name of the table containing the affected row
-	/// - parameter rowid: The `rowid` of the affected row
+	/// - Parameter change: The type of change triggering the hook.
+	/// - Parameter database: The name of the database containing the affected row.
+	/// - Parameter table: The name of the table containing the affected row.
+	/// - Parameter rowid: The `rowid` of the affected row.
 	///
-	/// - seealso: [Commit And Rollback Notification Callbacks](https://www.sqlite.org/c3ref/commit_hook.html)
-	/// - seealso: [Rowid Tables](https://www.sqlite.org/rowidtable.html)
+	/// - SeeAlso: [Commit And Rollback Notification Callbacks](https://www.sqlite.org/c3ref/commit_hook.html).
+	/// - SeeAlso: [Rowid Tables](https://www.sqlite.org/rowidtable.html).
 	public typealias UpdateHook = (_ change: RowChangeType, _ database: String, _ table: String, _ rowid: Int64) -> Void
 
 	/// Sets the hook called when a row is inserted, deleted, or updated in a rowid table.
 	///
-	/// - parameter updateHook: A closure called when a row is inserted, deleted, or updated
+	/// - Parameter updateHook: A closure called when a row is inserted, deleted, or updated.
 	public func setUpdateHook(_ block: @escaping UpdateHook) {
 		let context = UnsafeMutablePointer<UpdateHook>.allocate(capacity: 1)
 		context.initialize(to: block)
@@ -167,9 +167,9 @@ extension Database {
 }
 
 extension Database.RowChangeType {
-	/// Convenience initializer for conversion of `SQLITE_` values
+	/// Convenience initializer for conversion of `SQLITE_` values.
 	///
-	/// - parameter op: The second argument to the callback function passed to `sqlite3_update_hook()`
+	/// - Parameter op: The second argument to the callback function passed to `sqlite3_update_hook()`.
 	init(_ op: Int32) {
 		switch op {
 		case SQLITE_INSERT: 	self = .insert
@@ -183,18 +183,18 @@ extension Database.RowChangeType {
 extension Database {
 	/// A hook that may be called when an attempt is made to access a locked database table.
 	///
-	/// - parameter attempts: The number of times the busy handler has been called for the same event
+	/// - Parameter attempts: The number of times the busy handler has been called for the same event.
 	///
-	/// - returns: `true` if the attempts to access the database should stop, `false` to continue
+	/// - Returns: `true` if the attempts to access the database should stop, `false` to continue.
 	///
-	/// - seealso: [Register A Callback To Handle SQLITE_BUSY Errors](https://www.sqlite.org/c3ref/busy_handler.html)
+	/// - SeeAlso: [Register A Callback To Handle SQLITE_BUSY Errors](https://www.sqlite.org/c3ref/busy_handler.html).
 	public typealias BusyHandler = (_ attempts: Int) -> Bool
 
 	/// Sets a callback that may be invoked when an attempt is made to access a locked database table.
 	///
-	/// - parameter busyHandler: A closure called when an attempt is made to access a locked database table
+	/// - Parameter busyHandler: A closure called when an attempt is made to access a locked database table.
 	///
-	/// - throws: An error if the busy handler couldn't be set
+	/// - Throws: An error if the busy handler could not be set.
 	public func setBusyHandler(_ block: @escaping BusyHandler) throws {
 		if busyHandler == nil {
 			busyHandler = UnsafeMutablePointer<BusyHandler>.allocate(capacity: 1)
@@ -217,7 +217,7 @@ extension Database {
 
 	/// Removes the busy handler.
 	///
-	/// - throws: An error if the busy handler couldn't be removed
+	/// - Throws: An error if the busy handler could not be removed.
 	public func removeBusyHandler() throws {
 		defer {
 			busyHandler?.deinitialize(count: 1)
@@ -232,11 +232,11 @@ extension Database {
 
 	/// Sets a busy handler that sleeps when an attempt is made to access a locked database table.
 	///
-	/// - parameter ms: The minimum time in milliseconds to sleep
+	/// - Parameter ms: The minimum time in milliseconds to sleep.
 	///
-	/// - throws: An error if the busy timeout couldn't be set
+	/// - Throws: An error if the busy timeout could not be set.
 	///
-	/// - seealso: [Set A Busy Timeout](https://www.sqlite.org/c3ref/busy_timeout.html)
+	/// - SeeAlso: [Set A Busy Timeout](https://www.sqlite.org/c3ref/busy_timeout.html).
 	public func setBusyTimeout(_ ms: Int) throws {
 		defer {
 			busyHandler?.deinitialize(count: 1)
@@ -257,54 +257,54 @@ extension Database {
 #if SQLITE_ENABLE_PREUPDATE_HOOK
 
 extension Database {
-	/// Information on an insert, update, or delete operation in a pre-update context
+	/// Information on an insert, update, or delete operation in a pre-update context.
 	///
-	/// - seealso: [The pre-update hook.](https://sqlite.org/c3ref/preupdate_count.html)
+	/// - SeeAlso: [The pre-update hook](https://sqlite.org/c3ref/preupdate_count.html).
 	public struct PreUpdateChange {
 		/// Possible types of pre-update changes with associated rowids.
 		///
-		/// - seealso: [The pre-update hook.](https://sqlite.org/c3ref/preupdate_count.html)
+		/// - SeeAlso: [The pre-update hook](https://sqlite.org/c3ref/preupdate_count.html).
 		public enum ChangeType: Sendable {
-			/// A row was inserted
+			/// A row was inserted.
 			case insert(Int64)
-			/// A row was deleted
+			/// A row was deleted.
 			case delete(Int64)
-			/// A row was updated
+			/// A row was updated.
 			case update(Int64, Int64)
 		}
 
-		/// The underlying `sqlite3 *` database
+		/// The underlying `sqlite3 *` database.
 		let db: SQLiteDatabaseConnection
 
-		/// The type of pre-update change
+		/// The type of pre-update change.
 		public let changeType: ChangeType
-		/// The name of the database being changed
+		/// The name of the database being changed.
 		public let database: String
-		/// The name of the table being changed
+		/// The name of the table being changed.
 		public let table: String
 
-		/// Returns the number of columns in the row that is being inserted, updated, or deleted
+		/// Returns the number of columns in the row that is being inserted, updated, or deleted.
 		public var count: Int {
 			Int(sqlite3_preupdate_count(db))
 		}
 
-		/// Returns 0 if the pre-update callback was invoked as a result of a direct insert, update, or delete operation; or 1 for inserts, updates, or deletes invoked by top-level triggers; or 2 for changes resulting from triggers called by top-level triggers; and so forth
+		/// Returns 0 if the pre-update callback was invoked as a result of a direct insert, update, or delete operation; or 1 for inserts, updates, or deletes invoked by top-level triggers; or 2 for changes resulting from triggers called by top-level triggers; and so forth.
 		public var depth: Int {
 			Int(sqlite3_preupdate_depth(db))
 		}
 
-		/// Returns the value for the column at `index` of the table row before it is updated
+		/// Returns the value for the column at `index` of the table row before it is updated.
 		///
-		/// - note: Column indexes are 0-based.  The leftmost column in a row has index 0.
+		/// - Note: Column indexes are 0-based. The leftmost column in a row has index 0.
 		///
-		/// - requires: `index >= 0`
-		/// - requires: `index < self.count`
+		/// - Requires: `index >= 0`.
+		/// - Requires: `index < self.count`.
 		///
-		/// - note: This is only valid for `.update` and `.delete` row change types
+		/// - Note: This is only valid for `.update` and `.delete` row change types.
 		///
-		/// - parameter index: The index of the desired column
+		/// - Parameter index: The index of the desired column.
 		///
-		/// - throws: An error if `index` is out of bounds or an other error occurs
+		/// - Throws: An error if `index` is out of bounds or another error occurs.
 		public func oldValue(at index: Int) throws -> DatabaseValue {
 			if case .insert(_) = changeType {
 				throw DatabaseError("sqlite3_preupdate_old() is undefined for insertions")
@@ -316,18 +316,18 @@ extension Database {
 			return DatabaseValue(value.unsafelyUnwrapped)
 		}
 
-		/// Returns the value for the column at `index` of the table row after it is updated
+		/// Returns the value for the column at `index` of the table row after it is updated.
 		///
-		/// - note: Column indexes are 0-based.  The leftmost column in a row has index 0.
+		/// - Note: Column indexes are 0-based. The leftmost column in a row has index 0.
 		///
-		/// - requires: `index >= 0`
-		/// - requires: `index < self.count`
+		/// - Requires: `index >= 0`.
+		/// - Requires: `index < self.count`.
 		///
-		/// - note: This is only valid for `.update` and `.insert` row change types
+		/// - Note: This is only valid for `.update` and `.insert` row change types.
 		///
-		/// - parameter index: The index of the desired column
+		/// - Parameter index: The index of the desired column.
 		///
-		/// - throws: An error if `index` is out of bounds or an other error occurs
+		/// - Throws: An error if `index` is out of bounds or another error occurs.
 		public func newValue(at index: Int) throws -> DatabaseValue {
 			if case .delete(_) = changeType {
 				throw DatabaseError("sqlite3_preupdate_new() is undefined for deletions")
@@ -342,16 +342,16 @@ extension Database {
 
 	/// A hook called before a row is inserted, deleted, or updated.
 	///
-	/// - parameter change: The change triggering the pre-update hook
+	/// - Parameter change: The change triggering the pre-update hook.
 	///
-	/// - seealso: [The pre-update hook.](https://sqlite.org/c3ref/preupdate_count.html)
+	/// - SeeAlso: [The pre-update hook](https://sqlite.org/c3ref/preupdate_count.html).
 	public typealias PreUpdateHook = (_ context: PreUpdateChange) -> Void
 
 	/// Sets the hook called before a row is inserted, deleted, or updated.
 	///
-	/// - parameter block: A closure called before a row is inserted, deleted, or updated
+	/// - Parameter block: A closure called before a row is inserted, deleted, or updated.
 	///
-	/// - seealso: [The pre-update hook.](https://sqlite.org/c3ref/preupdate_count.html)
+	/// - SeeAlso: [The pre-update hook](https://sqlite.org/c3ref/preupdate_count.html).
 	public func setPreUpdateHook(_ block: @escaping PreUpdateHook) {
 		let context = UnsafeMutablePointer<PreUpdateHook>.allocate(capacity: 1)
 		context.initialize(to: block)
@@ -383,11 +383,11 @@ extension Database {
 }
 
 extension Database.PreUpdateChange.ChangeType {
-	/// Convenience initializer for conversion of `SQLITE_` values and associated rowids
+	/// Convenience initializer for conversion of `SQLITE_` values and associated rowids.
 	///
-	/// - parameter op: The third argument to the callback function passed to `sqlite3_preupdate_hook()`
-	/// - parameter iKey1: The sixth argument to the callback function passed to `sqlite3_preupdate_hook()`
-	/// - parameter iKey2: The seventh argument to the callback function passed to `sqlite3_preupdate_hook()`
+	/// - Parameter op: The third argument to the callback function passed to `sqlite3_preupdate_hook()`.
+	/// - Parameter iKey1: The sixth argument to the callback function passed to `sqlite3_preupdate_hook()`.
+	/// - Parameter iKey2: The seventh argument to the callback function passed to `sqlite3_preupdate_hook()`.
 	init(_ op: Int32, _ iKey1: Int64, _ iKey2: Int64) {
 		switch op {
 		case SQLITE_INSERT: 	self = .insert(iKey2)

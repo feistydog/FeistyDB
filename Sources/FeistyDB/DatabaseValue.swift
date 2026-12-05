@@ -10,7 +10,7 @@ import CSQLite
 
 /// A native data type that may be stored in an SQLite database.
 ///
-/// - seealso: [Datatypes In SQLite Version 3](https://sqlite.org/datatype3.html)
+/// - SeeAlso: [Datatypes In SQLite Version 3](https://sqlite.org/datatype3.html).
 public enum DatabaseValue: Sendable {
 	/// An integer value.
 	case integer(Int64)
@@ -94,10 +94,10 @@ extension DatabaseValue: ExpressibleByBooleanLiteral {
 extension DatabaseValue {
 	/// Creates an instance containing the value of column `idx` in `stmt`.
 	///
-	/// - note: No bounds checking is performed on `idx`
+	/// - Note: No bounds checking is performed on `idx`.
 	///
-	/// - parameter stmt: An `sqlite3_stmt *` object
-	/// - parameter idx: The index of the desired column
+	/// - Parameter stmt: An `sqlite3_stmt *` object.
+	/// - Parameter idx: The index of the desired column.
 	init(_ stmt: SQLitePreparedStatement, column idx: Int32) {
 		let type = sqlite3_column_type(stmt, idx)
 		switch type {
@@ -127,13 +127,13 @@ extension DatabaseValue {
 
 /// An `sqlite3_value *` object.
 ///
-/// - seealso: [Obtaining SQL Values](https://sqlite.org/c3ref/value_blob.html)
+/// - SeeAlso: [Obtaining SQL Values](https://sqlite.org/c3ref/value_blob.html).
 typealias SQLiteValue = OpaquePointer
 
 extension DatabaseValue {
 	/// Creates an instance containing `value`.
 	///
-	/// - parameter value: An `sqlite3_value *` object
+	/// - Parameter value: An `sqlite3_value *` object.
 	init(_ value: SQLiteValue) {
 		let type = sqlite3_value_type(value)
 		switch type {
@@ -175,16 +175,16 @@ extension DatabaseValue: CustomStringConvertible {
 extension Row {
 	/// Returns the value of the column at `index`.
 	///
-	/// - note: Column indexes are 0-based.  The leftmost column in a row has index 0.
+	/// - Note: Column indexes are 0-based. The leftmost column in a row has index 0.
 	///
-	/// - requires: `index >= 0`
-	/// - requires: `index < self.columnCount`
+	/// - Requires: `index >= 0`.
+	/// - Requires: `index < self.columnCount`.
 	///
-	/// - parameter index: The index of the desired column
+	/// - Parameter index: The index of the desired column.
 	///
-	/// - throws: An error if `index` is out of bounds
+	/// - Throws: An error if `index` is out of bounds.
 	///
-	/// - returns: The column's value
+	/// - Returns: The column's value.
 	public func value(at index: Int) throws -> DatabaseValue {
 		guard index >= 0, index < self.columnCount else {
 			throw DatabaseError("Column index \(index) out of bounds")
@@ -194,11 +194,11 @@ extension Row {
 
 	/// Returns the value of the column with name `name`.
 	///
-	/// - parameter name: The name of the desired column
+	/// - Parameter name: The name of the desired column.
 	///
-	/// - throws: An error if the column doesn't exist
+	/// - Throws: An error if the column does not exist.
 	///
-	/// - returns: The column's value
+	/// - Returns: The column's value.
 	public func value(named name: String) throws -> DatabaseValue {
 		return try value(at: statement.index(ofColumn: name))
 	}
@@ -207,14 +207,14 @@ extension Row {
 extension Statement {
 	/// Returns the values of the columns at `indexes` for each row in the result set.
 	///
-	/// - note: Column indexes are 0-based.  The leftmost column in a row has index 0.
+	/// - Note: Column indexes are 0-based. The leftmost column in a row has index 0.
 	///
-	/// - requires: `indexes.min() >= 0`
-	/// - requires: `indexes.max() < self.columnCount`
+	/// - Requires: `indexes.min() >= 0`.
+	/// - Requires: `indexes.max() < self.columnCount`.
 	///
-	/// - parameter indexes: The indexes of the desired columns
+	/// - Parameter indexes: The indexes of the desired columns.
 	///
-	/// - throws: An error if any element of `indexes` is out of bounds
+	/// - Throws: An error if any element of `indexes` is out of bounds.
 	public func columns<S: Collection>(_ indexes: S) throws -> [[DatabaseValue]] where S.Element == Int {
 		var values = [[DatabaseValue]](repeating: [], count: indexes.count)
 		try results { row in
@@ -227,14 +227,14 @@ extension Statement {
 
 	/// Returns the value of the column at `index` for each row in the result set.
 	///
-	/// - note: Column indexes are 0-based.  The leftmost column in a row has index 0.
+	/// - Note: Column indexes are 0-based. The leftmost column in a row has index 0.
 	///
-	/// - requires: `index >= 0`
-	/// - requires: `index < self.columnCount`
+	/// - Requires: `index >= 0`.
+	/// - Requires: `index < self.columnCount`.
 	///
-	/// - parameter index: The index of the desired column
+	/// - Parameter index: The index of the desired column.
 	///
-	/// - throws: An error if `index` is out of bounds
+	/// - Throws: An error if `index` is out of bounds.
 	public func column(_ index: Int) throws -> [DatabaseValue] {
 		var values = [DatabaseValue]()
 		try results { row in
@@ -247,9 +247,9 @@ extension Statement {
 	///
 	/// This is a shortcut for `column(0)`.
 	///
-	/// - throws: An error if there are no columns
+	/// - Throws: An error if there are no columns.
 	///
-	/// - returns: An array containing the leftmost column's values
+	/// - Returns: An array containing the leftmost column's values.
 	public func leftmostColumn() throws -> [DatabaseValue] {
 		return try column(0)
 	}
@@ -260,9 +260,9 @@ extension Row {
 	///
 	/// This is a shortcut for `value(at: 0)`.
 	///
-	/// - throws: An error if there are no columns
+	/// - Throws: An error if there are no columns.
 	///
-	/// - returns: The column's value
+	/// - Returns: The column's value.
 	public func leftmostValue() throws -> DatabaseValue {
 		return try value(at: 0)
 	}
@@ -271,7 +271,7 @@ extension Row {
 extension Row {
 	/// Returns a dictionary of the row's values keyed by column name.
 	///
-	/// - returns: A dictionary of the row's values
+	/// - Returns: A dictionary of the row's values.
 	public func values() -> [String: DatabaseValue] {
 		var values = [String: DatabaseValue](minimumCapacity: Int(columnCount))
 		let stmt = statement.stmt
@@ -292,18 +292,18 @@ extension Row: CustomStringConvertible {
 extension Statement {
 	/// Returns the value of the leftmost column in the first result row.
 	///
-	/// - throws: An error if there are no columns
+	/// - Throws: An error if there are no columns.
 	///
-	/// - returns: The value of the leftmost column in the first result row
+	/// - Returns: The value of the leftmost column in the first result row.
 	public func front() throws -> DatabaseValue? {
 		return try firstRow()?.value(at: 0)
 	}
 
 	/// Returns the value of the leftmost column in the first result row.
 	///
-	/// - throws: An error if there are no rows or columns
+	/// - Throws: An error if there are no rows or columns.
 	///
-	/// - returns: The value of the leftmost column in the first result row
+	/// - Returns: The value of the leftmost column in the first result row.
 	public func front() throws -> DatabaseValue {
 		guard let row = try firstRow() else {
 			throw DatabaseError("Statement returned no rows")
@@ -315,9 +315,9 @@ extension Statement {
 extension Row {
 	/// Returns the value of the column with name `name`.
 	///
-	/// - parameter name: The name of the desired column
+	/// - Parameter name: The name of the desired column.
 	///
-	/// - returns: The column's value or `nil` if the column doesn't exist
+	/// - Returns: The column's value or `nil` if the column does not exist.
 	public subscript(name: String) -> DatabaseValue? {
 		return try? value(named: name)
 	}

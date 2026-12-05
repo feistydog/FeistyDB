@@ -9,17 +9,17 @@ import CSQLite
 
 /// An error supplying a message and description.
 public struct DatabaseError: Error {
-	/// A brief message describing the error
+	/// A brief message describing the error.
 	public let message: String
 
-	/// A more detailed description of the error's cause
+	/// A more detailed description of the error's cause.
 	public let details: String?
 }
 
 extension DatabaseError {
 	/// Creates an error with the given message.
 	///
-	/// - parameter message: A brief message describing the error
+	/// - Parameter message: A brief message describing the error.
 	public init(_ message: String) {
 		self.message = message
 		self.details = nil
