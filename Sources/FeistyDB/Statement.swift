@@ -27,7 +27,7 @@ public typealias SQLitePreparedStatement = OpaquePointer
 ///
 /// A statement supports binding values to SQL parameters by index or by name.
 ///
-/// - Note: Parameter indexes are 1-based.  The leftmost parameter in a statement has index 1.
+/// - Note: Parameter indexes are 1-based. The leftmost parameter in a statement has index 1.
 ///
 /// ```swift
 /// let statement = try db.prepare(sql: "insert into t1(a, b, c, d, e, f) values (?, ?, ?, :d, :e, :f);")
@@ -130,7 +130,7 @@ public final class Statement {
 
 	/// Returns the name of the column at `index`.
 	///
-	/// - Note: Column indexes are 0-based.  The leftmost column in a result row has index 0.
+	/// - Note: Column indexes are 0-based. The leftmost column in a result row has index 0.
 	///
 	/// - Requires: `index >= 0`.
 	/// - Requires: `index < columnCount`.
@@ -213,7 +213,7 @@ public final class Statement {
 
 	/// Resets the statement to its initial state, ready to be re-executed.
 	///
-	/// - Note: This function does not change the value of  any bound SQL parameters.
+	/// - Note: This function does not change the value of any bound SQL parameters.
 	///
 	/// - Throws: An error if the statement could not be reset.
 	public func reset() throws {

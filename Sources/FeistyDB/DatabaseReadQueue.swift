@@ -13,7 +13,7 @@ import CSQLite
 /// Normally read queues are used for concurrent read access to databases using WAL mode.
 ///
 /// A database read queue manages the execution of read-only database operations to
-/// ensure they occur one at a time in FIFO order.  This provides thread-safe
+/// ensure they occur one at a time in FIFO order. This provides thread-safe
 /// database access.
 ///
 /// Database read operations may be submitted for synchronous or asynchronous execution.
@@ -45,7 +45,7 @@ public final class DatabaseReadQueue: @unchecked Sendable {
 
 	/// Creates a database read queue for serialized read access to an existing database.
 	///
-	/// - Attention: The database queue takes ownership of `database`.  The result of further use of `database` is undefined.
+	/// - Attention: The database queue takes ownership of `database`. The result of further use of `database` is undefined.
 	///
 	/// - Parameter database: The database to be serialized.
 	/// - Parameter label: The label to attach to the queue.

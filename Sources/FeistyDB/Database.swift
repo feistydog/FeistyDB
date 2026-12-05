@@ -98,7 +98,7 @@ public final class Database {
 
 	/// Creates a database from an existing `sqlite3 *` database connection handle.
 	///
-	/// - Attention: The database takes ownership of `db`.  The result of further use of `db` is undefined.
+	/// - Attention: The database takes ownership of `db`. The result of further use of `db` is undefined.
 	///
 	/// - Parameter db: An `sqlite3 *` database connection handle.
 	public init(rawSQLiteDatabase db: SQLiteDatabaseConnection) {
@@ -867,7 +867,7 @@ extension Database {
 		}
 	}
 
-	/// Enables or disables the `writable_schema` flag  for the database connection.
+	/// Enables or disables the `writable_schema` flag for the database connection.
 	/// - SeeAlso: [PRAGMA writable_schema] (https://sqlite.org/pragma.html#pragma_writable_schema).
 	public var writableSchema: Bool {
 		get {
@@ -880,7 +880,7 @@ extension Database {
 		}
 	}
 
-	/// Enables or disables the legacy `ALTER TABLE RENAME` behavior  for the database connection.
+	/// Enables or disables the legacy `ALTER TABLE RENAME` behavior for the database connection.
 	/// - SeeAlso: [PRAGMA legacy_alter_table](https://sqlite.org/pragma.html#pragma_legacy_alter_table).
 	/// - SeeAlso: [ALTER TABLE RENAME](https://sqlite.org/lang_altertable.html#altertabrename).
 	public var legacyAlterTableBehavior: Bool {

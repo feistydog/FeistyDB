@@ -295,7 +295,7 @@ extension Database {
 
 		/// Returns the value for the column at `index` of the table row before it is updated.
 		///
-		/// - Note: Column indexes are 0-based.  The leftmost column in a row has index 0.
+		/// - Note: Column indexes are 0-based. The leftmost column in a row has index 0.
 		///
 		/// - Requires: `index >= 0`.
 		/// - Requires: `index < self.count`.
@@ -318,7 +318,7 @@ extension Database {
 
 		/// Returns the value for the column at `index` of the table row after it is updated.
 		///
-		/// - Note: Column indexes are 0-based.  The leftmost column in a row has index 0.
+		/// - Note: Column indexes are 0-based. The leftmost column in a row has index 0.
 		///
 		/// - Requires: `index >= 0`.
 		/// - Requires: `index < self.count`.

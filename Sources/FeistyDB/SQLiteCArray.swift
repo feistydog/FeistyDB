@@ -17,7 +17,7 @@ extension Statement {
 	/// try statement.bind(array: primes, toParameter: 1)
 	/// ```
 	///
-	/// - Note: Parameter indexes are 1-based.  The leftmost parameter in a statement has index 1.
+	/// - Note: Parameter indexes are 1-based. The leftmost parameter in a statement has index 1.
 	///
 	/// - Requires: `index > 0`.
 	/// - Requires: `index < parameterCount`.
@@ -75,7 +75,7 @@ extension Statement {
 	/// try statement.bind(array: primes, toParameter: 1)
 	/// ```
 	///
-	/// - Note: Parameter indexes are 1-based.  The leftmost parameter in a statement has index 1.
+	/// - Note: Parameter indexes are 1-based. The leftmost parameter in a statement has index 1.
 	///
 	/// - Requires: `index > 0`.
 	/// - Requires: `index < parameterCount`.
@@ -133,7 +133,7 @@ extension Statement {
 	/// try statement.bind(array: specials, toParameter: 1)
 	/// ```
 	///
-	/// - Note: Parameter indexes are 1-based.  The leftmost parameter in a statement has index 1.
+	/// - Note: Parameter indexes are 1-based. The leftmost parameter in a statement has index 1.
 	///
 	/// - Requires: `index > 0`.
 	/// - Requires: `index < parameterCount`.
@@ -191,7 +191,7 @@ extension Statement {
 	/// try statement.bind(array: pets, toParameter: 1)
 	/// ```
 	///
-	/// - Note: Parameter indexes are 1-based.  The leftmost parameter in a statement has index 1.
+	/// - Note: Parameter indexes are 1-based. The leftmost parameter in a statement has index 1.
 	///
 	/// - Requires: `index > 0`.
 	/// - Requires: `index < parameterCount`.
@@ -258,7 +258,7 @@ extension Statement {
 
 // MARK: - Internals
 
-/// Computes the accumulated result  of `seq`.
+/// Computes the accumulated result of `seq`.
 private func accumulate<S: Sequence, U>(_ seq: S, _ initial: U, _ combine: (U, S.Element) -> U) -> [U] {
 	var result: [U] = []
 	result.reserveCapacity(seq.underestimatedCount)

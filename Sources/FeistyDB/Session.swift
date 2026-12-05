@@ -241,7 +241,7 @@ public struct ChangesetOperation {
 
 	/// Returns the old value for the column at `index` in the current change.
 	///
-	/// - Note: Column indexes are 0-based.  The leftmost column in a row has index 0.
+	/// - Note: Column indexes are 0-based. The leftmost column in a row has index 0.
 	///
 	/// - Requires: `index >= 0`.
 	/// - Requires: `index < self.count`.
@@ -264,7 +264,7 @@ public struct ChangesetOperation {
 
 	/// Returns the new value for the column at `index` in the current change.
 	///
-	/// - Note: Column indexes are 0-based.  The leftmost column in a row has index 0.
+	/// - Note: Column indexes are 0-based. The leftmost column in a row has index 0.
 	///
 	/// - Requires: `index >= 0`.
 	/// - Requires: `index < self.count`.
@@ -287,7 +287,7 @@ public struct ChangesetOperation {
 
 	/// Returns the conflicting value for the column at `index` in the current change.
 	///
-	/// - Note: Column indexes are 0-based.  The leftmost column in a row has index 0.
+	/// - Note: Column indexes are 0-based. The leftmost column in a row has index 0.
 	///
 	/// - Requires: `index >= 0`.
 	/// - Requires: `index < self.count`.

@@ -175,7 +175,7 @@ extension DatabaseValue: CustomStringConvertible {
 extension Row {
 	/// Returns the value of the column at `index`.
 	///
-	/// - Note: Column indexes are 0-based.  The leftmost column in a row has index 0.
+	/// - Note: Column indexes are 0-based. The leftmost column in a row has index 0.
 	///
 	/// - Requires: `index >= 0`.
 	/// - Requires: `index < self.columnCount`.
@@ -207,7 +207,7 @@ extension Row {
 extension Statement {
 	/// Returns the values of the columns at `indexes` for each row in the result set.
 	///
-	/// - Note: Column indexes are 0-based.  The leftmost column in a row has index 0.
+	/// - Note: Column indexes are 0-based. The leftmost column in a row has index 0.
 	///
 	/// - Requires: `indexes.min() >= 0`.
 	/// - Requires: `indexes.max() < self.columnCount`.
@@ -227,7 +227,7 @@ extension Statement {
 
 	/// Returns the value of the column at `index` for each row in the result set.
 	///
-	/// - Note: Column indexes are 0-based.  The leftmost column in a row has index 0.
+	/// - Note: Column indexes are 0-based. The leftmost column in a row has index 0.
 	///
 	/// - Requires: `index >= 0`.
 	/// - Requires: `index < self.columnCount`.

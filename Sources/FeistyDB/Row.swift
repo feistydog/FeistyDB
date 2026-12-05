@@ -62,7 +62,7 @@ public struct Row {
 	///
 	/// This is a shortcut for `statement.name(ofColumn: index)`.
 	///
-	/// - Note: Column indexes are 0-based.  The leftmost column in a result row has index 0.
+	/// - Note: Column indexes are 0-based. The leftmost column in a result row has index 0.
 	///
 	/// - Requires: `index >= 0`.
 	/// - Requires: `index < columnCount`.

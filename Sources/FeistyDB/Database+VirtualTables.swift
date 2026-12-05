@@ -11,7 +11,7 @@ import CFeistyDB
 
 /// A cursor for an SQLite virtual table.
 public protocol VirtualTableCursor {
-	/// Returns the value of  column `index` in the row at which the cursor is pointing.
+	/// Returns the value of column `index` in the row at which the cursor is pointing.
 	///
 	/// - Note: Column indexes are 0-based.
 	///

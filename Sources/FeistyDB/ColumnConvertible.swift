@@ -23,7 +23,7 @@ import CSQLite
 public protocol ColumnConvertible {
 	/// Creates an instance containing the value of column `idx` in `stmt`.
 	///
-	/// - Note: Column indexes are 0-based.  The leftmost column in a row has index 0.
+	/// - Note: Column indexes are 0-based. The leftmost column in a row has index 0.
 	///
 	/// - Precondition: `sqlite3_column_type(stmt, idx) != SQLITE_NULL`.
 	///
@@ -37,7 +37,7 @@ public protocol ColumnConvertible {
 extension Row {
 	/// Returns the value of the column at `index`.
 	///
-	/// - Note: Column indexes are 0-based.  The leftmost column in a row has index 0.
+	/// - Note: Column indexes are 0-based. The leftmost column in a row has index 0.
 	///
 	/// - Requires: `index >= 0`.
 	/// - Requires: `index < self.columnCount`.
@@ -64,7 +64,7 @@ extension Row {
 
 	/// Returns the value of the column at `index`.
 	///
-	/// - Note: Column indexes are 0-based.  The leftmost column in a row has index 0.
+	/// - Note: Column indexes are 0-based. The leftmost column in a row has index 0.
 	///
 	/// - Requires: `index >= 0`.
 	/// - Requires: `index < self.columnCount`.
@@ -113,7 +113,7 @@ extension Row {
 
 	/// Returns the value of the column at `index`.
 	///
-	/// - Note: Column indexes are 0-based.  The leftmost column in a row has index 0.
+	/// - Note: Column indexes are 0-based. The leftmost column in a row has index 0.
 	///
 	/// - Requires: `index >= 0`.
 	/// - Requires: `index < self.columnCount`.
@@ -138,7 +138,7 @@ extension Row {
 extension Statement {
 	/// Returns the values of the columns at `indexes` for each row in the result set.
 	///
-	/// - Note: Column indexes are 0-based.  The leftmost column in a row has index 0.
+	/// - Note: Column indexes are 0-based. The leftmost column in a row has index 0.
 	///
 	/// - Requires: `indexes.min() >= 0`.
 	/// - Requires: `indexes.max() < self.columnCount`.
@@ -158,7 +158,7 @@ extension Statement {
 
 	/// Returns the value of the column at `index` for each row in the result set.
 	///
-	/// - Note: Column indexes are 0-based.  The leftmost column in a row has index 0.
+	/// - Note: Column indexes are 0-based. The leftmost column in a row has index 0.
 	///
 	/// - Requires: `index >= 0`.
 	/// - Requires: `index < self.columnCount`.

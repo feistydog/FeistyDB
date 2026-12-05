@@ -25,7 +25,7 @@ import CSQLite
 public protocol ParameterBindable {
 	/// Binds the value of `self` to the SQL parameter at `idx` in `stmt`.
 	///
-	/// - Note: Parameter indexes are 1-based.  The leftmost parameter in a statement has index 1.
+	/// - Note: Parameter indexes are 1-based. The leftmost parameter in a statement has index 1.
 	///
 	/// - Requires: `index > 0`.
 	/// - Requires: `index < parameterCount`.
@@ -120,7 +120,7 @@ extension Database {
 extension Statement {
 	/// Binds database `NULL` to the SQL parameter at `index`.
 	///
-	/// - Note: Parameter indexes are 1-based.  The leftmost parameter in a statement has index 1.
+	/// - Note: Parameter indexes are 1-based. The leftmost parameter in a statement has index 1.
 	///
 	/// - Requires: `index > 0`.
 	/// - Requires: `index < parameterCount`.
@@ -156,7 +156,7 @@ extension Statement {
 	///
 	/// The BLOB's contents may be updated using [incremental BLOB I/O](https://sqlite.org/c3ref/blob_open.html).
 	///
-	/// - Note: Parameter indexes are 1-based.  The leftmost parameter in a statement has index 1.
+	/// - Note: Parameter indexes are 1-based. The leftmost parameter in a statement has index 1.
 	///
 	/// - Requires: `index > 0`.
 	/// - Requires: `index < parameterCount`.
@@ -199,7 +199,7 @@ extension Statement {
 extension Statement {
 	/// Binds `value` to the SQL parameter at `index`.
 	///
-	/// - Note: Parameter indexes are 1-based.  The leftmost parameter in a statement has index 1.
+	/// - Note: Parameter indexes are 1-based. The leftmost parameter in a statement has index 1.
 	///
 	/// - Requires: `index > 0`.
 	/// - Requires: `index < parameterCount`.
@@ -215,7 +215,7 @@ extension Statement {
 
 	/// Binds `value` to the SQL parameter at `index`.
 	///
-	/// - Note: Parameter indexes are 1-based.  The leftmost parameter in a statement has index 1.
+	/// - Note: Parameter indexes are 1-based. The leftmost parameter in a statement has index 1.
 	///
 	/// - Requires: `index > 0`.
 	/// - Requires: `index < parameterCount`.

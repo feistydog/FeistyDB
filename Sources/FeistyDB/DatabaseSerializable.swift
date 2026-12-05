@@ -15,7 +15,7 @@ import CSQLite
 /// type conversions have taken place.
 ///
 /// - Note: Columns in SQLite have a type affinity (declared type) while stored values have an
-/// individual storage class/data type.  There are rules for conversion which are documented
+/// individual storage class/data type. There are rules for conversion which are documented
 /// at [Datatypes In SQLite Version 3](https://sqlite.org/datatype3.html).
 ///
 /// For example, `NSNumber` can choose what to store in the database based on the boxed value:
@@ -70,7 +70,7 @@ extension DatabaseSerializable {
 extension Row {
 	/// Returns the value of the column at `index`.
 	///
-	/// - Note: Column indexes are 0-based.  The leftmost column in a row has index 0.
+	/// - Note: Column indexes are 0-based. The leftmost column in a row has index 0.
 	///
 	/// - Requires: `index >= 0`.
 	/// - Requires: `index < self.columnCount`.
@@ -99,7 +99,7 @@ extension Row {
 extension Statement {
 	/// Returns the values of the columns at `indexes` for each row in the result set.
 	///
-	/// - Note: Column indexes are 0-based.  The leftmost column in a row has index 0.
+	/// - Note: Column indexes are 0-based. The leftmost column in a row has index 0.
 	///
 	/// - Requires: `indexes.min() >= 0`.
 	/// - Requires: `indexes.max() < self.columnCount`.
@@ -119,7 +119,7 @@ extension Statement {
 
 	/// Returns the value of the column at `index` for each row in the result set.
 	///
-	/// - Note: Column indexes are 0-based.  The leftmost column in a row has index 0.
+	/// - Note: Column indexes are 0-based. The leftmost column in a row has index 0.
 	///
 	/// - Requires: `index >= 0`.
 	/// - Requires: `index < self.columnCount`.
