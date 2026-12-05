@@ -1,5 +1,5 @@
 //
-// Copyright (c) 2020 Feisty Dog, LLC
+// Copyright (c) 2020 - 2026 Feisty Dog, LLC
 //
 // See https://github.com/feistydog/FeistyDB/blob/master/LICENSE.txt for license information
 //
@@ -66,7 +66,7 @@ public final class BLOB {
 	/// - Parameter length: The number of bytes to read.
 	/// - Parameter offset: The starting offset in the BLOB to start reading.
 	///
-	/// - Throws: An error if unsufficient bytes are available or a read error occurs.
+	/// - Throws: An error if insufficient bytes are available or a read error occurs.
 	public func read(_ buffer: UnsafeMutableRawPointer, length: Int, from offset: Int) throws {
 		let rc = sqlite3_blob_read(blob, buffer, Int32(length), Int32(offset))
 		guard rc == SQLITE_OK else {
@@ -86,7 +86,7 @@ public final class BLOB {
 	/// - Parameter length: The number of bytes to write.
 	/// - Parameter offset: The starting offset in the BLOB to start writing.
 	///
-	/// - Throws: An error if unsufficient bytes are available or a read error occurs.
+	/// - Throws: An error if insufficient bytes are available or a read error occurs.
 	public func write(_ buffer: UnsafeRawPointer, length: Int, from offset: Int) throws {
 		let rc = sqlite3_blob_write(blob, buffer, Int32(length), Int32(offset))
 		guard rc == SQLITE_OK else {
