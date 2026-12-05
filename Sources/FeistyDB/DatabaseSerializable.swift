@@ -14,7 +14,7 @@ import CSQLite
 /// A database value's data type is the value returned by the `sqlite3_column_type()` before any
 /// type conversions have taken place.
 ///
-/// - note: Columns in SQLite have a type affinity (declared type) while stored values have an 
+/// - Note: Columns in SQLite have a type affinity (declared type) while stored values have an
 /// individual storage class/data type.  There are rules for conversion which are documented
 /// at [Datatypes In SQLite Version 3](https://sqlite.org/datatype3.html).
 ///
@@ -48,16 +48,16 @@ import CSQLite
 public protocol DatabaseSerializable: ParameterBindable {
 	/// Returns a serialized value of `self`.
 	///
-	/// - returns: A serialized value representing `self`
+	/// - Returns: A serialized value representing `self`.
 	func serialized() -> DatabaseValue
 
 	/// Deserializes and returns `value` as `Self`.
 	///
-	/// - parameter value: A serialized value of `Self`
+	/// - Parameter value: A serialized value of `Self`.
 	///
-	/// - throws: An error if `value` contains an illegal value for `Self`
+	/// - Throws: An error if `value` contains an illegal value for `Self`.
 	///
-	/// - returns: An instance of `Self`
+	/// - Returns: An instance of `Self`.
 	static func deserialize(from value: DatabaseValue) throws -> Self
 }
 
@@ -70,27 +70,27 @@ extension DatabaseSerializable {
 extension Row {
 	/// Returns the value of the column at `index`.
 	///
-	/// - note: Column indexes are 0-based.  The leftmost column in a row has index 0.
+	/// - Note: Column indexes are 0-based.  The leftmost column in a row has index 0.
 	///
-	/// - requires: `index >= 0`
-	/// - requires: `index < self.columnCount`
+	/// - Requires: `index >= 0`.
+	/// - Requires: `index < self.columnCount`.
 	///
-	/// - parameter index: The index of the desired column
+	/// - Parameter index: The index of the desired column.
 	///
-	/// - throws: An error if the column contains an illegal value
+	/// - Throws: An error if the column contains an illegal value.
 	///
-	/// - returns: The column's value
+	/// - Returns: The column's value.
 	public func value<T: DatabaseSerializable>(at index: Int) throws -> T {
 		return try T.deserialize(from: value(at: index))
 	}
 
 	/// Returns the value of the column with name `name`.
 	///
-	/// - parameter name: The name of the desired column
+	/// - Parameter name: The name of the desired column.
 	///
-	/// - throws: An error if the column wasn't found or contains an illegal value
+	/// - Throws: An error if the column wasn't found or contains an illegal value.
 	///
-	/// - returns: The column's value
+	/// - Returns: The column's value.
 	public func value<T: DatabaseSerializable>(named name: String) throws -> T {
 		return try T.deserialize(from: value(named: name))
 	}
@@ -99,14 +99,14 @@ extension Row {
 extension Statement {
 	/// Returns the values of the columns at `indexes` for each row in the result set.
 	///
-	/// - note: Column indexes are 0-based.  The leftmost column in a row has index 0.
+	/// - Note: Column indexes are 0-based.  The leftmost column in a row has index 0.
 	///
-	/// - requires: `indexes.min() >= 0`
-	/// - requires: `indexes.max() < self.columnCount`
+	/// - Requires: `indexes.min() >= 0`.
+	/// - Requires: `indexes.max() < self.columnCount`.
 	///
-	/// - parameter indexes: The indexes of the desired columns
+	/// - Parameter indexes: The indexes of the desired columns.
 	///
-	/// - throws: An error if any element of `indexes` is out of bounds
+	/// - Throws: An error if any element of `indexes` is out of bounds.
 	public func columns<S: Collection, T: DatabaseSerializable>(_ indexes: S) throws -> [[T]] where S.Element == Int {
 		var values = [[T]](repeating: [], count: indexes.count)
 		try results { row in
@@ -119,14 +119,14 @@ extension Statement {
 
 	/// Returns the value of the column at `index` for each row in the result set.
 	///
-	/// - note: Column indexes are 0-based.  The leftmost column in a row has index 0.
+	/// - Note: Column indexes are 0-based.  The leftmost column in a row has index 0.
 	///
-	/// - requires: `index >= 0`
-	/// - requires: `index < self.columnCount`
+	/// - Requires: `index >= 0`.
+	/// - Requires: `index < self.columnCount`.
 	///
-	/// - parameter index: The index of the desired column
+	/// - Parameter index: The index of the desired column.
 	///
-	/// - throws: An error if `index` is out of bounds or the column contains a null or illegal value
+	/// - Throws: An error if `index` is out of bounds or the column contains a null or illegal value.
 	public func column<T: DatabaseSerializable>(_ index: Int) throws -> [T] {
 		var values = [T]()
 		try results { row in
@@ -139,9 +139,9 @@ extension Statement {
 	///
 	/// This is a shortcut for `column(0)`.
 	///
-	/// - throws: An error if there are no columns
+	/// - Throws: An error if there are no columns.
 	///
-	/// - returns: An array containing the leftmost column's values
+	/// - Returns: An array containing the leftmost column's values.
 	public func leftmostColumn<T: DatabaseSerializable>() throws -> [T] {
 		return try column(0)
 	}
@@ -152,9 +152,9 @@ extension Row {
 	///
 	/// This is a shortcut for `value(at: 0)`.
 	///
-	/// - throws: An error if there are no columns or the column contains an illegal value
+	/// - Throws: An error if there are no columns or the column contains an illegal value.
 	///
-	/// - returns: The first column's value or `nil` if null
+	/// - Returns: The first column's value or `nil` if null.
 	public func leftmostValue<T: DatabaseSerializable>() throws -> T {
 		return try value(at: 0)
 	}
@@ -163,9 +163,9 @@ extension Row {
 extension Statement {
 	/// Returns the value of the leftmost column in the first row.
 	///
-	/// - throws: An error if there are no columns or the column contains an illegal value
+	/// - Throws: An error if there are no columns or the column contains an illegal value.
 	///
-	/// - returns: The value of the leftmost column in the first row
+	/// - Returns: The value of the leftmost column in the first row.
 	public func front<T: DatabaseSerializable>() throws -> T? {
 		guard let row = try firstRow() else {
 			return nil
@@ -175,9 +175,9 @@ extension Statement {
 
 	/// Returns the value of the leftmost column in the first row.
 	///
-	/// - throws: An error if there are no rows, no columns, or the column contains an illegal value
+	/// - Throws: An error if there are no rows, no columns, or the column contains an illegal value.
 	///
-	/// - returns: The value of the leftmost column in the first row
+	/// - Returns: The value of the leftmost column in the first row.
 	public func front<T: DatabaseSerializable>() throws -> T {
 		guard let row = try firstRow() else {
 			throw DatabaseError("Statement returned no rows")

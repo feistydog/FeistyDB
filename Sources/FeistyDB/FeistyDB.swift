@@ -8,11 +8,11 @@ import CSQLite
 
 /// FeistyDB global functions.
 public struct FeistyDB {
-	/// Initializes SQLite and registers the SQLite extensions used by FeistyDB
+	/// Initializes SQLite and registers the SQLite extensions used by FeistyDB.
 	///
-	/// - note: This *must* be called once before any other functions in `FeistyDB`
+	/// - Note: This *must* be called once before any other functions in `FeistyDB`.
 	///
-	/// - throws: An error if SQLite initialization or extension registration fails
+	/// - Throws: An error if SQLite initialization or extension registration fails.
 	public static func initialize() throws {
 		var rc = sqlite3_initialize()
 		guard rc == SQLITE_OK else {

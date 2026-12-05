@@ -13,7 +13,7 @@ let SQLITE_TRANSIENT = unsafeBitCast(-1, to: sqlite3_destructor_type.self)
 
 /// An `sqlite3 *` object.
 ///
-/// - seealso: [SQLite Database Connection Handle](https://sqlite.org/c3ref/sqlite3.html)
+/// - SeeAlso: [SQLite Database Connection Handle](https://sqlite.org/c3ref/sqlite3.html).
 public typealias SQLiteDatabaseConnection = OpaquePointer
 
 /// An [SQLite](https://sqlite.org) database.
@@ -28,20 +28,20 @@ public typealias SQLiteDatabaseConnection = OpaquePointer
 /// print("t1 has \(rowCount) rows")
 /// ```
 public final class Database {
-	/// The underlying `sqlite3 *` database
+	/// The underlying `sqlite3 *` database.
 	let db: SQLiteDatabaseConnection
 
-	/// The database's custom busy handler
+	/// The database's custom busy handler.
 	var busyHandler: UnsafeMutablePointer<BusyHandler>?
 
-	/// Prepared statements
+	/// Prepared statements.
 	var preparedStatements = [AnyHashable: Statement]()
 
 	/// Creates a temporary database.
 	///
-	/// - parameter inMemory: Whether the temporary database should be created in-memory or on-disk
+	/// - Parameter inMemory: Whether the temporary database should be created in-memory or on-disk.
 	///
-	/// - throws: An error if the database could not be created
+	/// - Throws: An error if the database could not be created.
 	public init(inMemory: Bool = true) throws {
 		var db: SQLiteDatabaseConnection?
 		let path = inMemory ? ":memory:" : ""
@@ -56,9 +56,9 @@ public final class Database {
 
 	/// Creates a read-only database from a file.
 	///
-	/// - parameter url: The location of the SQLite database
+	/// - Parameter url: The location of the SQLite database.
 	///
-	/// - throws: An error if the database could not be opened
+	/// - Throws: An error if the database could not be opened.
 	public init(readingFrom url: URL) throws {
 		var db: SQLiteDatabaseConnection?
 		try url.withUnsafeFileSystemRepresentation { path in
@@ -74,10 +74,10 @@ public final class Database {
 
 	/// Creates a read-write database from a file.
 	///
-	/// - parameter url: The location of the SQLite database
-	/// - parameter create: Whether to create the database if it doesn't exist
+	/// - Parameter url: The location of the SQLite database.
+	/// - Parameter create: Whether to create the database if it doesn't exist.
 	///
-	/// - throws: An error if the database could not be opened
+	/// - Throws: An error if the database could not be opened.
 	public init(url: URL, create: Bool = true) throws {
 		var db: SQLiteDatabaseConnection?
 		try url.withUnsafeFileSystemRepresentation { path in
@@ -98,9 +98,9 @@ public final class Database {
 
 	/// Creates a database from an existing `sqlite3 *` database connection handle.
 	///
-	/// - attention: The database takes ownership of `db`.  The result of further use of `db` is undefined.
+	/// - Attention: The database takes ownership of `db`.  The result of further use of `db` is undefined.
 	///
-	/// - parameter db: An `sqlite3 *` database connection handle
+	/// - Parameter db: An `sqlite3 *` database connection handle.
 	public init(rawSQLiteDatabase db: SQLiteDatabaseConnection) {
 		self.db = db
 
@@ -132,23 +132,23 @@ public final class Database {
 		busyHandler?.deallocate()
 	}
 
-	/// `true` if this database is read only, `false` otherwise
+	/// `true` if this database is read only, `false` otherwise.
 	public lazy var isReadOnly: Bool = {
 		return sqlite3_db_readonly(self.db, nil) == 1
 	}()
 
-	/// The rowid of the most recent successful `INSERT` into a rowid table or virtual table
+	/// The rowid of the most recent successful `INSERT` into a rowid table or virtual table.
 	public var lastInsertRowid: Int64? {
 		let rowid = sqlite3_last_insert_rowid(db)
 		return rowid != 0 ? rowid : nil
 	}
 
-	/// The number of rows modified, inserted or deleted by the most recently completed `INSERT`, `UPDATE` or `DELETE` statement
+	/// The number of rows modified, inserted or deleted by the most recently completed `INSERT`, `UPDATE` or `DELETE` statement.
 	public var changes: Int {
 		return Int(sqlite3_changes(db))
 	}
 
-	/// The total number of rows inserted, modified or deleted by all `INSERT`, `UPDATE` or `DELETE` statements
+	/// The total number of rows inserted, modified or deleted by all `INSERT`, `UPDATE` or `DELETE` statements.
 	public var totalChanges: Int {
 		return Int(sqlite3_total_changes(db))
 	}
@@ -160,13 +160,13 @@ public final class Database {
 
 	/// Returns the location of the file associated with database `name`.
 	///
-	/// - note: The main database file has the name *main*
+	/// - Note: The main database file has the name *main*.
 	///
-	/// - parameter name: The name of the attached database whose location is desired
+	/// - Parameter name: The name of the attached database whose location is desired.
 	///
-	/// - throws: An error if there is no attached database with the specified name, or if `name` is a temporary or in-memory database
+	/// - Throws: An error if there is no attached database with the specified name, or if `name` is a temporary or in-memory database.
 	///
-	/// - returns: The URL for the file associated with database `name`
+	/// - Returns: The URL for the file associated with database `name`.
 	public func url(forDatabase name: String = "main") throws -> URL {
 		guard let path = sqlite3_db_filename(db, name) else {
 			throw DatabaseError("The database \"\(name)\" does not exist")
@@ -180,38 +180,38 @@ public final class Database {
 
 	/// Performs a low-level SQLite database operation.
 	///
-	/// **Use of this function should be avoided whenever possible**
+	/// **Use of this function should be avoided whenever possible.**
 	///
-	/// - parameter block: The closure performing the database operation
-	/// - parameter db: The raw `sqlite3 *` database connection handle
+	/// - Parameter block: The closure performing the database operation.
+	/// - Parameter db: The raw `sqlite3 *` database connection handle.
 	///
-	/// - throws: Any error thrown in `block`
+	/// - Throws: Any error thrown in `block`.
 	///
-	/// - returns: The value returned by `block`
+	/// - Returns: The value returned by `block`.
 	public func withUnsafeRawSQLiteDatabase<T>(block: (_ db: SQLiteDatabaseConnection) throws -> (T)) rethrows -> T {
 		return try block(self.db)
 	}
 }
 
 extension Database {
-	/// Returns the result or error code associated with the most recent `sqlite3_` API call
+	/// Returns the result or error code associated with the most recent `sqlite3_` API call.
 	var errorCode: Int32 {
 		sqlite3_errcode(self.db)
 	}
 
-	/// Returns the result or extended error code associated with the most recent `sqlite3_` API call
+	/// Returns the result or extended error code associated with the most recent `sqlite3_` API call.
 	var extendedErrorCode: Int32 {
 		sqlite3_extended_errcode(self.db)
 	}
 
-	/// Returns the result or error message associated with the most recent `sqlite3_` API call
+	/// Returns the result or error message associated with the most recent `sqlite3_` API call.
 	var errorMessage: String {
 		String(cString: sqlite3_errmsg(self.db))
 	}
 }
 
 extension Database {
-	/// Returns `true` if the last `sqlite3_` API call succeeded
+	/// Returns `true` if the last `sqlite3_` API call succeeded.
 	var success: Bool {
 		let result = errorCode
 		return result == SQLITE_OK || result == SQLITE_ROW || result == SQLITE_DONE
@@ -221,11 +221,11 @@ extension Database {
 extension Database {
 	/// Returns a compiled SQL statement.
 	///
-	/// - parameter sql: The SQL statement to compile
+	/// - Parameter sql: The SQL statement to compile.
 	///
-	/// - throws: An error if `sql` could not be compiled
+	/// - Throws: An error if `sql` could not be compiled.
 	///
-	/// - returns: A compiled SQL statement
+	/// - Returns: A compiled SQL statement.
 	public func prepare(sql: String) throws -> Statement {
 		return try Statement(database: self, sql: sql)
 	}
@@ -234,11 +234,11 @@ extension Database {
 	///
 	/// This is a shortcut for `prepare(sql: sql).execute()`.
 	///
-	/// - requires: `sql` does not return any result rows
+	/// - Requires: `sql` does not return any result rows.
 	///
-	/// - parameter sql: The SQL statement to execute
+	/// - Parameter sql: The SQL statement to execute.
 	///
-	/// - throws: An error if `sql` returned any result rows or could not be compiled or executed
+	/// - Throws: An error if `sql` returned any result rows or could not be compiled or executed.
 	public func execute(sql: String) throws {
 		try prepare(sql: sql).execute()
 	}
@@ -247,24 +247,24 @@ extension Database {
 	///
 	/// This is a shortcut for `prepare(sql: sql).results(block)`.
 	///
-	/// - parameter sql: The SQL statement to execute
-	/// - parameter block: A closure applied to each result row
-	/// - parameter row: A result row of returned data
+	/// - Parameter sql: The SQL statement to execute.
+	/// - Parameter block: A closure applied to each result row.
+	/// - Parameter row: A result row of returned data.
 	///
-	/// - throws: An error if `sql` could not be compiled or executed
+	/// - Throws: An error if `sql` could not be compiled or executed.
 	public func results(sql: String, _ block: ((_ row: Row) throws -> ())) throws {
 		try prepare(sql: sql).results(block)
 	}
 
 	/// Executes one or more SQL statements and optionally applies `block` to each result row.
 	///
-	/// Multiple SQL statements are separated with a semicolon (`;`)
+	/// Multiple SQL statements are separated with a semicolon (`;`).
 	///
-	/// - parameter sql: The SQL statement or statements to execute
-	/// - parameter block: An optional closure applied to each result row
-	/// - parameter row: A dictionary of returned data keyed by column name
+	/// - Parameter sql: The SQL statement or statements to execute.
+	/// - Parameter block: An optional closure applied to each result row.
+	/// - Parameter row: A dictionary of returned data keyed by column name.
 	///
-	/// - throws: An error if `sql` could not be compiled or executed
+	/// - Throws: An error if `sql` could not be compiled or executed.
 	public func batch(sql: String, _ block: ((_ row: [String: String]) -> Void)? = nil) throws {
 		var result: Int32
 		var errmsg: UnsafeMutablePointer<Int8>?
@@ -308,25 +308,25 @@ extension Database {
 extension Database {
 	/// Possible database transaction types.
 	///
-	/// - seealso: [Transactions in SQLite](https://sqlite.org/lang_transaction.html)
+	/// - SeeAlso: [Transactions in SQLite](https://sqlite.org/lang_transaction.html).
 	public enum TransactionType: Sendable {
-		/// A deferred transaction
+		/// A deferred transaction.
 		case deferred
-		/// An immediate transaction
+		/// An immediate transaction.
 		case immediate
-		/// An exclusive transaction
+		/// An exclusive transaction.
 		case exclusive
 	}
 
 	/// Begins a database transaction.
 	///
-	/// - note: Database transactions may not be nested.
+	/// - Note: Database transactions may not be nested.
 	///
-	/// - parameter type: The type of transaction to initiate
+	/// - Parameter type: The type of transaction to initiate.
 	///
-	/// - throws: An error if the transaction could not be started
+	/// - Throws: An error if the transaction could not be started.
 	///
-	/// - seealso: [BEGIN TRANSACTION](https://sqlite.org/lang_transaction.html)
+	/// - SeeAlso: [BEGIN TRANSACTION](https://sqlite.org/lang_transaction.html).
 	public func begin(type: TransactionType = .deferred) throws {
 		let sql: String
 		switch type {
@@ -342,7 +342,7 @@ extension Database {
 
 	/// Rolls back the active database transaction.
 	///
-	/// - throws: An error if the transaction could not be rolled back or there is no active transaction
+	/// - Throws: An error if the transaction could not be rolled back or there is no active transaction.
 	public func rollback() throws {
 		guard sqlite3_exec(db, "ROLLBACK;", nil, nil, nil) == SQLITE_OK else {
 			throw SQLiteError("Error rolling back", takingDescriptionFromDatabase: db)
@@ -351,30 +351,30 @@ extension Database {
 
 	/// Commits the active database transaction.
 	///
-	/// - throws: An error if the transaction could not be committed or there is no active transaction
+	/// - Throws: An error if the transaction could not be committed or there is no active transaction.
 	public func commit() throws {
 		guard sqlite3_exec(db, "COMMIT;", nil, nil, nil) == SQLITE_OK else {
 			throw SQLiteError("Error committing", takingDescriptionFromDatabase: db)
 		}
 	}
 
-	/// Possible transaction states for a database
+	/// Possible transaction states for a database.
 	public enum TransactionState: Sendable {
-		/// No transaction is currently pending
+		/// No transaction is currently pending.
 		case none
-		/// The database is currently in a read transaction
+		/// The database is currently in a read transaction.
 		case read
-		/// The database is currently in a write transaction
+		/// The database is currently in a write transaction.
 		case write
 	}
 
-	/// Determines the transaction state of a database
+	/// Determines the transaction state of a database.
 	///
-	/// - note: If `schema` is `nil` the highest transaction state of any schema is returned.
+	/// - Note: If `schema` is `nil` the highest transaction state of any schema is returned.
 	///
-	/// - parameter schema: The name of the database schema to query or `nil`
+	/// - Parameter schema: The name of the database schema to query or `nil`.
 	///
-	/// - throws: An error if `schema` is not the name of a known schema
+	/// - Throws: An error if `schema` is not the name of a known schema.
 	public func transactionState(_ schema: String? = nil) throws -> TransactionState {
 		switch sqlite3_txn_state(db, schema) {
 		case SQLITE_TXN_NONE:
@@ -388,41 +388,41 @@ extension Database {
 		}
 	}
 
-	/// `true` if this database is in autocommit mode, `false` otherwise
+	/// `true` if this database is in autocommit mode, `false` otherwise.
 	///
-	/// - seealso: [Test For Auto-Commit Mode](https://www.sqlite.org/c3ref/get_autocommit.html)
+	/// - SeeAlso: [Test For Auto-Commit Mode](https://www.sqlite.org/c3ref/get_autocommit.html).
 	public var isInAutocommitMode: Bool {
 		return sqlite3_get_autocommit(db) != 0
 	}
 
-	/// The action taken to end a transaction when its block returns
+	/// The action taken to end a transaction when its block returns.
 	public enum TransactionAction: Sendable {
-		/// Commit the transaction when the block returns (the default)
+		/// Commit the transaction when the block returns (the default).
 		case commit
-		/// Roll back the transaction when the block returns
+		/// Roll back the transaction when the block returns.
 		case rollback
 	}
 
-	/// A series of database actions grouped into a transaction
+	/// A series of database actions grouped into a transaction.
 	///
-	/// - parameter database: A `Database` used for database access within the block
-	/// - parameter action: Set to `.rollback` to roll the transaction back; defaults to `.commit`
+	/// - Parameter database: A `Database` used for database access within the block.
+	/// - Parameter action: Set to `.rollback` to roll the transaction back; defaults to `.commit`.
 	///
-	/// - returns: The value to return from the transaction
+	/// - Returns: The value to return from the transaction.
 	public typealias TransactionBlock<T> = (_ database: Database, _ action: inout TransactionAction) throws -> T
 
 	/// Performs a transaction on the database.
 	///
-	/// - parameter type: The type of transaction to perform
-	/// - parameter block: A closure performing the database operation
+	/// - Parameter type: The type of transaction to perform.
+	/// - Parameter block: A closure performing the database operation.
 	///
-	/// - throws: Any error thrown in `block` or an error if the transaction could not be started, rolled back, or committed
+	/// - Throws: Any error thrown in `block` or an error if the transaction could not be started, rolled back, or committed.
 	///
-	/// - returns: The result of the transaction.
+	/// - Returns: The result of the transaction.
 	///
-	/// - important: The transaction commits unless `action` is set to `.rollback` or `block` throws an error.
-	///   If `block` throws an error the transaction is rolled back and the error is re-thrown
-	/// - note: If an error occurs committing the transaction a rollback is attempted and the error is re-thrown
+	/// - Important: The transaction commits unless `action` is set to `.rollback` or `block` throws an error.
+	///   If `block` throws an error the transaction is rolled back and the error is re-thrown.
+	/// - Note: If an error occurs committing the transaction a rollback is attempted and the error is re-thrown.
 	@discardableResult public func transaction<T>(type: Database.TransactionType = .deferred, _ block: TransactionBlock<T>) throws -> T {
 		try begin(type: type)
 		do {
@@ -447,13 +447,13 @@ extension Database {
 extension Database {
 	/// Begins a database savepoint.
 	///
-	/// - note: Savepoints may be nested.
+	/// - Note: Savepoints may be nested.
 	///
-	/// - parameter name: The name of the savepoint
+	/// - Parameter name: The name of the savepoint.
 	///
-	/// - throws: An error if the savepoint could not be started
+	/// - Throws: An error if the savepoint could not be started.
 	///
-	/// - seealso: [SAVEPOINT](https://sqlite.org/lang_savepoint.html)
+	/// - SeeAlso: [SAVEPOINT](https://sqlite.org/lang_savepoint.html).
 	public func begin(savepoint name: String) throws {
 		guard sqlite3_exec(db, "SAVEPOINT '\(name)';", nil, nil, nil) == SQLITE_OK else {
 			throw SQLiteError("Error creating savepoint", takingDescriptionFromDatabase: db)
@@ -462,9 +462,9 @@ extension Database {
 
 	/// Rolls back a database savepoint.
 	///
-	/// - parameter name: The name of the savepoint
+	/// - Parameter name: The name of the savepoint.
 	///
-	/// - throws: An error if the savepoint could not be rolled back or doesn't exist
+	/// - Throws: An error if the savepoint could not be rolled back or doesn't exist.
 	public func rollback(to name: String) throws {
 		guard sqlite3_exec(db, "ROLLBACK TO '\(name)';", nil, nil, nil) == SQLITE_OK else {
 			throw SQLiteError("Error rolling back savepoint", takingDescriptionFromDatabase: db)
@@ -473,44 +473,44 @@ extension Database {
 
 	/// Releases (commits) a database savepoint.
 	///
-	/// - note: Changes are not saved until the outermost transaction is released or committed.
+	/// - Note: Changes are not saved until the outermost transaction is released or committed.
 	///
-	/// - parameter name: The name of the savepoint
+	/// - Parameter name: The name of the savepoint.
 	///
-	/// - throws: An error if the savepoint could not be released or doesn't exist
+	/// - Throws: An error if the savepoint could not be released or doesn't exist.
 	public func release(savepoint name: String) throws {
 		guard sqlite3_exec(db, "RELEASE '\(name)';", nil, nil, nil) == SQLITE_OK else {
 			throw SQLiteError("Error releasing savepoint", takingDescriptionFromDatabase: db)
 		}
 	}
 
-	/// The action taken to end a savepoint when its block returns
+	/// The action taken to end a savepoint when its block returns.
 	public enum SavepointAction: Sendable {
-		/// Release the savepoint when the block returns (the default)
+		/// Release the savepoint when the block returns (the default).
 		case release
-		/// Roll back the savepoint when the block returns
+		/// Roll back the savepoint when the block returns.
 		case rollback
 	}
 
-	/// A series of database actions grouped into a savepoint
+	/// A series of database actions grouped into a savepoint.
 	///
-	/// - parameter database: A `Database` used for database access within the block
-	/// - parameter action: Set to `.rollback` to roll the savepoint back; defaults to `.release`
+	/// - Parameter database: A `Database` used for database access within the block.
+	/// - Parameter action: Set to `.rollback` to roll the savepoint back; defaults to `.release`.
 	///
-	/// - returns: The value to return from the savepoint
+	/// - Returns: The value to return from the savepoint.
 	public typealias SavepointBlock<T> = (_ database: Database, _ action: inout SavepointAction) throws -> T
 
 	/// Performs a savepoint on the database.
 	///
-	/// - parameter block: A closure performing the database operation
+	/// - Parameter block: A closure performing the database operation.
 	///
-	/// - throws: Any error thrown in `block` or an error if the savepoint could not be started, rolled back, or released
+	/// - Throws: Any error thrown in `block` or an error if the savepoint could not be started, rolled back, or released.
 	///
-	/// - returns: The result of the savepoint.
+	/// - Returns: The result of the savepoint.
 	///
-	/// - important: The savepoint releases unless `action` is set to `.rollback` or `block` throws an error.
-	///   If `block` throws an error the savepoint's changes are rolled back and the error is re-thrown
-	/// - note: If an error occurs releasing the savepoint a rollback is attempted and the error is re-thrown
+	/// - Important: The savepoint releases unless `action` is set to `.rollback` or `block` throws an error.
+	///   If `block` throws an error the savepoint's changes are rolled back and the error is re-thrown.
+	/// - Note: If an error occurs releasing the savepoint a rollback is attempted and the error is re-thrown.
 	@discardableResult public func savepoint<T>(block: SavepointBlock<T>) throws -> T {
 		let savepointUUID = UUID().uuidString
 		let startedTransaction = isInAutocommitMode
@@ -533,8 +533,8 @@ extension Database {
 
 	/// Rolls back a savepoint's changes and removes the savepoint.
 	///
-	/// - parameter name: The name of the savepoint
-	/// - parameter startedTransaction: `true` if the savepoint began the current transaction
+	/// - Parameter name: The name of the savepoint.
+	/// - Parameter startedTransaction: `true` if the savepoint began the current transaction.
 	func rollbackSavepoint(_ name: String, startedTransaction: Bool) throws {
 		if startedTransaction {
 			// The transaction may already have ended, e.g. if SQLite rolled it back automatically after an error
@@ -551,28 +551,28 @@ extension Database {
 extension Database {
 	/// Possible write-ahead log (WAL) checkpoint types.
 	///
-	/// - seealso: [Write-Ahead Logging](https://www.sqlite.org/wal.html)
+	/// - SeeAlso: [Write-Ahead Logging](https://www.sqlite.org/wal.html).
 	public enum WALCheckpointType: Sendable {
-		/// Checkpoint as many frames as possible without waiting for any database readers or writers to finish
+		/// Checkpoint as many frames as possible without waiting for any database readers or writers to finish.
 		case passive
-		/// Blocks until there is no writer and all readers are reading from the most recent database snapshot then checkpoints all frames
+		/// Blocks until there is no writer and all readers are reading from the most recent database snapshot then checkpoints all frames.
 		case full
-		/// Same as `WALCheckpointType.full` except after checkpointing it blocks until all readers are reading from the database file
+		/// Same as `WALCheckpointType.full` except after checkpointing it blocks until all readers are reading from the database file.
 		case restart
-		/// Same as `WALCheckpointType.restart` except it also truncates the log file prior to a successful return
+		/// Same as `WALCheckpointType.restart` except it also truncates the log file prior to a successful return.
 		case truncate
 	}
 
 	/// Perform a write-ahead log checkpoint on the database.
 	///
-	/// - note: Checkpoints are only valid for databases using write-ahead logging (WAL) mode.
+	/// - Note: Checkpoints are only valid for databases using write-ahead logging (WAL) mode.
 	///
-	/// - parameter type: The type of checkpoint to perform
+	/// - Parameter type: The type of checkpoint to perform.
 	///
-	/// - throws: An error if the checkpoint failed or if the database isn't in WAL mode
+	/// - Throws: An error if the checkpoint failed or if the database isn't in WAL mode.
 	///
-	/// - seealso: [Checkpoint a database](https://www.sqlite.org/c3ref/wal_checkpoint_v2.html)
-	/// - seealso: [PRAGMA wal_checkpoint](https://www.sqlite.org/pragma.html#pragma_wal_checkpoint)
+	/// - SeeAlso: [Checkpoint a database](https://www.sqlite.org/c3ref/wal_checkpoint_v2.html).
+	/// - SeeAlso: [PRAGMA wal_checkpoint](https://www.sqlite.org/pragma.html#pragma_wal_checkpoint).
 	public func walCheckpoint(type: WALCheckpointType = .passive) throws {
 		let mode: Int32
 		switch type {
@@ -591,29 +591,29 @@ extension Database {
 extension Database {
 	/// Compiles and stores an SQL statement for later use.
 	///
-	/// - parameter sql: The SQL statement to prepare
-	/// - parameter key: A key used to identify the statement
+	/// - Parameter sql: The SQL statement to prepare.
+	/// - Parameter key: A key used to identify the statement.
 	///
-	/// - throws: An error if `sql` could not be compiled
+	/// - Throws: An error if `sql` could not be compiled.
 	///
-	/// - returns: A compiled SQL statement
+	/// - Returns: A compiled SQL statement.
 	public func prepareStatement(sql: String, forKey key: AnyHashable) throws {
 		preparedStatements[key] = try prepare(sql: sql)
 	}
 
 	/// Returns the compiled SQL statement for `key`.
 	///
-	/// - parameter key: The key used to identify the statement
+	/// - Parameter key: The key used to identify the statement.
 	///
-	/// - returns: A compiled SQL statement or `nil` if no statement for the specified key was found
+	/// - Returns: A compiled SQL statement or `nil` if no statement for the specified key was found.
 	public func preparedStatement(forKey key: AnyHashable) -> Statement? {
 		return preparedStatements[key]
 	}
 
 	/// Stores a compiled SQL statement for later use.
 	///
-	/// - parameter statement: A compiled SQL statement
-	/// - parameter key: A key used to identify the statement
+	/// - Parameter statement: A compiled SQL statement.
+	/// - Parameter key: A key used to identify the statement.
 	public func setPreparedStatement(_ statement: Statement, forKey key: AnyHashable) {
 //		precondition(statement.database.db == self.db)
 		preparedStatements[key] = statement
@@ -621,9 +621,9 @@ extension Database {
 
 	/// Removes a compiled SQL statement.
 	///
-	/// - parameter key: The key used to identify the statement
+	/// - Parameter key: The key used to identify the statement.
 	///
-	/// - returns: The statement that was removed, or `nil` if the key was not present
+	/// - Returns: The statement that was removed, or `nil` if the key was not present.
 	public func removePreparedStatement(forKey key: AnyHashable) -> Statement? {
 		return preparedStatements.removeValue(forKey: key)
 	}
@@ -632,13 +632,13 @@ extension Database {
 	///
 	/// This method does not clear bound host parameters.
 	///
-	/// - parameter key: The key used to identify the statement
-	/// - parameter block: A closure performing the statement operation
-	/// - parameter statement: A `Statement` used for statement access within `block`
+	/// - Parameter key: The key used to identify the statement.
+	/// - Parameter block: A closure performing the statement operation.
+	/// - Parameter statement: A `Statement` used for statement access within `block`.
 	///
-	/// - throws: An error if no statement for the specified key was found, any error thrown by `block`, or an error if the statement could not be reset
+	/// - Throws: An error if no statement for the specified key was found, any error thrown by `block`, or an error if the statement could not be reset.
 	///
-	/// - returns: The value returned by `block`
+	/// - Returns: The value returned by `block`.
 	public func withPreparedStatement<T>(forKey key: AnyHashable, _ block: (_ statement: Statement) throws -> T) throws -> T {
 		guard let statement = preparedStatements[key] else {
 			throw DatabaseError("No prepared statement for key \"\(key)\"")
@@ -655,7 +655,7 @@ extension Database {
 
 	/// Returns or stores the compiled SQL statement for `key`.
 	///
-	/// - parameter key: The key used to identify the statement
+	/// - Parameter key: The key used to identify the statement.
 	public subscript(key: AnyHashable) -> Statement? {
 		get {
 			return preparedStatements[key]
@@ -669,19 +669,19 @@ extension Database {
 extension Database {
 	/// A callback for reporting the progress of a database backup.
 	///
-	/// - parameter remaining: The number of database pages left to copy
-	/// - parameter total: The total number of database pages
+	/// - Parameter remaining: The number of database pages left to copy.
+	/// - Parameter total: The total number of database pages.
 	public typealias BackupProgress = (_ remaining: Int, _ total: Int) -> Void
 
 	/// Backs up the database to the specified URL.
 	///
-	/// - parameter url: The destination for the backup.
-	/// - parameter callback: An optional closure to receive progress information
+	/// - Parameter url: The destination for the backup.
+	/// - Parameter callback: An optional closure to receive progress information.
 	///
-	/// - throws: An error if the backup could not be completed
+	/// - Throws: An error if the backup could not be completed.
 	///
-	/// - seealso: [Online Backup API](https://www.sqlite.org/c3ref/backup_finish.html)
-	/// - seealso: [Using the SQLite Online Backup API](https://www.sqlite.org/backup.html)
+	/// - SeeAlso: [Online Backup API](https://www.sqlite.org/c3ref/backup_finish.html).
+	/// - SeeAlso: [Using the SQLite Online Backup API](https://www.sqlite.org/backup.html).
 	public func backup(to url: URL, progress callback: BackupProgress? = nil) throws {
 		let destination = try Database(url: url)
 
@@ -707,31 +707,31 @@ extension Database {
 extension Database {
 	/// Available database status parameters.
 	///
-	/// - seealso: [Status Parameters for database connections](https://www.sqlite.org/c3ref/c_dbstatus_options.html)
+	/// - SeeAlso: [Status Parameters for database connections](https://www.sqlite.org/c3ref/c_dbstatus_options.html).
 	public enum StatusParameter: Sendable {
-		/// The number of lookaside memory slots currently checked out
+		/// The number of lookaside memory slots currently checked out.
 		case lookasideUsed
-		/// The approximate number of bytes of heap memory used by all pager caches
+		/// The approximate number of bytes of heap memory used by all pager caches.
 		case cacheUsed
-		/// The approximate number of bytes of heap memory used to store the schema for all databases
+		/// The approximate number of bytes of heap memory used to store the schema for all databases.
 		case schemaUsed
-		/// The approximate number of bytes of heap and lookaside memory used by all prepared statements
+		/// The approximate number of bytes of heap and lookaside memory used by all prepared statements.
 		case stmtUsed
-		/// The number malloc attempts that were satisfied using lookaside memory
+		/// The number malloc attempts that were satisfied using lookaside memory.
 		case lookasideHit
-		/// The number malloc attempts that might have been satisfied using lookaside memory but failed due to the amount of memory requested being larger than the lookaside slot size
+		/// The number malloc attempts that might have been satisfied using lookaside memory but failed due to the amount of memory requested being larger than the lookaside slot size.
 		case lookasideMissSize
-		/// The number malloc attempts that might have been satisfied using lookaside memory but failed due to all lookaside memory already being in use
+		/// The number malloc attempts that might have been satisfied using lookaside memory but failed due to all lookaside memory already being in use.
 		case lookasideMissFull
-		/// The number of pager cache hits that have occurred
+		/// The number of pager cache hits that have occurred.
 		case cacheHit
-		/// The number of pager cache misses that have occurred
+		/// The number of pager cache misses that have occurred.
 		case cacheMiss
-		/// The number of dirty cache entries that have been written to disk
+		/// The number of dirty cache entries that have been written to disk.
 		case cacheWrite
-		/// Returns zero for the current value if and only if all foreign key constraints (deferred or immediate) have been resolved
+		/// Returns zero for the current value if and only if all foreign key constraints (deferred or immediate) have been resolved.
 		case deferredForeignKeys
-		/// Similar to `cacheUsed` except that if a pager cache is shared between two or more connections the bytes of heap memory used by that pager cache is divided evenly between the attached connections
+		/// Similar to `cacheUsed` except that if a pager cache is shared between two or more connections the bytes of heap memory used by that pager cache is divided evenly between the attached connections.
 		case cacheUsedShared
 	}
 
@@ -739,12 +739,12 @@ extension Database {
 	///
 	/// Not all parameters support both current and highwater values.
 	///
-	/// - parameter parameter: The desired database parameter
-	/// - parameter resetHighwater: If `true` the highwater mark, if applicable, is reset to the current value
+	/// - Parameter parameter: The desired database parameter.
+	/// - Parameter resetHighwater: If `true` the highwater mark, if applicable, is reset to the current value.
 	///
-	/// - returns: A tuple containing the current and highwater values of the requested parameter, as applicable
+	/// - Returns: A tuple containing the current and highwater values of the requested parameter, as applicable.
 	///
-	/// - seealso: [Database Connection Status](https://www.sqlite.org/c3ref/db_status.html)
+	/// - SeeAlso: [Database Connection Status](https://www.sqlite.org/c3ref/db_status.html).
 	public func status(ofParameter parameter: StatusParameter, resetHighwater: Bool = false) throws -> (Int, Int) {
 		let op: Int32
 		switch parameter {
@@ -774,8 +774,8 @@ extension Database {
 }
 
 extension Database {
-	/// Enables or disables the enforcement of foreign key constraints for the database connection
-	/// - seealso: [SQLite Foreign Key Support](https://sqlite.org/foreignkeys.html)
+	/// Enables or disables the enforcement of foreign key constraints for the database connection.
+	/// - SeeAlso: [SQLite Foreign Key Support](https://sqlite.org/foreignkeys.html).
 	public var enforcesForeignKeyConstraints: Bool {
 		get {
 			var enabled: Int32 = 0
@@ -787,8 +787,8 @@ extension Database {
 		}
 	}
 
-	/// Enables or disables triggers for the database connection
-	/// - seealso: [CREATE TRIGGER](https://sqlite.org/lang_createtrigger.html)
+	/// Enables or disables triggers for the database connection.
+	/// - SeeAlso: [CREATE TRIGGER](https://sqlite.org/lang_createtrigger.html).
 	public var triggersAreEnabled: Bool {
 		get {
 			var enabled: Int32 = 0
@@ -800,8 +800,8 @@ extension Database {
 		}
 	}
 
-	/// Enables or disables views for the database connection
-	/// - seealso: [CREATE VIEW](https://sqlite.org/lang_createview.html)
+	/// Enables or disables views for the database connection.
+	/// - SeeAlso: [CREATE VIEW](https://sqlite.org/lang_createview.html).
 	public var viewsAreEnabled: Bool {
 		get {
 			var enabled: Int32 = 0
@@ -813,10 +813,10 @@ extension Database {
 		}
 	}
 
-	/// Enables or disables `sqlite3_load_extension()` independent of the `load_extension()` SQL function
-	/// - seealso: [Enable Or Disable Extension Loading](https://sqlite.org/c3ref/enable_load_extension.html)
-	/// - seealso: [Load An Extension](https://sqlite.org/c3ref/load_extension.html)
-	/// - seealso: [load_extension(X)](https://sqlite.org/lang_corefunc.html#load_extension)
+	/// Enables or disables `sqlite3_load_extension()` independent of the `load_extension()` SQL function.
+	/// - SeeAlso: [Enable Or Disable Extension Loading](https://sqlite.org/c3ref/enable_load_extension.html).
+	/// - SeeAlso: [Load An Extension](https://sqlite.org/c3ref/load_extension.html).
+	/// - SeeAlso: [load_extension(X)](https://sqlite.org/lang_corefunc.html#load_extension).
 	public var extensionLoadingIsEnabled: Bool {
 		get {
 			var enabled: Int32 = 0
@@ -828,7 +828,7 @@ extension Database {
 		}
 	}
 
-	/// Enables or disables a checkpoint operation for the database connection when closing the last connection to a database in WAL mode
+	/// Enables or disables a checkpoint operation for the database connection when closing the last connection to a database in WAL mode.
 	public var checkpointOnCloseIsDisabled: Bool {
 		get {
 			var enabled: Int32 = 0
@@ -840,8 +840,8 @@ extension Database {
 		}
 	}
 
-	/// Enables or disables the query planner stability guarantee for the database connection
-	/// - seealso: [The SQLite Query Planner Stability Guarantee](https://sqlite.org/queryplanner-ng.html#qpstab)
+	/// Enables or disables the query planner stability guarantee for the database connection.
+	/// - SeeAlso: [The SQLite Query Planner Stability Guarantee](https://sqlite.org/queryplanner-ng.html#qpstab).
 	public var queryPlannerStabilityGuarantee: Bool {
 		get {
 			var enabled: Int32 = 0
@@ -853,9 +853,9 @@ extension Database {
 		}
 	}
 
-	/// Enables or disables the defensive flag for the database connection
+	/// Enables or disables the defensive flag for the database connection.
 	///
-	/// When enabled the defensive flag disables language features that allow ordinary SQL to deliberately corrupt the database
+	/// When enabled the defensive flag disables language features that allow ordinary SQL to deliberately corrupt the database.
 	public var defensive: Bool {
 		get {
 			var enabled: Int32 = 0
@@ -867,8 +867,8 @@ extension Database {
 		}
 	}
 
-	/// Enables or disables the `writable_schema` flag  for the database connection
-	/// - seealso: [PRAGMA writable_schema] (https://sqlite.org/pragma.html#pragma_writable_schema)
+	/// Enables or disables the `writable_schema` flag  for the database connection.
+	/// - SeeAlso: [PRAGMA writable_schema] (https://sqlite.org/pragma.html#pragma_writable_schema).
 	public var writableSchema: Bool {
 		get {
 			var enabled: Int32 = 0
@@ -880,9 +880,9 @@ extension Database {
 		}
 	}
 
-	/// Enables or disables the legacy `ALTER TABLE RENAME` behavior  for the database connection
-	/// - seealso: [PRAGMA legacy_alter_table](https://sqlite.org/pragma.html#pragma_legacy_alter_table)
-	/// - seealso: [ALTER TABLE RENAME](https://sqlite.org/lang_altertable.html#altertabrename)
+	/// Enables or disables the legacy `ALTER TABLE RENAME` behavior  for the database connection.
+	/// - SeeAlso: [PRAGMA legacy_alter_table](https://sqlite.org/pragma.html#pragma_legacy_alter_table).
+	/// - SeeAlso: [ALTER TABLE RENAME](https://sqlite.org/lang_altertable.html#altertabrename).
 	public var legacyAlterTableBehavior: Bool {
 		get {
 			var enabled: Int32 = 0
@@ -894,10 +894,10 @@ extension Database {
 		}
 	}
 
-	/// Activates or deactivates the legacy double-quoted string "misfeature" for the database connection for DML statements only
+	/// Activates or deactivates the legacy double-quoted string "misfeature" for the database connection for DML statements only.
 	///
 	/// DML statements include `DELETE`, `INSERT`, `SELECT`, and `UPDATE` statements.
-	/// - seealso: [Double-quoted String Literals Are Accepted](https://sqlite.org/quirks.html#dblquote)
+	/// - SeeAlso: [Double-quoted String Literals Are Accepted](https://sqlite.org/quirks.html#dblquote).
 	public var doubleQuotedStringsInDMLAreEnabled: Bool {
 		get {
 			var enabled: Int32 = 0
@@ -909,10 +909,10 @@ extension Database {
 		}
 	}
 
-	/// Activates or deactivates the legacy double-quoted string "misfeature" for the database connection for DDL statements
+	/// Activates or deactivates the legacy double-quoted string "misfeature" for the database connection for DDL statements.
 	///
 	/// DDL statements include `CREATE TABLE` and `CREATE INDEX`.
-	/// - seealso: [Double-quoted String Literals Are Accepted](https://sqlite.org/quirks.html#dblquote)
+	/// - SeeAlso: [Double-quoted String Literals Are Accepted](https://sqlite.org/quirks.html#dblquote).
 	public var doubleQuotedStringsInDDLAreEnabled: Bool {
 		get {
 			var enabled: Int32 = 0
@@ -924,8 +924,8 @@ extension Database {
 		}
 	}
 
-	/// Tells SQLite to assume that database schemas for the database connection are untainted by maliicious content
-	/// - seealso: [PRAGMA trusted_schema](https://sqlite.org/pragma.html#pragma_trusted_schema)
+	/// Tells SQLite to assume that database schemas for the database connection are untainted by maliicious content.
+	/// - SeeAlso: [PRAGMA trusted_schema](https://sqlite.org/pragma.html#pragma_trusted_schema).
 	public var trustedSchema: Bool {
 		get {
 			var enabled: Int32 = 0

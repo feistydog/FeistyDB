@@ -12,28 +12,28 @@ import CSQLite
 
 /// An `sqlite3_session *` object.
 ///
-/// - seealso: [The Session Extension](https://www.sqlite.org/sessionintro.html)
-/// - seealso: [Introduction](https://www.sqlite.org/session/intro.html)
+/// - SeeAlso: [The Session Extension](https://www.sqlite.org/sessionintro.html).
+/// - SeeAlso: [Introduction](https://www.sqlite.org/session/intro.html).
 //public typealias SQLiteSession = UnsafeMutablePointer<sqlite3_session>
 public typealias SQLiteSession = OpaquePointer
 
 /// A mechanism for recording changes to some or all tables in a database.
 ///
-/// - seealso: [The Session Extension](https://www.sqlite.org/sessionintro.html)
-/// - seealso: [Introduction](https://www.sqlite.org/session/intro.html)
+/// - SeeAlso: [The Session Extension](https://www.sqlite.org/sessionintro.html).
+/// - SeeAlso: [Introduction](https://www.sqlite.org/session/intro.html).
 public final class Session {
-	/// The owning database
+	/// The owning database.
 	public let database: Database
 
-	/// The underlying `sqlite3_session *` object
+	/// The underlying `sqlite3_session *` object.
 	let session: SQLiteSession
 
-	/// Initializes a new session for `schema` on `database`
+	/// Initializes a new session for `schema` on `database`.
 	///
-	/// - parameter database: The owning database
-	/// - parameter schema: The database schema to track
+	/// - Parameter database: The owning database.
+	/// - Parameter schema: The database schema to track.
 	///
-	/// - throws: An error if the session could not be created
+	/// - Throws: An error if the session could not be created.
 	init(database: Database, schema: String) throws {
 		self.database = database
 
@@ -50,9 +50,9 @@ public final class Session {
 		sqlite3session_delete(session)
 	}
 
-	/// The indirect change flag
+	/// The indirect change flag.
 	///
-	/// - seealso: [Set Or Clear the Indirect Change Flag](https://www.sqlite.org/session/sqlite3session_indirect.html)
+	/// - SeeAlso: [Set Or Clear the Indirect Change Flag](https://www.sqlite.org/session/sqlite3session_indirect.html).
 	var indirect: Bool {
 		get {
 			sqlite3session_indirect(session, -1) != 0
@@ -64,25 +64,25 @@ public final class Session {
 
 	/// Returns `true` if the session contains no changes.
 	///
-	/// - seealso: [Test if a changeset has recorded any changes.](https://www.sqlite.org/session/sqlite3session_isempty.html)
+	/// - SeeAlso: [Test if a changeset has recorded any changes](https://www.sqlite.org/session/sqlite3session_isempty.html).
 	var isEmpty: Bool {
 		sqlite3session_isempty(session) != 0
 	}
 
 	/// Returns the total amount of heap memory in bytes currently used by the session.
 	///
-	/// - seealso: [Query for the amount of heap memory used by a session object.](https://www.sqlite.org/session/sqlite3session_memory_used.html)
+	/// - SeeAlso: [Query for the amount of heap memory used by a session object](https://www.sqlite.org/session/sqlite3session_memory_used.html).
 	var memoryUsed: Int {
 		Int(sqlite3session_memory_used(session))
 	}
 
 	/// Attaches a table to the session.
 	///
-	/// - parameter table: The name of the table to attach
+	/// - Parameter table: The name of the table to attach.
 	///
-	/// - throws: An error if the table could not be attached to the session
+	/// - Throws: An error if the table could not be attached to the session.
 	/// 
-	/// - seealso: [Attach A Table To A Session Object](https://www.sqlite.org/session/sqlite3session_attach.html)
+	/// - SeeAlso: [Attach A Table To A Session Object](https://www.sqlite.org/session/sqlite3session_attach.html).
 	func attach(_ table: String) throws {
 		let rc = sqlite3session_attach(session, table)
 		guard rc == SQLITE_OK else {
@@ -92,9 +92,9 @@ public final class Session {
 
 	/// Attaches all tables to the session.
 	///
-	/// - throws: An error if the tables could not be attached to the session
+	/// - Throws: An error if the tables could not be attached to the session.
 	///
-	/// - seealso: [Attach A Table To A Session Object](https://www.sqlite.org/session/sqlite3session_attach.html)
+	/// - SeeAlso: [Attach A Table To A Session Object](https://www.sqlite.org/session/sqlite3session_attach.html).
 	func attachAll() throws {
 		let rc = sqlite3session_attach(session, nil)
 		guard rc == SQLITE_OK else {
@@ -104,7 +104,7 @@ public final class Session {
 
 	/// Creates and returns a changeset.
 	///
-	/// - throws: An error if the changeset could not be created
+	/// - Throws: An error if the changeset could not be created.
 	func changeset() throws -> Changeset {
 		var changeset: SQLiteChangeset? = nil
 		var size: Int32 = 0
@@ -126,18 +126,18 @@ public final class Session {
 /// A changeset object.
 typealias SQLiteChangeset = UnsafeMutableRawPointer
 
-/// A changeset
+/// A changeset.
 ///
-/// - seealso: [Generate A Changeset From A Session Object](https://www.sqlite.org/session/sqlite3session_changeset.html)
+/// - SeeAlso: [Generate A Changeset From A Session Object](https://www.sqlite.org/session/sqlite3session_changeset.html).
 public struct Changeset: Sendable {
-	/// The raw changeset data
+	/// The raw changeset data.
 	public let data: Data
 
-	/// Returns an inverted version of `self`
+	/// Returns an inverted version of `self`.
 	///
-	/// - throws: An error if the changeset could not be inverted
+	/// - Throws: An error if the changeset could not be inverted.
 	///
-	/// - seealso: [Invert A Changeset](https://www.sqlite.org/session/sqlite3changeset_invert.html)
+	/// - SeeAlso: [Invert A Changeset](https://www.sqlite.org/session/sqlite3changeset_invert.html).
 	public func inverted() throws -> Changeset {
 		var changeset: SQLiteChangeset? = nil
 		var size: Int32 = 0
@@ -156,13 +156,13 @@ public struct Changeset: Sendable {
 		return Changeset(data: inverted_data)
 	}
 
-	/// Appends the changes in `other` to self
+	/// Appends the changes in `other` to self.
 	///
-	/// - parameter other: A changset containing the changes to append
+	/// - Parameter other: A changset containing the changes to append.
 	///
-	/// - throws: An error if the changeset could not be appended
+	/// - Throws: An error if the changeset could not be appended.
 	///
-	/// - seealso: [Concatenate Two Changeset Objects](https://www.sqlite.org/session/sqlite3changeset_concat.html)
+	/// - SeeAlso: [Concatenate Two Changeset Objects](https://www.sqlite.org/session/sqlite3changeset_concat.html).
 	public func appending(_ other: Changeset) throws -> Changeset {
 		var changeset: SQLiteChangeset? = nil
 		var size: Int32 = 0
@@ -187,10 +187,10 @@ public struct Changeset: Sendable {
 
 	/// Invokes `block` with each operation in the changeset.
 	///
-	/// - parameter block: A closure applied to each changeset operation
-	/// - parameter operation: A changeset operation
+	/// - Parameter block: A closure applied to each changeset operation.
+	/// - Parameter operation: A changeset operation.
 	///
-	/// - throws: Any error thrown in `block` or an error if the iteratation did not successfully run to completion
+	/// - Throws: Any error thrown in `block` or an error if the iteratation did not successfully run to completion.
 	public func operations(_ options: ChangesetIterator.Options = [], _ block: ((_ operation: ChangesetOperation) throws -> ())) throws {
 		let iterator = try ChangesetIterator(self, options)
 		var operation = try iterator.nextOperation()
@@ -205,11 +205,11 @@ public struct Changeset: Sendable {
 //public typealias SQLiteChangesetIterator = UnsafeMutablePointer<sqlite3_changeset_iter>
 public typealias SQLiteChangesetIterator = OpaquePointer
 
-/// An operation in a changeset
+/// An operation in a changeset.
 public struct ChangesetOperation {
-	/// The raw iterator
+	/// The raw iterator.
 	let iterator: SQLiteChangesetIterator
-	/// Whether this operation contains conflicting value information
+	/// Whether this operation contains conflicting value information.
 	let isConflict: Bool
 
 	init(_ iterator: SQLiteChangesetIterator, _ isConflict: Bool = false) throws {
@@ -230,29 +230,29 @@ public struct ChangesetOperation {
 		self.indirect = indirect != 0
 	}
 
-	/// The name of the table
+	/// The name of the table.
 	public let table: String
-	/// The number of columns in `table`
+	/// The number of columns in `table`.
 	public let columnCount: Int
-	/// The operation being performed
+	/// The operation being performed.
 	public let operation: Database.RowChangeType
-	/// True for an indirect change
+	/// True for an indirect change.
 	public let indirect: Bool
 
-	/// Returns the old value for the column at `index` in the current change
+	/// Returns the old value for the column at `index` in the current change.
 	///
-	/// - note: Column indexes are 0-based.  The leftmost column in a row has index 0.
+	/// - Note: Column indexes are 0-based.  The leftmost column in a row has index 0.
 	///
-	/// - requires: `index >= 0`
-	/// - requires: `index < self.count`
+	/// - Requires: `index >= 0`.
+	/// - Requires: `index < self.count`.
 	///
-	/// - note: This is only valid for `.update` and `.delete` row change types
+	/// - Note: This is only valid for `.update` and `.delete` row change types.
 	///
-	/// - parameter index: The index of the desired column
+	/// - Parameter index: The index of the desired column.
 	///
-	/// - returns: The old value for column `index`
+	/// - Returns: The old value for column `index`.
 	///
-	/// - throws: An error if `index` is out of bounds or an other error occurs
+	/// - Throws: An error if `index` is out of bounds or an other error occurs.
 	public func oldValue(at index: Int) throws -> DatabaseValue {
 		var value: SQLiteValue?
 		let rc = sqlite3changeset_old(iterator, Int32(index), &value)
@@ -262,20 +262,20 @@ public struct ChangesetOperation {
 		return DatabaseValue(value.unsafelyUnwrapped)
 	}
 
-	/// Returns the new value for the column at `index` in the current change
+	/// Returns the new value for the column at `index` in the current change.
 	///
-	/// - note: Column indexes are 0-based.  The leftmost column in a row has index 0.
+	/// - Note: Column indexes are 0-based.  The leftmost column in a row has index 0.
 	///
-	/// - requires: `index >= 0`
-	/// - requires: `index < self.count`
+	/// - Requires: `index >= 0`.
+	/// - Requires: `index < self.count`.
 	///
-	/// - note: This is only valid for `.update` and `.insert` row change types
+	/// - Note: This is only valid for `.update` and `.insert` row change types.
 	///
-	/// - parameter index: The index of the desired column
+	/// - Parameter index: The index of the desired column.
 	///
-	/// - returns: The new value for column `index`
+	/// - Returns: The new value for column `index`.
 	///
-	/// - throws: An error if `index` is out of bounds or an other error occurs
+	/// - Throws: An error if `index` is out of bounds or an other error occurs.
 	public func newValue(at index: Int) throws -> DatabaseValue {
 		var value: SQLiteValue?
 		let rc = sqlite3changeset_new(iterator, Int32(index), &value)
@@ -285,20 +285,20 @@ public struct ChangesetOperation {
 		return DatabaseValue(value.unsafelyUnwrapped)
 	}
 
-	/// Returns the conflicting value for the column at `index` in the current change
+	/// Returns the conflicting value for the column at `index` in the current change.
 	///
-	/// - note: Column indexes are 0-based.  The leftmost column in a row has index 0.
+	/// - Note: Column indexes are 0-based.  The leftmost column in a row has index 0.
 	///
-	/// - requires: `index >= 0`
-	/// - requires: `index < self.count`
+	/// - Requires: `index >= 0`.
+	/// - Requires: `index < self.count`.
 	///
-	/// - note: Unless invoked from an object passed to a conflict handler `nil` is returned
+	/// - Note: Unless invoked from an object passed to a conflict handler `nil` is returned.
 	///
-	/// - parameter index: The index of the desired column
+	/// - Parameter index: The index of the desired column.
 	///
-	/// - returns: The conflicting value for column `index` or `nil` if no conflict
+	/// - Returns: The conflicting value for column `index` or `nil` if no conflict.
 	///
-	/// - throws: An error if `index` is out of bounds or an other error occurs
+	/// - Throws: An error if `index` is out of bounds or an other error occurs.
 	public func conflictingValue(at index: Int) throws -> DatabaseValue? {
 		guard isConflict else {
 			return nil
@@ -312,13 +312,13 @@ public struct ChangesetOperation {
 		return DatabaseValue(value.unsafelyUnwrapped)
 	}
 
-	/// Returns the primary key definition of a table
+	/// Returns the primary key definition of a table.
 	///
-	/// - returns: An array corresponding to the table columns where `true` indicates if that column is part of the table's primary key
+	/// - Returns: An array corresponding to the table columns where `true` indicates if that column is part of the table's primary key.
 	///
-	/// - throws: An error if the changeset operation is invalid
+	/// - Throws: An error if the changeset operation is invalid.
 	///
-	/// - seealso: [Obtain The Primary Key Definition Of A Table](https://www.sqlite.org/session/sqlite3changeset_pk.html)
+	/// - SeeAlso: [Obtain The Primary Key Definition Of A Table](https://www.sqlite.org/session/sqlite3changeset_pk.html).
 	public func primaryKey() throws -> [Bool] {
 		var pk: UnsafeMutablePointer<UInt8>? = nil
 		var cols: Int32 = 0
@@ -334,11 +334,11 @@ public struct ChangesetOperation {
 	}
 }
 
-/// An iterator over a changeset
+/// An iterator over a changeset.
 public final class ChangesetIterator {
-	/// Flags affecting changeset iteration
+	/// Flags affecting changeset iteration.
 	///
-	/// - seealso: [Flags for sqlite3changeset_start_v2](https://www.sqlite.org/session/c_changesetstart_invert.html)
+	/// - SeeAlso: [Flags for sqlite3changeset_start_v2](https://www.sqlite.org/session/c_changesetstart_invert.html).
 	public struct Options: OptionSet, Sendable {
 		public let rawValue: Int32
 
@@ -350,7 +350,7 @@ public final class ChangesetIterator {
 		public static let invert = Options(rawValue: SQLITE_CHANGESETSTART_INVERT)
 	}
 
-	/// The underlying iterator
+	/// The underlying iterator.
 	var iterator: SQLiteChangesetIterator
 
 	init(_ changeset: Changeset, _ options: Options) throws {
@@ -369,9 +369,9 @@ public final class ChangesetIterator {
 		sqlite3changeset_finalize(iterator)
 	}
 
-	/// Advances the iterator and returns the next changeset operation or `nil` if none
+	/// Advances the iterator and returns the next changeset operation or `nil` if none.
 	///
-	/// - seealso: [Obtain The Current Operation From A Changeset Iterator](https://www.sqlite.org/session/sqlite3changeset_op.html)
+	/// - SeeAlso: [Obtain The Current Operation From A Changeset Iterator](https://www.sqlite.org/session/sqlite3changeset_op.html).
 	public func nextOperation() throws -> ChangesetOperation? {
 		let rc = sqlite3changeset_next(iterator)
 		switch rc {
@@ -389,9 +389,9 @@ extension ChangesetIterator: IteratorProtocol {
 	/// Returns the next changeset operation or `nil` if none.
 	///
 	/// Because the iterator discards errors, the preferred way of accessing changeset operations
-	/// is via `nextOperation()` or `operations(_:)`
+	/// is via `nextOperation()` or `operations(_:)`.
 	///
-	/// - returns: The next changeset operation
+	/// - Returns: The next changeset operation.
 	public func next() -> ChangesetOperation? {
 		return try? nextOperation()
 	}
@@ -403,14 +403,14 @@ public typealias SQLiteChangegroup = OpaquePointer
 
 /// A mechanism for grouping changesets.
 ///
-/// - seealso: [Create A New Changegroup Object](https://www.sqlite.org/session/sqlite3changegroup_new.html)
+/// - SeeAlso: [Create A New Changegroup Object](https://www.sqlite.org/session/sqlite3changegroup_new.html).
 public final class Changegroup {
-	/// The underlying `sqlite3_changegroup *` object
+	/// The underlying `sqlite3_changegroup *` object.
 	let changegroup: SQLiteChangegroup
 
-	/// Initializes a new changegroup
+	/// Initializes a new changegroup.
 	///
-	/// - throws: An error if the changegroup could not be created
+	/// - Throws: An error if the changegroup could not be created.
 	init() throws {
 		var changegroup: SQLiteChangegroup? = nil
 		let rc = sqlite3changegroup_new(&changegroup)
@@ -427,11 +427,11 @@ public final class Changegroup {
 
 	/// Adds the changes in `changeset` to `self`.
 	///
-	/// - parameter changeset: A changset containing the changes to add
+	/// - Parameter changeset: A changset containing the changes to add.
 	///
-	/// - throws: An error if the changeset could not be added
+	/// - Throws: An error if the changeset could not be added.
 	///
-	/// - seealso: [Add A Changeset To A Changegroup](https://www.sqlite.org/session/sqlite3changegroup_add.html)
+	/// - SeeAlso: [Add A Changeset To A Changegroup](https://www.sqlite.org/session/sqlite3changegroup_add.html).
 	public func add(_ changeset: Changeset) throws  {
 		let rc = changeset.data.withUnsafeBytes { buf -> Int32 in
 			let ptr = UnsafeMutableRawPointer(mutating: buf.baseAddress)
@@ -444,7 +444,7 @@ public final class Changegroup {
 
 	/// Creates and returns a changeset containing the changes in `self`.
 	///
-	/// - throws: An error if the changeset could not be created
+	/// - Throws: An error if the changeset could not be created.
 	func changeset() throws -> Changeset {
 		var changeset: SQLiteChangeset? = nil
 		var size: Int32 = 0
@@ -465,57 +465,57 @@ public final class Changegroup {
 /// A rebaser object.
 typealias SQLiteRebaser = UnsafeMutableRawPointer
 
-/// A rebaser
+/// A rebaser.
 struct Rebaser {
-	/// The raw rebaser data
+	/// The raw rebaser data.
 	public let data: Data
 }
 
 /// A closure specifying whether `table` should be included when applying a changeset.
 ///
-/// - parameter table: The name of the table to test for inclusion
+/// - Parameter table: The name of the table to test for inclusion.
 ///
-/// - returns: `true` if `table` should be included in the operation, `false` otherwise
+/// - Returns: `true` if `table` should be included in the operation, `false` otherwise.
 public typealias ChangesetTableFilter = (_ table: String) -> Bool
 
 /// Possible results for a changeset conflict handler.
 ///
-/// - seealso: [Constants Returned By The Conflict Handler](https://www.sqlite.org/session/c_changeset_abort.html)
+/// - SeeAlso: [Constants Returned By The Conflict Handler](https://www.sqlite.org/session/c_changeset_abort.html).
 public enum ChangesetConflictHandlerResult {
-	/// The change that caused the conflict is not applied
+	/// The change that caused the conflict is not applied.
 	case omit
-	/// The conflicting row is replaced
+	/// The conflicting row is replaced.
 	case replace
-	/// Any changes applied are rolled back and the changeset application is aborted
+	/// Any changes applied are rolled back and the changeset application is aborted.
 	case abort
 }
 
 /// Possible conflicts passed to a changeset conflict handler.
 ///
-/// - seealso: [Constants Passed To The Conflict Handler](https://www.sqlite.org/session/c_changeset_conflict.html)
+/// - SeeAlso: [Constants Passed To The Conflict Handler](https://www.sqlite.org/session/c_changeset_conflict.html).
 public enum ChangesetConflictHandlerConflict {
-	/// One or more primary key fields do not contain the expected "before" data
+	/// One or more primary key fields do not contain the expected "before" data.
 	case data(ChangesetOperation)
-	/// The required primary key field was not found in the database
+	/// The required primary key field was not found in the database.
 	case notFound(ChangesetOperation)
-	/// The operation would result in duplicate primary key values
+	/// The operation would result in duplicate primary key values.
 	case conflict(ChangesetOperation)
-	/// A constraint violation occurred
+	/// A constraint violation occurred.
 	case constraint
-	/// The database is left in a state containing foreign key violations
+	/// The database is left in a state containing foreign key violations.
 	case foreignKey(Int)
 }
 
-/// A changeset conflict handler
+/// A changeset conflict handler.
 ///
-/// - parameter conflict: A conflict that occurred during changeset application
+/// - Parameter conflict: A conflict that occurred during changeset application.
 ///
-/// - returns: The action that should be taken to resolve the conflict
+/// - Returns: The action that should be taken to resolve the conflict.
 public typealias ChangesetConflictHandler = (_ conflict: ChangesetConflictHandlerConflict) -> ChangesetConflictHandlerResult
 
-/// Flags affecting application of changesets
+/// Flags affecting application of changesets.
 ///
-/// - seealso: [Flags for sqlite3changeset_apply_v2](https://www.sqlite.org/session/c_changesetapply_invert.html)
+/// - SeeAlso: [Flags for sqlite3changeset_apply_v2](https://www.sqlite.org/session/c_changesetapply_invert.html).
 public struct ChangesetApplyOptions: OptionSet, Sendable {
 	public let rawValue: Int32
 
@@ -523,7 +523,7 @@ public struct ChangesetApplyOptions: OptionSet, Sendable {
 		self.rawValue = rawValue
 	}
 
-	/// Do not wrap changeset application in a `SAVEPOINT`
+	/// Do not wrap changeset application in a `SAVEPOINT`.
 	public static let noSavepoint = ChangesetApplyOptions(rawValue: SQLITE_CHANGESETAPPLY_NOSAVEPOINT)
 	/// Invert the changeset before applying it.
 	public static let invert = ChangesetApplyOptions(rawValue: SQLITE_CHANGESETAPPLY_INVERT)
@@ -532,14 +532,14 @@ public struct ChangesetApplyOptions: OptionSet, Sendable {
 extension Database {
 	/// Applies a changeset to the database.
 	///
-	/// - parameter changeset: The changeset to apply
-	/// - parameter options: Options affecting how the changeset is applied
-	/// - parameter isIncluded: An optional closure returning `true` if changes to the named table should be applied. If `nil`, all tables will be included.
-	/// - parameter onConflict: A closure indicating how conflicts should be handled
+	/// - Parameter changeset: The changeset to apply.
+	/// - Parameter options: Options affecting how the changeset is applied.
+	/// - Parameter isIncluded: An optional closure returning `true` if changes to the named table should be applied. If `nil`, all tables will be included.
+	/// - Parameter onConflict: A closure indicating how conflicts should be handled.
 	///
-	/// - throws: An error if the changeset could not be applied
+	/// - Throws: An error if the changeset could not be applied.
 	///
-	/// - seealso: [Apply A Changeset To A Database](https://www.sqlite.org/session/sqlite3changeset_apply.html)
+	/// - SeeAlso: [Apply A Changeset To A Database](https://www.sqlite.org/session/sqlite3changeset_apply.html).
 	public func apply(_ changeset: Changeset, options: ChangesetApplyOptions = [], _ isIncluded: ChangesetTableFilter? = nil, _ onConflict: @escaping ChangesetConflictHandler) throws {
 		var rebaser: SQLiteRebaser? = nil
 		var size: Int32 = 0

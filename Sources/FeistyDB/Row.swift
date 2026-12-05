@@ -49,7 +49,7 @@ public struct Row {
 
 	/// Creates a result row.
 	///
-	/// - parameter statement: The owning statement
+	/// - Parameter statement: The owning statement.
 	init(statement: Statement) {
 		self.statement = statement
 		self.columnCount = Int(sqlite3_data_count(statement.stmt))
@@ -62,16 +62,16 @@ public struct Row {
 	///
 	/// This is a shortcut for `statement.name(ofColumn: index)`.
 	///
-	/// - note: Column indexes are 0-based.  The leftmost column in a result row has index 0.
+	/// - Note: Column indexes are 0-based.  The leftmost column in a result row has index 0.
 	///
-	/// - requires: `index >= 0`
-	/// - requires: `index < columnCount`
+	/// - Requires: `index >= 0`.
+	/// - Requires: `index < columnCount`.
 	///
-	/// - parameter index: The index of the desired column
+	/// - Parameter index: The index of the desired column.
 	///
-	/// - throws: An error if `index` is out of bounds
+	/// - Throws: An error if `index` is out of bounds.
 	///
-	/// - returns: The name of the column
+	/// - Returns: The name of the column.
 	public func name(ofColumn index: Int) throws -> String {
 		return try statement.name(ofColumn: index)
 	}
@@ -80,11 +80,11 @@ public struct Row {
 	///
 	/// This is a shortcut for `statement.index(ofColumn: name)`.
 	///
-	/// - parameter name: The name of the desired column
+	/// - Parameter name: The name of the desired column.
 	///
-	/// - throws: An error if the column doesn't exist
+	/// - Throws: An error if the column doesn't exist.
 	///
-	/// - returns: The index of the column
+	/// - Returns: The index of the column.
 	public func index(ofColumn name: String) throws -> Int {
 		return try statement.index(ofColumn: name)
 	}

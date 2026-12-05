@@ -9,15 +9,15 @@ import CSQLite
 
 /// An error supplying a message, SQLite error code, and description.
 public struct SQLiteError: Error {
-	/// A brief message describing the error
+	/// A brief message describing the error.
 	public let message: String
 
-	/// A result code specifying the error
+	/// A result code specifying the error.
 	///
-	/// - seealso: [Result and Error Codes](https://www.sqlite.org/rescode.html)
+	/// - SeeAlso: [Result and Error Codes](https://www.sqlite.org/rescode.html).
 	public let code: SQLiteResult
 
-	/// A more detailed description of the error's cause
+	/// A more detailed description of the error's cause.
 	public let details: String?
 }
 
@@ -26,8 +26,8 @@ extension SQLiteError {
 	///
 	/// The description is obtained using `sqlite3_errstr(code)`.
 	///
-	/// - parameter message: A brief message describing the error
-	/// - parameter code: An SQLite error code
+	/// - Parameter message: A brief message describing the error.
+	/// - Parameter code: An SQLite error code.
 	public init(_ message: String, code: Int32) {
 		self.message = message
 		self.code = SQLiteResult(code)
@@ -39,8 +39,8 @@ extension SQLiteError {
 	/// The error code is obtained using `sqlite3_extended_errcode(db)`.
 	/// The description is obtained using `sqlite3_errmsg(db)`.
 	///
-	/// - parameter message: A brief message describing the error
-	/// - parameter db: An `sqlite3 *` database connection handle
+	/// - Parameter message: A brief message describing the error.
+	/// - Parameter db: An `sqlite3 *` database connection handle.
 	public init(_ message: String, takingDescriptionFromDatabase db: SQLiteDatabaseConnection) {
 		self.message = message
 		self.code = SQLiteResult(sqlite3_extended_errcode(db))
@@ -52,8 +52,8 @@ extension SQLiteError {
 	/// The error code is obtained using `sqlite3_extended_errcode(sqlite3_db_handle(stmt))`.
 	/// The description is obtained using `sqlite3_errmsg(sqlite3_db_handle(stmt))`.
 	///
-	/// - parameter message: A brief message describing the error
-	/// - parameter stmt: An `sqlite3_stmt *` object
+	/// - Parameter message: A brief message describing the error.
+	/// - Parameter stmt: An `sqlite3_stmt *` object.
 	public init(_ message: String, takingDescriptionFromStatement stmt: SQLitePreparedStatement) {
 		self.message = message
 		self.code = SQLiteResult(sqlite3_extended_errcode(sqlite3_db_handle(stmt)))

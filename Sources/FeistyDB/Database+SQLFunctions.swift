@@ -10,16 +10,16 @@ import CSQLite
 extension Database {
 	/// A custom SQL function.
 	///
-	/// - parameter values: The SQL function parameters
+	/// - Parameter values: The SQL function parameters.
 	///
-	/// - throws: `Error`
+	/// - Throws: `Error`.
 	///
-	/// - returns: The result of applying the function to `values`
+	/// - Returns: The result of applying the function to `values`.
 	public typealias SQLFunction = (_ values: [DatabaseValue]) throws -> DatabaseValue
 
-	/// Custom SQL function flags
+	/// Custom SQL function flags.
 	///
-	/// - seealso: [Function Flags](https://www.sqlite.org/c3ref/c_deterministic.html)
+	/// - SeeAlso: [Function Flags](https://www.sqlite.org/c3ref/c_deterministic.html).
 	public struct SQLFunctionFlags: OptionSet, Sendable {
 		public let rawValue: Int
 
@@ -27,12 +27,12 @@ extension Database {
 			self.rawValue = rawValue
 		}
 
-		/// The function gives the same output when the input parameters are the same
+		/// The function gives the same output when the input parameters are the same.
 		public static let deterministic = SQLFunctionFlags(rawValue: 1 << 0)
 		/// The function may only be invoked from top-level SQL, and cannot be used in views or triggers
-		/// nor in schema structures such as `CHECK` constraints, `DEFAULT` clauses, expression indexes, partial indexes, or generated columns
+		/// nor in schema structures such as `CHECK` constraints, `DEFAULT` clauses, expression indexes, partial indexes, or generated columns.
 		public static let directOnly = SQLFunctionFlags(rawValue: 1 << 1)
-		/// Indicates to SQLite that a function may call `sqlite3_value_subtype()` to inspect the sub-types of its arguments
+		/// Indicates to SQLite that a function may call `sqlite3_value_subtype()` to inspect the sub-types of its arguments.
 		public static let subtype = SQLFunctionFlags(rawValue: 1 << 2)
 		/// The function is unlikely to cause problems even if misused.
 		/// An innocuous function should have no side effects and should not depend on any values other than its input parameters.
@@ -43,7 +43,7 @@ extension Database {
 }
 
 extension Database.SQLFunctionFlags {
-	/// Returns the value of `self` using SQLite's flag values
+	/// Returns the value of `self` using SQLite's flag values.
 	func asSQLiteFlags() -> Int32 {
 		var flags: Int32 = 0
 
@@ -71,18 +71,18 @@ extension Database.SQLFunctionFlags {
 public protocol SQLAggregateFunction {
 	/// Invokes the aggregate function for one or more values in a row.
 	///
-	/// - parameter values: The SQL function parameters
+	/// - Parameter values: The SQL function parameters.
 	///
-	/// - throws: `Error`
+	/// - Throws: `Error`.
 	func step(_ values: [DatabaseValue]) throws
 
 	/// Returns the current value of the aggregate function.
 	///
-	/// - note: This should also reset any function context to defaults.
+	/// - Note: This should also reset any function context to defaults.
 	///
-	/// - throws: `Error`
+	/// - Throws: `Error`.
 	///
-	/// - returns: The current value of the aggregate function.
+	/// - Returns: The current value of the aggregate function.
 	func final() throws -> DatabaseValue
 }
 
@@ -90,16 +90,16 @@ public protocol SQLAggregateFunction {
 public protocol SQLAggregateWindowFunction: SQLAggregateFunction {
 	/// Invokes the inverse aggregate function for one or more values in a row.
 	///
-	/// - parameter values: The SQL function parameters
+	/// - Parameter values: The SQL function parameters.
 	///
-	/// - throws: `Error`
+	/// - Throws: `Error`.
 	func inverse(_ values: [DatabaseValue]) throws
 
 	/// Returns the current value of the aggregate window function.
 	///
-	/// - throws: `Error`
+	/// - Throws: `Error`.
 	///
-	/// - returns: The current value of the aggregate window function.
+	/// - Returns: The current value of the aggregate window function.
 	func value() throws -> DatabaseValue
 }
 
@@ -119,14 +119,14 @@ extension Database {
 	/// }
 	/// ```
 	///
-	/// - parameter name: The name of the function
-	/// - parameter arity: The number of arguments the function accepts
-	/// - parameter flags: Flags affecting the function's use by SQLite
-	/// - parameter block: A closure that returns the result of applying the function to the supplied arguments
+	/// - Parameter name: The name of the function.
+	/// - Parameter arity: The number of arguments the function accepts.
+	/// - Parameter flags: Flags affecting the function's use by SQLite.
+	/// - Parameter block: A closure that returns the result of applying the function to the supplied arguments.
 	///
-	/// - throws: An error if the SQL scalar function couldn't be added
+	/// - Throws: An error if the SQL scalar function couldn't be added.
 	///
-	/// - seealso: [Create Or Redefine SQL Functions](https://sqlite.org/c3ref/create_function.html)
+	/// - SeeAlso: [Create Or Redefine SQL Functions](https://sqlite.org/c3ref/create_function.html).
 	public func addFunction(_ name: String, arity: Int = -1, flags: SQLFunctionFlags = [.deterministic, .directOnly], _ block: @escaping SQLFunction) throws {
 		let function_ptr = UnsafeMutablePointer<SQLFunction>.allocate(capacity: 1)
 		function_ptr.initialize(to: block)
@@ -179,14 +179,14 @@ extension Database {
 	/// }
 	/// ```
 	///
-	/// - parameter name: The name of the aggregate function
-	/// - parameter arity: The number of arguments the function accepts
-	/// - parameter flags: Flags affecting the function's use by SQLite
-	/// - parameter aggregateFunction: An object defining the aggregate function
+	/// - Parameter name: The name of the aggregate function.
+	/// - Parameter arity: The number of arguments the function accepts.
+	/// - Parameter flags: Flags affecting the function's use by SQLite.
+	/// - Parameter aggregateFunction: An object defining the aggregate function.
 	///
-	/// - throws: An error if the SQL aggregate function can't be added
+	/// - Throws: An error if the SQL aggregate function can't be added.
 	///
-	/// - seealso: [Create Or Redefine SQL Functions](https://sqlite.org/c3ref/create_function.html)
+	/// - SeeAlso: [Create Or Redefine SQL Functions](https://sqlite.org/c3ref/create_function.html).
 	public func addAggregateFunction(_ name: String, arity: Int = -1, flags: SQLFunctionFlags = [.deterministic, .directOnly], _ function: SQLAggregateFunction) throws {
 		// function must live until the xDelete function is invoked
 		let context_ptr = UnsafeMutablePointer<SQLAggregateFunction>.allocate(capacity: 1)
@@ -265,14 +265,14 @@ extension Database {
 	/// }
 	/// ```
 	///
-	/// - parameter name: The name of the aggregate window function
-	/// - parameter arity: The number of arguments the function accepts
-	/// - parameter flags: Flags affecting the function's use by SQLite
-	/// - parameter aggregateWindowFunction: An object defining the aggregate window function
+	/// - Parameter name: The name of the aggregate window function.
+	/// - Parameter arity: The number of arguments the function accepts.
+	/// - Parameter flags: Flags affecting the function's use by SQLite.
+	/// - Parameter aggregateWindowFunction: An object defining the aggregate window function.
 	///
-	/// - throws: An error if the SQL aggregate window function can't be added
+	/// - Throws: An error if the SQL aggregate window function can't be added.
 	///
-	/// - seealso: [User-Defined Aggregate Window Functions](https://sqlite.org/windowfunctions.html#udfwinfunc)
+	/// - SeeAlso: [User-Defined Aggregate Window Functions](https://sqlite.org/windowfunctions.html#udfwinfunc).
 	public func addAggregateWindowFunction(_ name: String, arity: Int = -1, flags: SQLFunctionFlags = [.deterministic, .directOnly], _ function: SQLAggregateWindowFunction) throws {
 		let context_ptr = UnsafeMutablePointer<SQLAggregateWindowFunction>.allocate(capacity: 1)
 		context_ptr.initialize(to: function)
@@ -335,10 +335,10 @@ extension Database {
 
 	/// Removes a custom SQL scalar, aggregate, or window function.
 	///
-	/// - parameter name: The name of the custom SQL function
-	/// - parameter arity: The number of arguments the custom SQL function accepts
+	/// - Parameter name: The name of the custom SQL function.
+	/// - Parameter arity: The number of arguments the custom SQL function accepts.
 	///
-	/// - throws: An error if the SQL function couldn't be removed
+	/// - Throws: An error if the SQL function couldn't be removed.
 	public func removeFunction(_ name: String, arity: Int = -1) throws {
 		guard sqlite3_create_function_v2(db, name, Int32(arity), SQLITE_UTF8, nil, nil, nil, nil, nil) == SQLITE_OK else {
 			throw SQLiteError("Error removing SQL function \"\(name)\"", takingDescriptionFromDatabase: db)
@@ -346,10 +346,10 @@ extension Database {
 	}
 }
 
-/// Passes `value` to the appropriate `sqlite3_result` function
+/// Passes `value` to the appropriate `sqlite3_result` function.
 ///
-/// - parameter sqlite_context: An `sqlite3_context *` object
-/// - parameter value: The value to pass
+/// - Parameter sqlite_context: An `sqlite3_context *` object.
+/// - Parameter value: The value to pass.
 func set_sqlite3_result(_ sqlite_context: OpaquePointer!, value: DatabaseValue) {
 	switch value {
 	case .integer(let i):

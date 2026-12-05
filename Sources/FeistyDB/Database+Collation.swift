@@ -10,10 +10,10 @@ import CSQLite
 extension Database {
 	/// A comparator for `String` objects.
 	///
-	/// - parameter lhs: The left-hand operand
-	/// - parameter rhs: The right-hand operand
+	/// - Parameter lhs: The left-hand operand.
+	/// - Parameter rhs: The right-hand operand.
 	///
-	/// - returns: The result of comparing `lhs` to `rhs`
+	/// - Returns: The result of comparing `lhs` to `rhs`.
 	public typealias StringComparator = (_ lhs: String, _ rhs: String) -> ComparisonResult
 
 	/// Adds a custom collation function.
@@ -24,10 +24,10 @@ extension Database {
 	/// })
 	/// ```
 	///
-	/// - parameter name: The name of the custom collation sequence
-	/// - parameter block: A string comparison function
+	/// - Parameter name: The name of the custom collation sequence.
+	/// - Parameter block: A string comparison function.
 	///
-	/// - throws: An error if the collation function couldn't be added
+	/// - Throws: An error if the collation function couldn't be added.
 	public func addCollation(_ name: String, _ block: @escaping StringComparator) throws {
 		let function_ptr = UnsafeMutablePointer<StringComparator>.allocate(capacity: 1)
 		function_ptr.initialize(to: block)
@@ -51,9 +51,9 @@ extension Database {
 
 	/// Removes a custom collation function.
 	///
-	/// - parameter name: The name of the custom collation sequence
+	/// - Parameter name: The name of the custom collation sequence.
 	///
-	/// - throws: An error if the collation function couldn't be removed
+	/// - Throws: An error if the collation function couldn't be removed.
 	public func removeCollation(_ name: String) throws {
 		guard sqlite3_create_collation_v2(db, name, SQLITE_UTF8, nil, nil, nil) == SQLITE_OK else {
 			throw SQLiteError("Error removing collation sequence \"\(name)\"", takingDescriptionFromDatabase: db)
