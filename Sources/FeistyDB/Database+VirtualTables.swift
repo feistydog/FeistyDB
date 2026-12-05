@@ -222,7 +222,7 @@ extension Database {
 	/// 	class Cursor: VirtualTableCursor {
 	/// 		var _rowid: Int64 = 0
 	///
-	/// 		func column(_ index: Int32) -> DatabaseValue  {
+	/// 		func column(_ index: Int32) -> DatabaseValue {
 	/// 			.integer(_rowid)
 	/// 		}
 	///
