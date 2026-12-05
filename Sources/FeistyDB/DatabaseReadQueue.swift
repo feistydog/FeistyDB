@@ -153,11 +153,11 @@ public final class DatabaseReadQueue: @unchecked Sendable {
 	///
 	/// - parameter block: A closure performing the database operation.
 	///
-	/// - throws: Any error thrown in `block` or an error if the transaction could not be started or rolled back.
+	/// - throws: Any error thrown in `block` or an error if the transaction could not be started or rolled back
 	///
 	/// - returns: The result of the transaction.
 	///
-	/// - note: If `block` throws an error the transaction will be rolled back and the error will be re-thrown.
+	/// - note: If `block` throws an error the transaction is rolled back and the error is re-thrown
 	public func readTransaction<T>(_ block: ReadTransactionBlock<T>) throws -> sending T {
 		try queue.sync { try runReadTransaction(block) }
 	}
@@ -270,11 +270,11 @@ extension Database {
 	///
 	/// - parameter block: A closure performing the database operation.
 	///
-	/// - throws: Any error thrown in `block` or an error if the transaction could not be started or rolled back.
+	/// - throws: Any error thrown in `block` or an error if the transaction could not be started or rolled back
 	///
 	/// - returns: The result of the transaction.
 	///
-	/// - note: If `block` throws an error the transaction will be rolled back and the error will be re-thrown.
+	/// - note: If `block` throws an error the transaction is rolled back and the error is re-thrown
 	public func readTransaction<T>(_ block: ReadTransactionBlock<T>) throws -> T {
 		try begin(type: .deferred)
 		do {
@@ -315,7 +315,7 @@ extension DatabaseReadQueue {
 	///
 	/// - parameter block: A closure performing the database operation
 	///
-	/// - throws: Any error thrown in `block` or an error if the transaction could not be started or rolled back.
+	/// - throws: Any error thrown in `block` or an error if the transaction could not be started or rolled back
 	///
 	/// - returns: The result of the transaction.
 	public func performReadTransaction<T>(block: @escaping ReadTransactionBlock<T>) async throws -> sending T {

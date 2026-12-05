@@ -177,21 +177,29 @@ try db.execute(sql: "SELECT * FROM t1;") { row in
 ### Perform a Transaction
 
 ```swift
-let result = try db.transaction { db in
-    // Do something with `db`
-    return .commit
+let count = try db.transaction { db, action in
+    try db.execute(sql: "DELETE FROM items WHERE expired = 1;")
+    if db.changes > 1_000 {
+        // The default action is .commit
+        action = .rollback
+    }
+    return db.changes
 }
-// Result is either `.commit(value)` or `.rollback(value)`
 ```
 
 Database transactions may also be performed asynchronously using `DatabaseQueue`.
 
 ```swift
-dbQueue.asyncTransaction { db in
-    // Do something with `db`
-    return .commit
+dbQueue.asyncTransaction { db, _ in
+    try db.execute(sql: "DELETE FROM items WHERE expired = 1;")
+    return db.changes
 } completion: { result in
-    // Handle any errors that occurred
+    switch result {
+    case .success(let count):
+        print("Deleted \(count) items")
+    case .failure(let error):
+        print("Transaction failed: \(error)")
+    }
 }
 ```
 

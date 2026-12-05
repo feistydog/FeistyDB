@@ -324,7 +324,7 @@ extension Database {
 	///
 	/// - parameter type: The type of transaction to initiate
 	///
-	/// - throws: An error if the transaction couldn't be started
+	/// - throws: An error if the transaction could not be started
 	///
 	/// - seealso: [BEGIN TRANSACTION](https://sqlite.org/lang_transaction.html)
 	public func begin(type: TransactionType = .deferred) throws {
@@ -342,7 +342,7 @@ extension Database {
 
 	/// Rolls back the active database transaction.
 	///
-	/// - throws: An error if the transaction couldn't be rolled back or there is no active transaction
+	/// - throws: An error if the transaction could not be rolled back or there is no active transaction
 	public func rollback() throws {
 		guard sqlite3_exec(db, "ROLLBACK;", nil, nil, nil) == SQLITE_OK else {
 			throw SQLiteError("Error rolling back", takingDescriptionFromDatabase: db)
@@ -351,7 +351,7 @@ extension Database {
 
 	/// Commits the active database transaction.
 	///
-	/// - throws: An error if the transaction couldn't be committed or there is no active transaction
+	/// - throws: An error if the transaction could not be committed or there is no active transaction
 	public func commit() throws {
 		guard sqlite3_exec(db, "COMMIT;", nil, nil, nil) == SQLITE_OK else {
 			throw SQLiteError("Error committing", takingDescriptionFromDatabase: db)
@@ -395,20 +395,21 @@ extension Database {
 		return sqlite3_get_autocommit(db) != 0
 	}
 
-	/// Possible ways to complete a transaction
-	public enum TransactionResult<T> {
-		/// The transaction should be committed
-		case commit(T)
-		/// The transaction should be rolled back
-		case rollback(T)
+	/// The action taken to end a transaction when its block returns
+	public enum TransactionAction: Sendable {
+		/// Commit the transaction when the block returns (the default)
+		case commit
+		/// Roll back the transaction when the block returns
+		case rollback
 	}
 
 	/// A series of database actions grouped into a transaction
 	///
 	/// - parameter database: A `Database` used for database access within the block
+	/// - parameter action: Set to `.rollback` to roll the transaction back; defaults to `.commit`
 	///
-	/// - returns: `.commit(value)` to commit the transaction or `.rollback(value)` to roll the transaction back
-	public typealias TransactionBlock<T> = (_ database: Database) throws -> TransactionResult<T>
+	/// - returns: The value to return from the transaction
+	public typealias TransactionBlock<T> = (_ database: Database, _ action: inout TransactionAction) throws -> T
 
 	/// Performs a transaction on the database.
 	///
@@ -419,13 +420,15 @@ extension Database {
 	///
 	/// - returns: The result of the transaction.
 	///
-	/// - note: If `block` throws an error the transaction will be rolled back and the error will be re-thrown
-	/// - note: If an error occurs committing the transaction a rollback will be attempted and the error will be re-thrown
-	@discardableResult public func transaction<T>(type: Database.TransactionType = .deferred, _ block: TransactionBlock<T>) throws -> TransactionResult<T> {
+	/// - important: The transaction commits unless `action` is set to `.rollback` or `block` throws an error.
+	///   If `block` throws an error the transaction is rolled back and the error is re-thrown
+	/// - note: If an error occurs committing the transaction a rollback is attempted and the error is re-thrown
+	@discardableResult public func transaction<T>(type: Database.TransactionType = .deferred, _ block: TransactionBlock<T>) throws -> T {
 		try begin(type: type)
 		do {
-			let result = try block(self)
-			switch result {
+			var action = TransactionAction.commit
+			let result = try block(self, &action)
+			switch action {
 			case .commit:
 				try commit()
 			case .rollback:
@@ -441,32 +444,6 @@ extension Database {
 	}
 }
 
-extension Database.TransactionResult {
-	/// The value returned by the transaction's block
-	public var value: T {
-		switch self {
-		case .commit(let value), .rollback(let value):
-			return value
-		}
-	}
-
-	/// `true` if the transaction was committed
-	public var isCommitted: Bool {
-		if case .commit = self { return true }
-		return false
-	}
-}
-
-extension Database.TransactionResult: Equatable where T: Equatable {}
-extension Database.TransactionResult: Sendable where T: Sendable {}
-
-extension Database.TransactionResult where T == Void {
-	/// Commits the transaction without returning a value
-	public static var commit: Self { .commit(()) }
-	/// Rolls back the transaction without returning a value
-	public static var rollback: Self { .rollback(()) }
-}
-
 extension Database {
 	/// Begins a database savepoint.
 	///
@@ -474,7 +451,7 @@ extension Database {
 	///
 	/// - parameter name: The name of the savepoint
 	///
-	/// - throws: An error if the savepoint couldn't be started
+	/// - throws: An error if the savepoint could not be started
 	///
 	/// - seealso: [SAVEPOINT](https://sqlite.org/lang_savepoint.html)
 	public func begin(savepoint name: String) throws {
@@ -487,7 +464,7 @@ extension Database {
 	///
 	/// - parameter name: The name of the savepoint
 	///
-	/// - throws: An error if the savepoint couldn't be rolled back or doesn't exist
+	/// - throws: An error if the savepoint could not be rolled back or doesn't exist
 	public func rollback(to name: String) throws {
 		guard sqlite3_exec(db, "ROLLBACK TO '\(name)';", nil, nil, nil) == SQLITE_OK else {
 			throw SQLiteError("Error rolling back savepoint", takingDescriptionFromDatabase: db)
@@ -500,27 +477,28 @@ extension Database {
 	///
 	/// - parameter name: The name of the savepoint
 	///
-	/// - throws: An error if the savepoint couldn't be committed or doesn't exist
+	/// - throws: An error if the savepoint could not be released or doesn't exist
 	public func release(savepoint name: String) throws {
 		guard sqlite3_exec(db, "RELEASE '\(name)';", nil, nil, nil) == SQLITE_OK else {
 			throw SQLiteError("Error releasing savepoint", takingDescriptionFromDatabase: db)
 		}
 	}
 
-	/// Possible ways to complete a savepoint
-	public enum SavepointResult<T> {
-		/// The savepoint should be released
-		case release(T)
-		/// The savepoint should be rolled back
-		case rollback(T)
+	/// The action taken to end a savepoint when its block returns
+	public enum SavepointAction: Sendable {
+		/// Release the savepoint when the block returns (the default)
+		case release
+		/// Roll back the savepoint when the block returns
+		case rollback
 	}
 
 	/// A series of database actions grouped into a savepoint
 	///
 	/// - parameter database: A `Database` used for database access within the block
+	/// - parameter action: Set to `.rollback` to roll the savepoint back; defaults to `.release`
 	///
-	/// - returns: `.release(value)` to release the savepoint or `.rollback(value)` to roll the savepoint back
-	public typealias SavepointBlock<T> = (_ database: Database) throws -> SavepointResult<T>
+	/// - returns: The value to return from the savepoint
+	public typealias SavepointBlock<T> = (_ database: Database, _ action: inout SavepointAction) throws -> T
 
 	/// Performs a savepoint on the database.
 	///
@@ -530,15 +508,17 @@ extension Database {
 	///
 	/// - returns: The result of the savepoint.
 	///
-	/// - note: If `block` throws an error the savepoint's changes are rolled back and the error is re-thrown
-	/// - note: If an error occurs releasing the savepoint a rollback is attempted and the error will be re-thrown
-	@discardableResult public func savepoint<T>(block: SavepointBlock<T>) throws -> SavepointResult<T> {
+	/// - important: The savepoint releases unless `action` is set to `.rollback` or `block` throws an error.
+	///   If `block` throws an error the savepoint's changes are rolled back and the error is re-thrown
+	/// - note: If an error occurs releasing the savepoint a rollback is attempted and the error is re-thrown
+	@discardableResult public func savepoint<T>(block: SavepointBlock<T>) throws -> T {
 		let savepointUUID = UUID().uuidString
 		let startedTransaction = isInAutocommitMode
 		try begin(savepoint: savepointUUID)
 		do {
-			let result = try block(self)
-			switch result {
+			var action = SavepointAction.release
+			let result = try block(self, &action)
+			switch action {
 			case .release:
 				try release(savepoint: savepointUUID)
 			case .rollback:
@@ -566,32 +546,6 @@ extension Database {
 			try release(savepoint: name)
 		}
 	}
-}
-
-extension Database.SavepointResult {
-	/// The value returned by the savepoint's block
-	public var value: T {
-		switch self {
-		case .release(let value), .rollback(let value):
-			return value
-		}
-	}
-
-	/// `true` if the savepoint was released
-	public var isReleased: Bool {
-		if case .release = self { return true }
-		return false
-	}
-}
-
-extension Database.SavepointResult: Equatable where T: Equatable {}
-extension Database.SavepointResult: Sendable where T: Sendable {}
-
-extension Database.SavepointResult where T == Void {
-	/// Releases the savepoint without returning a value
-	public static var release: Self { .release(()) }
-	/// Rolls back the savepoint without returning a value
-	public static var rollback: Self { .rollback(()) }
 }
 
 extension Database {
@@ -682,7 +636,7 @@ extension Database {
 	/// - parameter block: A closure performing the statement operation
 	/// - parameter statement: A `Statement` used for statement access within `block`
 	///
-	/// - throws: An error if no statement for the specified key was found, any error thrown by `block`, or an error if the statement couldn't be reset
+	/// - throws: An error if no statement for the specified key was found, any error thrown by `block`, or an error if the statement could not be reset
 	///
 	/// - returns: The value returned by `block`
 	public func withPreparedStatement<T>(forKey key: AnyHashable, _ block: (_ statement: Statement) throws -> T) throws -> T {
