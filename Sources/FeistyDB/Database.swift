@@ -420,7 +420,7 @@ extension Database {
 	///
 	/// - returns: The result of the transaction.
 	///
-	/// - important: The transaction commits unless action is set to `.rollback` or `block` throws an error.
+	/// - important: The transaction commits unless `action` is set to `.rollback` or `block` throws an error.
 	///   If `block` throws an error the transaction will be rolled back and the error will be re-thrown
 	/// - note: If an error occurs committing the transaction a rollback will be attempted and the error will be re-thrown
 	@discardableResult public func transaction<T>(type: Database.TransactionType = .deferred, _ block: TransactionBlock<T>) throws -> T {
@@ -508,7 +508,7 @@ extension Database {
 	///
 	/// - returns: The result of the savepoint.
 	///
-	/// - important: The savepoint releases unless action is set to `.rollback` or `block` throws an error.
+	/// - important: The savepoint releases unless `action` is set to `.rollback` or `block` throws an error.
 	///   If `block` throws an error the savepoint's changes are rolled back and the error is re-thrown
 	/// - note: If an error occurs releasing the savepoint a rollback is attempted and the error will be re-thrown
 	@discardableResult public func savepoint<T>(block: SavepointBlock<T>) throws -> T {
