@@ -146,7 +146,6 @@ public final class DatabaseQueue: @unchecked Sendable {
 	///
 	/// - parameter type: The type of transaction to perform
 	/// - parameter block: A closure performing the database operation
-	/// - parameter completion: A closure called with the result of the operation.
 	///
 	/// - throws: Any error thrown in `block` or an error if the transaction could not be started, rolled back, or committed
 	///
