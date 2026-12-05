@@ -177,19 +177,18 @@ try db.execute(sql: "SELECT * FROM t1;") { row in
 ### Perform a Transaction
 
 ```swift
-let result = try db.transaction { db in
+try db.transaction { db, action in
     // Do something with `db`
-    return .commit
+    // Set `action = .rollback` to roll back; the default is to commit
 }
-// Result is either `.commit(value)` or `.rollback(value)`
 ```
 
 Database transactions may also be performed asynchronously using `DatabaseQueue`.
 
 ```swift
-dbQueue.asyncTransaction { db in
+dbQueue.asyncTransaction { db, action in
     // Do something with `db`
-    return .commit
+    // Set `action = .rollback` to roll back; the default is to commit
 } completion: { result in
     // Handle any errors that occurred
 }
