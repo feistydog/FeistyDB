@@ -33,8 +33,8 @@ final class DatabaseQueueTests: XCTestCase {
 		requireSendable(DatabaseQueue.self)
 		requireSendable(DatabaseReadQueue.self)
 		requireSendable(DatabaseValue.self)
-		requireSendable(Database.TransactionResult<Int>.self)
-		requireSendable(Database.SavepointResult<Int>.self)
+		requireSendable(Database.TransactionAction.self)
+		requireSendable(Database.SavepointAction.self)
 	}
 
 	final class Item {   // deliberately not Sendable
@@ -62,39 +62,36 @@ final class DatabaseQueueTests: XCTestCase {
 
 	func testTransactionReturnsValue() throws {
 		let dbQueue = try DatabaseQueue(label: "test")
-		let result = try dbQueue.transaction { db in
+		let result = try dbQueue.transaction { db, _ in
 			try db.execute(sql: "create table t1(a);")
 			try db.execute(sql: "insert into t1(a) values (1), (2), (3);")
-			return .commit(db.changes)
+			return db.changes
 		}
-		XCTAssertEqual(result, .commit(3))
-		XCTAssertEqual(result.value, 3)
-		XCTAssertTrue(result.isCommitted)
+		XCTAssertEqual(result, 3)
 	}
 
 	func testTransactionReturnsNonSendable() async throws {
 		let dbQueue = try DatabaseQueue(label: "test")
-		let result = try await dbQueue.performTransaction { db in
+		let item = try await dbQueue.performTransaction { db, action in
 			let value: Int = try db.prepare(sql: "select 42;").front()
-			return .rollback(Item(value: value))
+			action = .rollback
+			return Item(value: value)
 		}
-		XCTAssertFalse(result.isCommitted)
-		XCTAssertEqual(result.value.value, 42)
+		XCTAssertEqual(item.value, 42)
 	}
 
 	func testQueueSavepointRollbackEndsTransaction() throws {
 		let dbQueue = try DatabaseQueue(label: "test")
 		try dbQueue.sync { db in try db.execute(sql: "create table t1(a);") }
 
-		let result = try dbQueue.savepoint { db in
+		try dbQueue.savepoint { db, action in
 			try db.execute(sql: "insert into t1(a) values (1);")
-			return .rollback
+			action = .rollback
 		}
-		XCTAssertFalse(result.isReleased)
 
 		let inAutocommit = dbQueue.sync { db in db.isInAutocommitMode }
 		XCTAssertTrue(inAutocommit)
-		try dbQueue.transaction { _ in .commit }   // fails if the savepoint left a transaction open
+		try dbQueue.transaction { _, _ in }   // fails if the savepoint left a transaction open
 
 		let count: Int = try dbQueue.sync { db in try db.prepare(sql: "select count(*) from t1;").front() }
 		XCTAssertEqual(count, 0)
@@ -104,11 +101,11 @@ final class DatabaseQueueTests: XCTestCase {
 		let dbQueue = try DatabaseQueue(label: "test")
 		let expectation = expectation(description: "completion called")
 
-		dbQueue.asyncTransaction({ db in
+		dbQueue.asyncTransaction({ db, _ in
 			try db.execute(sql: "create table t1(a);")
-			return .commit("done")
+			return "done"
 		}, completion: { result in
-			XCTAssertEqual(try? result.get(), .commit("done"))
+			XCTAssertEqual(try? result.get(), "done")
 			expectation.fulfill()
 		})
 
@@ -196,24 +193,21 @@ final class DatabaseQueueTests: XCTestCase {
 			try db.execute(sql: "create table t1(a);")
 		}
 
-		// Commit
-		var result = try await dbQueue.performTransaction { db in
+		// Commit (the default action)
+		try await dbQueue.performTransaction { db, _ in
 			try db.execute(sql: "insert into t1(a) values (1);")
-			return .commit
 		}
-		XCTAssertTrue(result.isCommitted)
 
 		// Explicit rollback
-		result = try await dbQueue.performTransaction { db in
+		try await dbQueue.performTransaction { db, action in
 			try db.execute(sql: "insert into t1(a) values (2);")
-			return .rollback
+			action = .rollback
 		}
-		XCTAssertFalse(result.isCommitted)
 
 		// Thrown error rolls back and is rethrown
 		struct TestError: Swift.Error {}
 		do {
-			try await dbQueue.performTransaction { db -> Database.TransactionResult<Void> in
+			try await dbQueue.performTransaction { db, _ in
 				try db.execute(sql: "insert into t1(a) values (3);")
 				throw TestError()
 			}
@@ -233,13 +227,12 @@ final class DatabaseQueueTests: XCTestCase {
 			try db.execute(sql: "create table t1(a);")
 		}
 
-		try await dbQueue.performSavepoint { db in
+		try await dbQueue.performSavepoint { db, _ in
 			try db.execute(sql: "insert into t1(a) values (1);")
-			return .release
 		}
-		try await dbQueue.performSavepoint { db in
+		try await dbQueue.performSavepoint { db, action in
 			try db.execute(sql: "insert into t1(a) values (2);")
-			return .rollback
+			action = .rollback
 		}
 
 		let values: [Int] = try await dbQueue.perform { db in
@@ -269,11 +262,10 @@ final class DatabaseQueueTests: XCTestCase {
 			// Writer: inserts rows in batches, one transaction per batch
 			group.addTask {
 				for batch in 0 ..< batchCount {
-					try await dbQueue.performTransaction { db in
+					try await dbQueue.performTransaction { db, _ in
 						for i in 0 ..< batchSize {
 							try db.execute(sql: "insert into t1(a) values (?);", parameterValues: [batch * batchSize + i])
 						}
-						return .commit
 					}
 				}
 			}
@@ -309,15 +301,14 @@ final class DatabaseQueueTests: XCTestCase {
 			db.setCommitHook { false }
 		}
 
-		try dbQueue.savepoint { db in
+		try dbQueue.savepoint { db, action in
 			try db.execute(sql: "insert into t1(a) values (1);")
-			return .rollback
+			action = .rollback
 		}
 		XCTAssertTrue(dbQueue.sync { $0.isInAutocommitMode })
 
-		XCTAssertThrowsError(try dbQueue.savepoint { db in
+		XCTAssertThrowsError(try dbQueue.savepoint { db, _ in
 			try db.execute(sql: "insert into t1(a) values (2);")
-			return .release
 		})
 		XCTAssertTrue(dbQueue.sync { $0.isInAutocommitMode })
 
@@ -326,5 +317,78 @@ final class DatabaseQueueTests: XCTestCase {
 			return try db.prepare(sql: "select count(*) from t1;").front()
 		}
 		XCTAssertEqual(count, 0)
+	}
+
+	/// Counts commit and rollback hook invocations; hooks run on the database queue
+	final class HookCounts: @unchecked Sendable {
+		private let lock = NSLock()
+		private var _commits = 0
+		private var _rollbacks = 0
+		var commits: Int { lock.withLock { _commits } }
+		var rollbacks: Int { lock.withLock { _rollbacks } }
+		func commit() { lock.withLock { _commits += 1 } }
+		func rollback() { lock.withLock { _rollbacks += 1 } }
+	}
+
+	/// Creates a queue with table `t1` and commit/rollback hooks installed after setup
+	func makeQueueWithHooks() throws -> (DatabaseQueue, HookCounts) {
+		let dbQueue = try DatabaseQueue(label: "test")
+		let counts = HookCounts()
+		try dbQueue.sync { db in
+			try db.execute(sql: "create table t1(a);")
+			db.setCommitHook { counts.commit(); return true }
+			db.setRollbackHook { counts.rollback() }
+		}
+		return (dbQueue, counts)
+	}
+
+	func rowCount(_ dbQueue: DatabaseQueue) throws -> Int {
+		try dbQueue.sync { db in try db.prepare(sql: "select count(*) from t1;").front() }
+	}
+
+	func testQueueTransactionCommits() throws {
+		let (dbQueue, counts) = try makeQueueWithHooks()
+		try dbQueue.transaction { db, _ in
+			try db.execute(sql: "insert into t1(a) values (1);")
+		}
+		XCTAssertEqual(counts.commits, 1)
+		XCTAssertEqual(counts.rollbacks, 0)
+		XCTAssertTrue(dbQueue.sync { $0.isInAutocommitMode })
+		XCTAssertEqual(try rowCount(dbQueue), 1)
+	}
+
+	func testQueueTransactionRollsBack() throws {
+		let (dbQueue, counts) = try makeQueueWithHooks()
+		try dbQueue.transaction { db, action in
+			try db.execute(sql: "insert into t1(a) values (1);")
+			action = .rollback
+		}
+		XCTAssertEqual(counts.commits, 0)
+		XCTAssertEqual(counts.rollbacks, 1)
+		XCTAssertTrue(dbQueue.sync { $0.isInAutocommitMode })
+		XCTAssertEqual(try rowCount(dbQueue), 0)
+	}
+
+	func testQueueSavepointReleaseCommits() throws {
+		let (dbQueue, counts) = try makeQueueWithHooks()
+		try dbQueue.savepoint { db, _ in
+			try db.execute(sql: "insert into t1(a) values (1);")
+		}
+		XCTAssertEqual(counts.commits, 1)
+		XCTAssertEqual(counts.rollbacks, 0)
+		XCTAssertTrue(dbQueue.sync { $0.isInAutocommitMode })
+		XCTAssertEqual(try rowCount(dbQueue), 1)
+	}
+
+	func testQueueSavepointRollsBack() throws {
+		let (dbQueue, counts) = try makeQueueWithHooks()
+		try dbQueue.savepoint { db, action in
+			try db.execute(sql: "insert into t1(a) values (1);")
+			action = .rollback
+		}
+		XCTAssertEqual(counts.commits, 0)
+		XCTAssertEqual(counts.rollbacks, 1)
+		XCTAssertTrue(dbQueue.sync { $0.isInAutocommitMode })
+		XCTAssertEqual(try rowCount(dbQueue), 0)
 	}
 }
