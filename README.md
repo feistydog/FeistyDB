@@ -191,12 +191,14 @@ Database transactions may also be performed asynchronously using `DatabaseQueue`
 
 ```swift
 dbQueue.asyncTransaction { db, _ in
-    try db.execute(sql: /* your SQL here */)
+    try db.execute(sql: "DELETE FROM items WHERE expired = 1;")
     return db.changes
 } completion: { result in
     switch result {
-    case .success(let count): // Handle success
-    case .failure(let error): // Handle error
+    case .success(let count):
+        print("Deleted \(count) items")
+    case .failure(let error):
+        print("Transaction failed: \(error)")
     }
 }
 ```
