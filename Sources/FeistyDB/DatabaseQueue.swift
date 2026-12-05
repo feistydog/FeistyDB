@@ -151,7 +151,8 @@ public final class DatabaseQueue: @unchecked Sendable {
 	///
 	/// - returns: The result of the transaction.
 	///
-	/// - note: If `block` throws an error the transaction will be rolled back and the error will be re-thrown
+	/// - important: The transaction commits unless action is set to `.rollback` or `block` throws an error.
+	///   If `block` throws an error the transaction will be rolled back and the error will be re-thrown
 	/// - note: If an error occurs committing the transaction a rollback will be attempted and the error will be re-thrown
 	@discardableResult public func transaction<T>(type: Database.TransactionType = .deferred, _ block: TransactionBlock<T>) throws -> sending T {
 		try queue.sync { try runTransaction(type: type, block) }
@@ -216,7 +217,8 @@ public final class DatabaseQueue: @unchecked Sendable {
 	///
 	/// - returns: The result of the savepoint.
 	///
-	/// - note: If `block` throws an error the savepoint's changes are rolled back and the error is re-thrown
+	/// - important: The savepoint releases unless action is set to `.rollback` or `block` throws an error.
+	///   If `block` throws an error the savepoint's changes are rolled back and the error is re-thrown
 	/// - note: If an error occurs releasing the savepoint a rollback is attempted and the error will be re-thrown
 	@discardableResult public func savepoint<T>(block: SavepointBlock<T>) throws -> sending T {
 		try queue.sync { try runSavepoint(block: block) }
