@@ -324,7 +324,7 @@ extension Database {
 	///
 	/// - parameter type: The type of transaction to initiate
 	///
-	/// - throws: An error if the transaction couldn't be started
+	/// - throws: An error if the transaction could not be started
 	///
 	/// - seealso: [BEGIN TRANSACTION](https://sqlite.org/lang_transaction.html)
 	public func begin(type: TransactionType = .deferred) throws {
@@ -342,7 +342,7 @@ extension Database {
 
 	/// Rolls back the active database transaction.
 	///
-	/// - throws: An error if the transaction couldn't be rolled back or there is no active transaction
+	/// - throws: An error if the transaction could not be rolled back or there is no active transaction
 	public func rollback() throws {
 		guard sqlite3_exec(db, "ROLLBACK;", nil, nil, nil) == SQLITE_OK else {
 			throw SQLiteError("Error rolling back", takingDescriptionFromDatabase: db)
@@ -351,7 +351,7 @@ extension Database {
 
 	/// Commits the active database transaction.
 	///
-	/// - throws: An error if the transaction couldn't be committed or there is no active transaction
+	/// - throws: An error if the transaction could not be committed or there is no active transaction
 	public func commit() throws {
 		guard sqlite3_exec(db, "COMMIT;", nil, nil, nil) == SQLITE_OK else {
 			throw SQLiteError("Error committing", takingDescriptionFromDatabase: db)
@@ -451,7 +451,7 @@ extension Database {
 	///
 	/// - parameter name: The name of the savepoint
 	///
-	/// - throws: An error if the savepoint couldn't be started
+	/// - throws: An error if the savepoint could not be started
 	///
 	/// - seealso: [SAVEPOINT](https://sqlite.org/lang_savepoint.html)
 	public func begin(savepoint name: String) throws {
@@ -464,7 +464,7 @@ extension Database {
 	///
 	/// - parameter name: The name of the savepoint
 	///
-	/// - throws: An error if the savepoint couldn't be rolled back or doesn't exist
+	/// - throws: An error if the savepoint could not be rolled back or doesn't exist
 	public func rollback(to name: String) throws {
 		guard sqlite3_exec(db, "ROLLBACK TO '\(name)';", nil, nil, nil) == SQLITE_OK else {
 			throw SQLiteError("Error rolling back savepoint", takingDescriptionFromDatabase: db)
@@ -477,7 +477,7 @@ extension Database {
 	///
 	/// - parameter name: The name of the savepoint
 	///
-	/// - throws: An error if the savepoint couldn't be committed or doesn't exist
+	/// - throws: An error if the savepoint could not be released or doesn't exist
 	public func release(savepoint name: String) throws {
 		guard sqlite3_exec(db, "RELEASE '\(name)';", nil, nil, nil) == SQLITE_OK else {
 			throw SQLiteError("Error releasing savepoint", takingDescriptionFromDatabase: db)
@@ -636,7 +636,7 @@ extension Database {
 	/// - parameter block: A closure performing the statement operation
 	/// - parameter statement: A `Statement` used for statement access within `block`
 	///
-	/// - throws: An error if no statement for the specified key was found, any error thrown by `block`, or an error if the statement couldn't be reset
+	/// - throws: An error if no statement for the specified key was found, any error thrown by `block`, or an error if the statement could not be reset
 	///
 	/// - returns: The value returned by `block`
 	public func withPreparedStatement<T>(forKey key: AnyHashable, _ block: (_ statement: Statement) throws -> T) throws -> T {
