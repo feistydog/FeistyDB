@@ -27,7 +27,7 @@ extension Database {
 	/// - Parameter name: The name of the custom collation sequence.
 	/// - Parameter block: A string comparison function.
 	///
-	/// - Throws: An error if the collation function couldn't be added.
+	/// - Throws: An error if the collation function could not be added.
 	public func addCollation(_ name: String, _ block: @escaping StringComparator) throws {
 		let function_ptr = UnsafeMutablePointer<StringComparator>.allocate(capacity: 1)
 		function_ptr.initialize(to: block)
@@ -53,7 +53,7 @@ extension Database {
 	///
 	/// - Parameter name: The name of the custom collation sequence.
 	///
-	/// - Throws: An error if the collation function couldn't be removed.
+	/// - Throws: An error if the collation function could not be removed.
 	public func removeCollation(_ name: String) throws {
 		guard sqlite3_create_collation_v2(db, name, SQLITE_UTF8, nil, nil, nil) == SQLITE_OK else {
 			throw SQLiteError("Error removing collation sequence \"\(name)\"", takingDescriptionFromDatabase: db)

@@ -236,7 +236,7 @@ let fts_5_api_ptr_static_string = StaticString(stringLiteral: "fts5_api_ptr")
 ///
 /// - Parameter db: The database connection to query.
 ///
-/// - Throws: An error if the `fts5_api` structure couldn't be retrieved.
+/// - Throws: An error if the `fts5_api` structure could not be retrieved.
 ///
 /// - Returns: A pointer to the global `fts5_api` structure for `db`.
 func get_fts5_api(for db: SQLiteDatabaseConnection) throws -> UnsafePointer<fts5_api> {

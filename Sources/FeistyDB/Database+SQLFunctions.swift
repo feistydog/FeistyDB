@@ -124,7 +124,7 @@ extension Database {
 	/// - Parameter flags: Flags affecting the function's use by SQLite.
 	/// - Parameter block: A closure that returns the result of applying the function to the supplied arguments.
 	///
-	/// - Throws: An error if the SQL scalar function couldn't be added.
+	/// - Throws: An error if the SQL scalar function could not be added.
 	///
 	/// - SeeAlso: [Create Or Redefine SQL Functions](https://sqlite.org/c3ref/create_function.html).
 	public func addFunction(_ name: String, arity: Int = -1, flags: SQLFunctionFlags = [.deterministic, .directOnly], _ block: @escaping SQLFunction) throws {
@@ -338,7 +338,7 @@ extension Database {
 	/// - Parameter name: The name of the custom SQL function.
 	/// - Parameter arity: The number of arguments the custom SQL function accepts.
 	///
-	/// - Throws: An error if the SQL function couldn't be removed.
+	/// - Throws: An error if the SQL function could not be removed.
 	public func removeFunction(_ name: String, arity: Int = -1) throws {
 		guard sqlite3_create_function_v2(db, name, Int32(arity), SQLITE_UTF8, nil, nil, nil, nil, nil) == SQLITE_OK else {
 			throw SQLiteError("Error removing SQL function \"\(name)\"", takingDescriptionFromDatabase: db)

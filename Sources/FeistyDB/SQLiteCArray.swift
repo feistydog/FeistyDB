@@ -25,7 +25,7 @@ extension Statement {
 	/// - Parameter array: An array of values to bind to the SQL parameter.
 	/// - Parameter index: The index of the SQL parameter to bind.
 	///
-	/// - Throws: An error if `array` couldn't be bound.
+	/// - Throws: An error if `array` could not be bound.
 	///
 	/// - SeeAlso: [The Carray() Table-Valued Function](https://www.sqlite.org/carray.html).
 	public func bind<S: Collection>(array: S, toParameter index: Int) throws where S.Element == Int32 {
@@ -52,7 +52,7 @@ extension Statement {
 	/// - Parameter array: An array of values to bind to the SQL parameter.
 	/// - Parameter name: The name of the SQL parameter to bind.
 	///
-	/// - Throws: An error if the SQL parameter `name` doesn't exist or `array` couldn't be bound.
+	/// - Throws: An error if the SQL parameter `name` doesn't exist or `array` could not be bound.
 	///
 	/// - SeeAlso: [The Carray() Table-Valued Function](https://www.sqlite.org/carray.html).
 	public func bind<S: Collection>(array: S, toParameter name: String) throws where S.Element == Int32 {
@@ -83,7 +83,7 @@ extension Statement {
 	/// - Parameter array: An array of values to bind to the SQL parameter.
 	/// - Parameter index: The index of the SQL parameter to bind.
 	///
-	/// - Throws: An error if `array` couldn't be bound.
+	/// - Throws: An error if `array` could not be bound.
 	///
 	/// - SeeAlso: [The Carray() Table-Valued Function](https://www.sqlite.org/carray.html).
 	public func bind<S: Collection>(array: S, toParameter index: Int) throws where S.Element == Int64 {
@@ -110,7 +110,7 @@ extension Statement {
 	/// - Parameter array: An array of values to bind to the SQL parameter.
 	/// - Parameter name: The name of the SQL parameter to bind.
 	///
-	/// - Throws: An error if the SQL parameter `name` doesn't exist or `array` couldn't be bound.
+	/// - Throws: An error if the SQL parameter `name` doesn't exist or `array` could not be bound.
 	///
 	/// - SeeAlso: [The Carray() Table-Valued Function](https://www.sqlite.org/carray.html).
 	public func bind<S: Collection>(array: S, toParameter name: String) throws where S.Element == Int64 {
@@ -141,7 +141,7 @@ extension Statement {
 	/// - Parameter array: An array of values to bind to the SQL parameter.
 	/// - Parameter index: The index of the SQL parameter to bind.
 	///
-	/// - Throws: An error if `array` couldn't be bound.
+	/// - Throws: An error if `array` could not be bound.
 	///
 	/// - SeeAlso: [The Carray() Table-Valued Function](https://www.sqlite.org/carray.html).
 	public func bind<S: Collection>(array: S, toParameter index: Int) throws where S.Element == Double {
@@ -168,7 +168,7 @@ extension Statement {
 	/// - Parameter array: An array of values to bind to the SQL parameter.
 	/// - Parameter name: The name of the SQL parameter to bind.
 	///
-	/// - Throws: An error if the SQL parameter `name` doesn't exist or `array` couldn't be bound.
+	/// - Throws: An error if the SQL parameter `name` doesn't exist or `array` could not be bound.
 	///
 	/// - SeeAlso: [The Carray() Table-Valued Function](https://www.sqlite.org/carray.html).
 	public func bind<S: Collection>(array: S, toParameter name: String) throws where S.Element == Double {
@@ -199,7 +199,7 @@ extension Statement {
 	/// - Parameter array: An array of values to bind to the SQL parameter.
 	/// - Parameter index: The index of the SQL parameter to bind.
 	///
-	/// - Throws: An error if `array` couldn't be bound.
+	/// - Throws: An error if `array` could not be bound.
 	///
 	/// - SeeAlso: [The Carray() Table-Valued Function](https://www.sqlite.org/carray.html).
 	public func bind<S: Collection>(array: S, toParameter index: Int) throws where S.Element == String {
@@ -243,7 +243,7 @@ extension Statement {
 	/// - Parameter array: An array of values to bind to the SQL parameter.
 	/// - Parameter name: The name of the SQL parameter to bind.
 	///
-	/// - Throws: An error if the SQL parameter `name` doesn't exist or `array` couldn't be bound.
+	/// - Throws: An error if the SQL parameter `name` doesn't exist or `array` could not be bound.
 	///
 	/// - SeeAlso: [The Carray() Table-Valued Function](https://www.sqlite.org/carray.html).
 	public func bind<S: Collection>(array: S, toParameter name: String) throws where S.Element == String {

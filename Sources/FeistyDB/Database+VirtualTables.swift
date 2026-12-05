@@ -297,7 +297,7 @@ extension Database {
 	///
 	/// - Parameter name: The name of the virtual table module.
 	///
-	/// - Throws: An error if the virtual table module couldn't be removed.
+	/// - Throws: An error if the virtual table module could not be removed.
 	public func removeModule(_ name: String) throws {
 		guard sqlite3_create_module(db, name, nil, nil) == SQLITE_OK else {
 			throw SQLiteError("Error removing module \"\(name)\"", takingDescriptionFromDatabase: db)
@@ -308,7 +308,7 @@ extension Database {
 	///
 	/// - Parameter except: An array containing the names of virtual table modules to keep.
 	///
-	/// - Throws: An error if the virtual table modules couldn't be removed.
+	/// - Throws: An error if the virtual table modules could not be removed.
 	public func removeAllModules(except: [String] = []) throws {
 		if except.isEmpty {
 			guard sqlite3_drop_modules(db, nil) == SQLITE_OK else {

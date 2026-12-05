@@ -194,7 +194,7 @@ extension Database {
 	///
 	/// - Parameter busyHandler: A closure called when an attempt is made to access a locked database table.
 	///
-	/// - Throws: An error if the busy handler couldn't be set.
+	/// - Throws: An error if the busy handler could not be set.
 	public func setBusyHandler(_ block: @escaping BusyHandler) throws {
 		if busyHandler == nil {
 			busyHandler = UnsafeMutablePointer<BusyHandler>.allocate(capacity: 1)
@@ -217,7 +217,7 @@ extension Database {
 
 	/// Removes the busy handler.
 	///
-	/// - Throws: An error if the busy handler couldn't be removed.
+	/// - Throws: An error if the busy handler could not be removed.
 	public func removeBusyHandler() throws {
 		defer {
 			busyHandler?.deinitialize(count: 1)
@@ -234,7 +234,7 @@ extension Database {
 	///
 	/// - Parameter ms: The minimum time in milliseconds to sleep.
 	///
-	/// - Throws: An error if the busy timeout couldn't be set.
+	/// - Throws: An error if the busy timeout could not be set.
 	///
 	/// - SeeAlso: [Set A Busy Timeout](https://www.sqlite.org/c3ref/busy_timeout.html).
 	public func setBusyTimeout(_ ms: Int) throws {
