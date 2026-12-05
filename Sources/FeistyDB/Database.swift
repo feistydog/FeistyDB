@@ -395,11 +395,11 @@ extension Database {
 		return sqlite3_get_autocommit(db) != 0
 	}
 
-	/// Possible ways to complete a transaction
+	/// The action taken to end a transaction when its block returns
 	public enum TransactionAction: Sendable {
-		/// The transaction should be committed
+		/// Commit the transaction when the block returns (the default)
 		case commit
-		/// The transaction should be rolled back
+		/// Roll back the transaction when the block returns
 		case rollback
 	}
 
@@ -484,11 +484,11 @@ extension Database {
 		}
 	}
 
-	/// Possible ways to complete a savepoint
+	/// The action taken to end a savepoint when its block returns
 	public enum SavepointAction: Sendable {
-		/// The savepoint should be released
+		/// Release the savepoint when the block returns (the default)
 		case release
-		/// The savepoint should be rolled back
+		/// Roll back the savepoint when the block returns
 		case rollback
 	}
 
