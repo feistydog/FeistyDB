@@ -1,4 +1,4 @@
-// swift-tools-version:6.0
+// swift-tools-version:6.1
 //
 // SPDX-FileCopyrightText: 2020 Feisty Dog, LLC <contact@feisty-dog.com>
 // SPDX-License-Identifier: MIT
@@ -8,17 +8,9 @@
 
 import PackageDescription
 
-// For pre-update hook support:
-//  - Uncomment lines containing `SQLITE_ENABLE_PREUPDATE_HOOK`
-//
-// For session support:
-//  - Uncomment lines containing `SQLITE_ENABLE_PREUPDATE_HOOK`
-//  - Uncomment lines containing `SQLITE_ENABLE_SESSION`
-
 let package = Package(
 	name: "FeistyDB",
 	products: [
-		// Products define the executables and libraries produced by a package, and make them visible to other packages.
 		.library(
 			name: "FeistyDB",
 			targets: [
@@ -26,14 +18,32 @@ let package = Package(
 				"FeistyDB",
 			]),
 	],
+	traits: [
+		.trait(
+			name: "ENABLE_PREUPDATE_HOOK",
+			description: "Enables the pre-update hook"
+		),
+		.trait(
+			name: "ENABLE_SESSION",
+			description: "Enables the pre-update hook and session extension",
+			enabledTraits: [
+				"ENABLE_PREUPDATE_HOOK",
+			]
+		),
+		.default(enabledTraits: []),
+	],
 	dependencies: [
-		// Dependencies declare other packages that this package depends on.
-		// .package(url: /* package url */, from: "1.0.0"),
-		.package(url: "https://github.com/sbooth/CSQLite", from: "3.51.0")
+		.package(
+			url: "https://github.com/sbooth/CSQLite",
+			branch: "main",
+			traits: [
+				.defaults,
+				"THREADSAFE_MULTITHREAD",
+				.trait(name: "ENABLE_PREUPDATE_HOOK", condition: .when(traits: ["ENABLE_PREUPDATE_HOOK"])),
+				.trait(name: "ENABLE_SESSION", condition: .when(traits: ["ENABLE_SESSION"])),
+			])
 	],
 	targets: [
-		// Targets are the basic building blocks of a package. A target can define a module or a test suite.
-		// Targets can depend on other targets in this package, and on products in packages which this package depends on.
 		.target(
 			name: "CFeistyDB",
 			dependencies: [
@@ -44,19 +54,12 @@ let package = Package(
 			name: "FeistyDB",
 			dependencies: [
 				"CFeistyDB",
-			],
-			swiftSettings: [
-//				.define("SQLITE_ENABLE_PREUPDATE_HOOK"),
-//				.define("SQLITE_ENABLE_SESSION"),
 			]
 		),
 		.testTarget(
 			name: "FeistyDBTests",
 			dependencies: [
 				"FeistyDB",
-			], swiftSettings: [
-//				.define("SQLITE_ENABLE_PREUPDATE_HOOK"),
-//				.define("SQLITE_ENABLE_SESSION"),
 			]
 		),
 		.testTarget(

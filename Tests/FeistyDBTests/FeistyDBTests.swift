@@ -1070,8 +1070,7 @@ class FeistyDBTests: XCTestCase {
 		XCTAssertEqual(results.sorted(), [1,2,3,4,5])
 	}
 
-	#if SQLITE_ENABLE_PREUPDATE_HOOK
-
+#if ENABLE_PREUPDATE_HOOK
 	func testPreUpdateHook() {
 		let db = try! Database()
 
@@ -1141,11 +1140,9 @@ class FeistyDBTests: XCTestCase {
 
 
 	}
+#endif
 
-	#endif
-
-	#if SQLITE_ENABLE_PREUPDATE_HOOK && SQLITE_ENABLE_SESSION
-
+#if ENABLE_SESSION
 	func testSession() {
 		let db1 = try! Database()
 		let db2 = try! Database()
@@ -1184,7 +1181,6 @@ class FeistyDBTests: XCTestCase {
 		let count: Int = try! db2.prepare(sql: "select count(*) from birds;").front()
 		XCTAssert(count == 0)
 	}
-
-	#endif
+#endif
 
 }

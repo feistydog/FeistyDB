@@ -255,7 +255,7 @@ extension Database {
 // because it is not one of the recommended SQLite compile-time
 // options: https://www.sqlite.org/compile.html
 // To enable it uncomment the appropriate lines in Package.swift
-#if SQLITE_ENABLE_PREUPDATE_HOOK
+#if ENABLE_PREUPDATE_HOOK
 
 extension Database {
 	/// Information on an insert, update, or delete operation in a pre-update context.
