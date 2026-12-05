@@ -167,8 +167,8 @@ public final class DatabaseQueue: @unchecked Sendable {
 	/// - parameter completion: A closure called with the result of the transaction.
 	///
 	/// - important: The transaction commits unless `action` is set to `.rollback` or `block` throws an error.
-	///   If `block` throws an error the transaction will be rolled back and the error will be re-thrown
-	/// - note: If an error occurs committing the transaction a rollback will be attempted and the error will be re-thrown
+	///   If `block` throws an error the transaction will be rolled back and the error will be passed to `completion` as `.failure`.
+	/// - note: If an error occurs committing the transaction a rollback will be attempted and the error will be passed to `completion` as `.failure`.
 	public func asyncTransaction<T>(type: Database.TransactionType = .deferred, group: DispatchGroup? = nil, qos: DispatchQoS = .default, _ block: @escaping TransactionBlock<T>, completion: @escaping CompletionHandler<T>) {
 		queue.async(group: group, qos: qos) {
 			do {
@@ -236,8 +236,8 @@ public final class DatabaseQueue: @unchecked Sendable {
 	/// - parameter completion: A closure called with the result of the savepoint.
 	///
 	/// - important: The savepoint releases unless `action` is set to `.rollback` or `block` throws an error.
-	///   If `block` throws an error the savepoint's changes are rolled back and the error is re-thrown
-	/// - note: If an error occurs releasing the savepoint a rollback is attempted and the error will be re-thrown
+	///   If `block` throws an error the savepoint's changes are rolled back and the error is passed to `completion` as `.failure`.
+	/// - note: If an error occurs releasing the savepoint a rollback is attempted and the error will be passed to `completion` as `.failure`.
 	public func asyncSavepoint<T>(group: DispatchGroup? = nil, qos: DispatchQoS = .default, block: @escaping SavepointBlock<T>, completion: @escaping CompletionHandler<T>) {
 		queue.async(group: group, qos: qos) {
 			do {
