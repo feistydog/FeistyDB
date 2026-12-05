@@ -103,7 +103,7 @@ public protocol VirtualTableModule {
 
 	/// Opens and returns a cursor for the virtual table.
 	///
-	/// - Returns: An initalized cursor for the virtual table.
+	/// - Returns: An initialized cursor for the virtual table.
 	///
 	/// - Throws: `SQLiteError` error if the cursor could not be created.
 	func openCursor() throws -> VirtualTableCursor

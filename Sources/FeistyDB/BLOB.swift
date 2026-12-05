@@ -31,7 +31,7 @@ public final class BLOB {
 	/// - Parameter table: The name of the desired table in `schema`.
 	/// - Parameter column: The name of the desired column in `table`.
 	/// - Parameter row: The desired rowid.
-	/// - Parameter readOnly: Whetherif the BLOB should be opened read-only.
+	/// - Parameter readOnly: Whether the BLOB should be opened read-only.
 	///
 	/// - Throws: An error if the BLOB could not be opened.
 	init(_ database: Database, schema: String, table: String, column: String, row: Int64, readOnly: Bool) throws {
@@ -98,7 +98,7 @@ public final class BLOB {
 	///
 	/// - Parameter row: The rowid of the desired row.
 	///
-	/// - Throws: An error if the BLOB could not be moved to the specfied row.
+	/// - Throws: An error if the BLOB could not be moved to the specified row.
 	public func reopen(_ row: Int64) throws {
 		guard sqlite3_blob_reopen(blob, row) == SQLITE_OK else {
 			throw SQLiteError("Error reopening BLOB for row \(row)", takingDescriptionFromDatabase: database.db)

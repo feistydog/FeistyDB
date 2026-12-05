@@ -868,7 +868,7 @@ extension Database {
 	}
 
 	/// Enables or disables the `writable_schema` flag for the database connection.
-	/// - SeeAlso: [PRAGMA writable_schema] (https://sqlite.org/pragma.html#pragma_writable_schema).
+	/// - SeeAlso: [PRAGMA writable_schema](https://sqlite.org/pragma.html#pragma_writable_schema).
 	public var writableSchema: Bool {
 		get {
 			var enabled: Int32 = 0
@@ -924,7 +924,7 @@ extension Database {
 		}
 	}
 
-	/// Tells SQLite to assume that database schemas for the database connection are untainted by maliicious content.
+	/// Tells SQLite to assume that database schemas for the database connection are untainted by malicious content.
 	/// - SeeAlso: [PRAGMA trusted_schema](https://sqlite.org/pragma.html#pragma_trusted_schema).
 	public var trustedSchema: Bool {
 		get {

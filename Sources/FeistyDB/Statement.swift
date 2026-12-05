@@ -294,7 +294,7 @@ extension Statement {
 		case autoindex
 		/// The number of virtual machine operations executed by the prepared statement.
 		case vmStep
-		/// The number of times that the prepare statement has been automatically regenerated due to schema changes or change to bound parameters that might affect the query plan.
+		/// The number of times that the prepared statement has been automatically regenerated due to schema changes or changes to bound parameters that might affect the query plan.
 		case reprepare
 		/// The number of times that the prepared statement has been run.
 		case run

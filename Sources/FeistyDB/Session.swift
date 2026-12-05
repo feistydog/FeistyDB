@@ -252,7 +252,7 @@ public struct ChangesetOperation {
 	///
 	/// - Returns: The old value for column `index`.
 	///
-	/// - Throws: An error if `index` is out of bounds or an other error occurs.
+	/// - Throws: An error if `index` is out of bounds or another error occurs.
 	public func oldValue(at index: Int) throws -> DatabaseValue {
 		var value: SQLiteValue?
 		let rc = sqlite3changeset_old(iterator, Int32(index), &value)
