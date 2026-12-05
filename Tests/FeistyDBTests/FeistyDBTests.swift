@@ -230,15 +230,130 @@ class FeistyDBTests: XCTestCase {
 		XCTAssertEqual(count, rowCount)
 	}
 
+	func testTransactionCommits() throws {
+		let db = try Database()
+		try db.execute(sql: "create table t1(a);")
+
+		var commits = 0
+		var rollbacks = 0
+		db.setCommitHook { commits += 1; return true }
+		db.setRollbackHook { rollbacks += 1 }
+
+		try db.transaction { db, action in
+			try db.execute(sql: "insert into t1(a) values (1);")
+		}
+
+		XCTAssertEqual(commits, 1)
+		XCTAssertEqual(rollbacks, 0)
+		XCTAssertTrue(db.isInAutocommitMode)
+
+		let count: Int = try db.prepare(sql: "select count(*) from t1;").front()
+		XCTAssertEqual(count, 1)
+		XCTAssertTrue(db.isInAutocommitMode)
+	}
+
+	func testTransactionRollsBack() throws {
+		let db = try Database()
+		try db.execute(sql: "create table t1(a);")
+
+		var commits = 0
+		var rollbacks = 0
+		db.setCommitHook { commits += 1; return true }
+		db.setRollbackHook { rollbacks += 1 }
+
+		try db.transaction { db, action in
+			try db.execute(sql: "insert into t1(a) values (1);")
+			action = .rollback
+		}
+
+		XCTAssertEqual(commits, 0)
+		XCTAssertEqual(rollbacks, 1)
+		XCTAssertTrue(db.isInAutocommitMode)
+
+		let count: Int = try db.prepare(sql: "select count(*) from t1;").front()
+		XCTAssertEqual(count, 0)
+		XCTAssertTrue(db.isInAutocommitMode)
+	}
+
+	func testTransactionReturnsValue() throws {
+		let db = try Database()
+		let result = try db.transaction { db, action in
+			try db.execute(sql: "create table t1(a);")
+			try db.execute(sql: "insert into t1(a) values (1), (2), (3);")
+			return db.changes
+		}
+		XCTAssertEqual(result, 3)
+	}
+
+	final class Item {   // deliberately not Sendable
+		var value: Int
+		init(value: Int) { self.value = value }
+	}
+
+	func testTransactionReturnsNonSendable() async throws {
+		let db = try Database()
+		let result = try db.transaction { db, action in
+			let value: Int = try db.prepare(sql: "select 42;").front()
+			action = .rollback
+			return Item(value: value)
+		}
+		XCTAssertEqual(result.value, 42)
+	}
+
+	func testSavepointReleaseCommits() throws {
+		let db = try Database()
+		try db.execute(sql: "create table t1(a);")
+
+		var commits = 0
+		var rollbacks = 0
+		db.setCommitHook { commits += 1; return true }
+		db.setRollbackHook { rollbacks += 1 }
+
+		try db.savepoint { db, action in
+			try db.execute(sql: "insert into t1(a) values (1);")
+		}
+
+		XCTAssertEqual(commits, 1)
+		XCTAssertEqual(rollbacks, 0)
+		XCTAssertTrue(db.isInAutocommitMode)
+
+		let count: Int = try db.prepare(sql: "select count(*) from t1;").front()
+		XCTAssertEqual(count, 1)
+		XCTAssertTrue(db.isInAutocommitMode)
+	}
+
+	func testSavepointRollsBack() throws {
+		let db = try Database()
+		try db.execute(sql: "create table t1(a);")
+
+		var commits = 0
+		var rollbacks = 0
+		db.setCommitHook { commits += 1; return true }
+		db.setRollbackHook { rollbacks += 1 }
+
+		try db.savepoint { db, action in
+			try db.execute(sql: "insert into t1(a) values (1);")
+			action = .rollback
+		}
+
+		XCTAssertEqual(commits, 0)
+		XCTAssertEqual(rollbacks, 1)
+		XCTAssertTrue(db.isInAutocommitMode)
+
+		let count: Int = try db.prepare(sql: "select count(*) from t1;").front()
+		XCTAssertEqual(count, 0)
+		XCTAssertTrue(db.isInAutocommitMode)
+	}
+
 	func testSavepointRollbackEndsTransaction() throws {
 		let db = try Database()
 		try db.execute(sql: "create table t1(a);")
-		try db.savepoint { db in
+		try db.savepoint { db, action in
 			try db.execute(sql: "insert into t1(a) values (1);")
-			return .rollback
+			action = .rollback
 		}
 		XCTAssertTrue(db.isInAutocommitMode)
-		try db.transaction { _ in .commit }
+		try db.transaction { _, _ in }
 	}
 
 	func testSavepointRollbackDoesNotInvokeCommitHook() throws {
@@ -246,15 +361,15 @@ class FeistyDBTests: XCTestCase {
 		try db.execute(sql: "create table t1(a);")
 		db.setCommitHook { false }
 
-		try db.savepoint { db in
+		try db.savepoint { db, action in
 			try db.execute(sql: "insert into t1(a) values (1);")
-			return .rollback
+			action = .rollback
 		}
 		XCTAssertTrue(db.isInAutocommitMode)
 
-		XCTAssertThrowsError(try db.savepoint { db in
+		XCTAssertThrowsError(try db.savepoint { db, action in
 			try db.execute(sql: "insert into t1(a) values (2);")
-			return .release
+			action = .release
 		})
 		XCTAssertTrue(db.isInAutocommitMode)
 
