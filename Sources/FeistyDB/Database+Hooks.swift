@@ -256,6 +256,7 @@ extension Database {
 // options: https://www.sqlite.org/compile.html
 // To enable it enable the ENABLE_PREUPDATE_HOOK package trait
 #if ENABLE_PREUPDATE_HOOK
+
 extension Database {
 	/// Information on an insert, update, or delete operation in a pre-update context.
 	///
@@ -397,4 +398,5 @@ extension Database.PreUpdateChange.ChangeType {
 		}
 	}
 }
+
 #endif
