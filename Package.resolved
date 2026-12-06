@@ -1,5 +1,5 @@
 {
-  "originHash" : "30e3a04c34a044bdd8706651212206091c504a84cf5737a98a91881662468e64",
+  "originHash" : "871ab65b1e61a4ec7cdf02874e573d2ee4417341dd18234e8bd8c538c4969c72",
   "pins" : [
     {
       "identity" : "csqlite",
@@ -7,7 +7,7 @@
       "location" : "https://github.com/sbooth/CSQLite",
       "state" : {
         "branch" : "main",
-        "revision" : "a6ace964aa2bd0603949e110726ec2e296b90119"
+        "revision" : "70f294fe91553c0930a396792d446e03ab9708ab"
       }
     }
   ],

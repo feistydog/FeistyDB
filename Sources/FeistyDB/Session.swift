@@ -10,7 +10,6 @@ import Foundation
 import CSQLite
 
 #if ENABLE_SESSION
-
 /// An `sqlite3_session *` object.
 ///
 /// - SeeAlso: [The Session Extension](https://www.sqlite.org/sessionintro.html).
@@ -637,5 +636,4 @@ extension ChangesetConflictHandlerResult: RawRepresentable {
 		}
 	}
 }
-
 #endif
