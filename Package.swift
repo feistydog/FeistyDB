@@ -20,6 +20,10 @@ let package = Package(
 	],
 	traits: [
 		.trait(
+			name: "ENABLE_DATABASE_QUEUES",
+			description: "Includes DatabaseQueue and DatabaseReadQueue, and builds SQLite in multi-thread mode (SQLITE_THREADSAFE=2)"
+		),
+		.trait(
 			name: "ENABLE_PREUPDATE_HOOK",
 			description: "Enables the pre-update hook"
 		),
@@ -30,7 +34,9 @@ let package = Package(
 				"ENABLE_PREUPDATE_HOOK",
 			]
 		),
-		.default(enabledTraits: []),
+		.default(enabledTraits: [
+			"ENABLE_DATABASE_QUEUES",
+		]),
 	],
 	dependencies: [
 		.package(
@@ -38,7 +44,7 @@ let package = Package(
 			branch: "main",
 			traits: [
 				.defaults,
-				"THREADSAFE_MULTITHREAD",
+				.trait(name: "THREADSAFE_MULTITHREAD", condition: .when(traits: ["ENABLE_DATABASE_QUEUES"])),
 				.trait(name: "ENABLE_PREUPDATE_HOOK", condition: .when(traits: ["ENABLE_PREUPDATE_HOOK"])),
 				.trait(name: "ENABLE_SESSION", condition: .when(traits: ["ENABLE_SESSION"])),
 			])
