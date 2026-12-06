@@ -28,12 +28,8 @@ final class DatabaseQueueTests: XCTestCase {
 
 	override class func setUp() {
 		super.setUp()
-		do {
-			// Initialize FeistyDB
-			try FeistyDB.initialize()
-		} catch {
-			XCTFail("Unable to initialize FeistyDB")
-		}
+		// Initialize FeistyDB
+		try! FeistyDB.initialize()
 	}
 
 	func testQueuesAreSendable() {
