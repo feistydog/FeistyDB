@@ -108,7 +108,6 @@ final class ShuffledSequenceModule: VirtualTableModule {
 // MARK: -
 
 class FeistyDBTests: XCTestCase {
-
 	/// Creates a URL for a temporary file on disk. Registers a teardown block to
 	/// delete a file at that URL (if one exists) during test teardown.
 	func temporaryFileURL() -> URL {
@@ -1183,5 +1182,4 @@ class FeistyDBTests: XCTestCase {
 		XCTAssert(count == 0)
 	}
 #endif
-
 }
