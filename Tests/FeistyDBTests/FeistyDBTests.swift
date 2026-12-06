@@ -1094,9 +1094,9 @@ class FeistyDBTests: XCTestCase {
 				return
 			}
 
-			do {
-				XCTAssertThrowsError(try change.oldValue(at: 0))
-			} catch {}
+			// Work around a compiler warning
+//			XCTAssertThrowsError(try change.oldValue(at: 0))
+			XCTAssertNil(try? change.oldValue(at: 0))
 		}
 		try! db.execute(sql: "insert into t1(a) values (?);", parameterValues: ["skeleton"])
 
@@ -1132,9 +1132,9 @@ class FeistyDBTests: XCTestCase {
 				return
 			}
 
-			do {
-				XCTAssertThrowsError(try change.newValue(at: 0))
-			} catch {}
+			// Work around a compiler warning
+//			XCTAssertThrowsError(try change.newValue(at: 0))
+			XCTAssertNil(try? change.newValue(at: 0))
 		}
 		try! db.execute(sql: "delete from t1 where a='beta';")
 
