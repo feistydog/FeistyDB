@@ -9,6 +9,10 @@ import os.log
 import Foundation
 import CSQLite
 
+// The session extension is not compiled into FeistyDB by default
+// because it is not one of the recommended SQLite compile-time
+// options: https://www.sqlite.org/compile.html
+// To enable it enable the ENABLE_SESSION package trait
 #if ENABLE_SESSION
 /// An `sqlite3_session *` object.
 ///

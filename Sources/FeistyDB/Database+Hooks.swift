@@ -254,7 +254,7 @@ extension Database {
 // The pre-update hook is not compiled into FeistyDB by default
 // because it is not one of the recommended SQLite compile-time
 // options: https://www.sqlite.org/compile.html
-// To enable it enable the ENABLE_PREUPDATE_HOOK trait
+// To enable it enable the ENABLE_PREUPDATE_HOOK package trait
 #if ENABLE_PREUPDATE_HOOK
 extension Database {
 	/// Information on an insert, update, or delete operation in a pre-update context.
