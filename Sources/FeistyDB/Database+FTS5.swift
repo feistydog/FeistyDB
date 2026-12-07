@@ -49,7 +49,7 @@ extension Database {
 	/// Glue for creating a generic Swift type in a C callback.
 	final class FTS5TokenizerCreator {
 		/// The constructor closure.
-		let construct: (_ arguments : [String]) throws -> FTS5Tokenizer
+		let construct: (_ arguments: [String]) throws -> FTS5Tokenizer
 
 		/// Creates a new FTS5TokenizerCreator.
 		///
@@ -132,7 +132,7 @@ extension Database {
 		var tokenizer_struct = fts5_tokenizer(xCreate: { (user_data, argv, argc, out) -> Int32 in
 			// Create the tokenizer instance using the creation function passed to fts5_api.xCreateTokenizer()
 			let args = UnsafeBufferPointer(start: argv, count: Int(argc))
-			let arguments = args.map { String(utf8String: $0.unsafelyUnwrapped).unsafelyUnwrapped }
+			let arguments = args.map { String(cString: $0.unsafelyUnwrapped) }
 
 			let tokenizer: FTS5Tokenizer
 			do {
@@ -156,7 +156,7 @@ extension Database {
 			let tokenizer = Unmanaged<AnyObject>.fromOpaque(UnsafeRawPointer(tokenizer_ptr.unsafelyUnwrapped)).takeUnretainedValue() as! FTS5Tokenizer
 
 			// Set the text to be tokenized
-			let text = String(bytesNoCopy: UnsafeMutableRawPointer(mutating: text_utf8.unsafelyUnwrapped), length: Int(text_len), encoding: .utf8, freeWhenDone: false).unsafelyUnwrapped
+			let text = String(sqliteText: text_utf8, count: text_len)
 			let reason = FTS5TokenizationReason(flags)
 
 			tokenizer.setText(text, reason: reason)
@@ -174,9 +174,12 @@ extension Database {
 				do {
 					// Attempt to copy the current token to buf
 					let byteCount = try tokenizer.copyCurrentToken(to: buf, capacity: bufsize)
+					guard let tokenLength = Int32(exactly: byteCount) else {
+						return SQLITE_TOOBIG
+					}
 
 					let result = UnsafePointer(buf).withMemoryRebound(to: Int8.self, capacity: bufsize) { bytes in
-						return xToken.unsafelyUnwrapped(context, 0, bytes, Int32(byteCount), 0, Int32(byteCount))
+						return xToken.unsafelyUnwrapped(context, 0, bytes, tokenLength, 0, tokenLength)
 					}
 
 					guard result == SQLITE_OK else {
@@ -187,8 +190,10 @@ extension Database {
 					guard let token = tokenizer.currentToken() else {
 						continue
 					}
-					let utf8 = token.utf8
-					let result = xToken.unsafelyUnwrapped(context, 0, token, Int32(utf8.count), 0, Int32(utf8.count))
+					guard let tokenLength = Int32(exactly: token.utf8.count) else {
+						return SQLITE_TOOBIG
+					}
+					let result = xToken.unsafelyUnwrapped(context, 0, token, tokenLength, 0, tokenLength)
 					guard result == SQLITE_OK else {
 						return result
 					}

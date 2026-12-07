@@ -225,7 +225,10 @@ extension Statement {
 
 extension String: ColumnConvertible {
 	public init(_ stmt: SQLitePreparedStatement, column idx: Int32) {
-		self.init(cString: sqlite3_column_text(stmt, idx))
+		// sqlite3_column_text() must be called before sqlite3_column_bytes()
+		let text = sqlite3_column_text(stmt, idx)
+		let byteCount = sqlite3_column_bytes(stmt, idx)
+		self.init(sqliteText: text, count: byteCount)
 	}
 }
 
@@ -234,8 +237,7 @@ extension Data: ColumnConvertible {
 		let byteCount = Int(sqlite3_column_bytes(stmt, idx))
 		if byteCount > 0 {
 			self.init(bytes: sqlite3_column_blob(stmt, idx).assumingMemoryBound(to: UInt8.self), count: byteCount)
-		}
-		else {
+		} else {
 			self.init()
 		}
 	}
@@ -349,6 +351,9 @@ extension Date: ColumnConvertible {
 extension ColumnConvertible where Self: Decodable {
 	public init(_ stmt: SQLitePreparedStatement, column idx: Int32) throws {
 		let byteCount = Int(sqlite3_column_bytes(stmt, idx))
+		guard byteCount > 0 else {
+			throw DatabaseError("Empty value cannot be decoded as \(Self.self)")
+		}
 		let data = Data(bytes: sqlite3_column_blob(stmt, idx).assumingMemoryBound(to: UInt8.self), count: byteCount)
 		self = try JSONDecoder().decode(Self.self, from: data)
 	}
