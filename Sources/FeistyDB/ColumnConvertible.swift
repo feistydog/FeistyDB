@@ -35,6 +35,8 @@ public protocol ColumnConvertible: SendableMetatype {
 	init(_ stmt: SQLitePreparedStatement, column idx: Int32) throws
 }
 
+// MARK: - Built-in conversions
+
 extension String: ColumnConvertible {
 	public init(_ stmt: SQLitePreparedStatement, column idx: Int32) {
 		// sqlite3_column_text() must be called before sqlite3_column_bytes()

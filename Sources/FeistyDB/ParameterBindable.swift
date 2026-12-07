@@ -38,6 +38,8 @@ public protocol ParameterBindable: SendableMetatype {
 	func bind(to stmt: SQLitePreparedStatement, parameter idx: Int32) throws
 }
 
+// MARK: - Built-in bindings
+
 extension String: ParameterBindable {
 	public func bind(to stmt: SQLitePreparedStatement, parameter idx: Int32) throws {
 		// Pass an explicit length so embedded null characters are preserved

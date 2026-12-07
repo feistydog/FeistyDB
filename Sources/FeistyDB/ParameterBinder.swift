@@ -50,32 +50,7 @@ extension ParameterBinder where T: ParameterBindable {
 	}
 }
 
-/// A value paired with the binder to use for it.
-///
-/// Lets converter-bound values be mixed with ordinary values in the existing
-/// `parameterValues:` and `parameters:` APIs without any new overloads:
-///
-/// ```swift
-/// try db.execute(sql: "INSERT INTO event(name, at) VALUES (?, ?);",
-///                parameterValues: ["launch", Bound(date, using: .timeIntervalSince1970)])
-/// ```
-public struct Bound<T>: ParameterBindable {
-	public let value: T
-	public let binder: ParameterBinder<T>
-
-	public init(_ value: T, using binder: ParameterBinder<T>) {
-		self.value = value
-		self.binder = binder
-	}
-
-	public func bind(to stmt: SQLitePreparedStatement, parameter idx: Int32) throws {
-		try binder.bind(value, stmt, idx)
-	}
-}
-
-extension Bound: Sendable where T: Sendable {}
-
-// MARK: - Built-in conversions
+// MARK: - Built-in bindings
 
 extension ParameterBinder where T == Date {
 	/// Seconds since 00:00:00 UTC on 1 January 2001 bound as REAL (same as `Date: ParameterBindable`).
