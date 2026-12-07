@@ -24,6 +24,9 @@ extension Statement {
 	///
 	/// - Throws: An error if the BLOB could not be bound.
 	public func bindZeroBLOB(toParameter index: Int, length: Int) throws {
+		guard length >= 0 else {
+			throw DatabaseError("Invalid zeroblob length \(length)")
+		}
 		let idx = Int32(index)
 		let n = UInt64(length)
 		guard sqlite3_bind_zeroblob64(stmt, idx, n) == SQLITE_OK else {
@@ -42,6 +45,9 @@ extension Statement {
 	///
 	/// - Throws: An error if the SQL parameter `name` does not exist or the BLOB could not be bound.
 	public func bindZeroBLOB(toParameter name: String, length: Int) throws {
+		guard length >= 0 else {
+			throw DatabaseError("Invalid zeroblob length \(length)")
+		}
 		let idx = sqlite3_bind_parameter_index(stmt, name)
 		guard idx > 0 else {
 			throw DatabaseError("Unknown parameter \"\(name)\"")
