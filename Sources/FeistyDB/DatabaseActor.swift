@@ -103,7 +103,7 @@ public actor DatabaseActor {
 	/// - Important: The transaction commits unless `action` is set to `.rollback` or `block` throws an error.
 	///   If `block` throws an error the transaction is rolled back and the error is re-thrown.
 	/// - Note: If an error occurs committing the transaction a rollback is attempted and the error is re-thrown.
-	@discardableResult public func transaction<T>(type: Database.TransactionType = .deferred, _ block: TransactionBlock<T>) throws -> T {
+	@discardableResult public func transaction<T>(type: Database.TransactionType = .deferred, _ block: TransactionBlock<T>) throws -> sending T {
 		try database.transaction(type: type, block)
 	}
 
@@ -126,7 +126,7 @@ public actor DatabaseActor {
 	/// - Important: The savepoint releases unless `action` is set to `.rollback` or `block` throws an error.
 	///   If `block` throws an error the savepoint's changes are rolled back and the error is re-thrown.
 	/// - Note: If an error occurs releasing the savepoint a rollback is attempted and the error is re-thrown.
-	@discardableResult public func savepoint<T>(block: SavepointBlock<T>) throws -> T {
+	@discardableResult public func savepoint<T>(block: SavepointBlock<T>) throws -> sending T {
 		try database.savepoint(block: block)
 	}
 }
