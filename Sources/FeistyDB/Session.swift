@@ -39,7 +39,7 @@ public final class Session {
 		self.database = database
 
 		var session: SQLiteSession? = nil
-		let rc = sqlite3session_create(database.db, schema, &session)
+		let rc = sqlite3session_create(database.connection, schema, &session)
 		guard rc == SQLITE_OK else {
 			throw SQLiteError("Error creating database session for schema \"\(schema)\"", code: rc)
 		}
@@ -560,7 +560,7 @@ extension Database {
 
 		let rc = changeset.data.withUnsafeBytes { buf -> Int32 in
 			let ptr = UnsafeMutableRawPointer(mutating: buf.baseAddress)
-			return sqlite3changeset_apply_v2(db, Int32(changeset.data.count), ptr, { (context, table_name) -> Int32 in
+			return sqlite3changeset_apply_v2(connection, Int32(changeset.data.count), ptr, { (context, table_name) -> Int32 in
 				let context_ptr = context.unsafelyUnwrapped.assumingMemoryBound(to: ChangesetApplyContext.self)
 
 				guard let isIncluded = context_ptr.pointee.isIncluded else {
