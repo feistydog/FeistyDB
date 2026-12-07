@@ -79,6 +79,6 @@ extension Database {
 			op = SQLITE_LIMIT_WORKER_THREADS
 		}
 
-		return Int(sqlite3_limit(db, op, Int32(value)))
+		return Int(sqlite3_limit(db, op, Int32(clamping: value)))
 	}
 }
