@@ -70,7 +70,7 @@ public actor DatabaseActor {
 	/// A block called with the actor's database.
 	///
 	/// - Parameter database: A `Database` used for database access within the block.
-	public typealias DatabaseBlock<T> = @Sendable (_ database: Database) throws -> T
+	public typealias DatabaseBlock<T> = @Sendable (_ database: Database) throws -> sending T
 
 	/// Performs an operation on the database.
 	///
@@ -79,7 +79,7 @@ public actor DatabaseActor {
 	/// - Throws: Any error thrown in `block`.
 	///
 	/// - Returns: The value returned by `block`.
-	public func perform<T: Sendable>(_ block: DatabaseBlock<T>) rethrows -> T {
+	public func perform<T>(_ block: DatabaseBlock<T>) rethrows -> sending T {
 		try block(database)
 	}
 
