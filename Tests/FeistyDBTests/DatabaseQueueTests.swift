@@ -127,7 +127,7 @@ final class DatabaseQueueTests: XCTestCase {
 				group.addTask {
 					try await dbQueue.perform { db in
 						try db.execute(sql: "insert into t1(a) values (?);", parameterValues: [i])
-						return db.lastInsertRowid ?? -1
+						return db.lastInsertRowid
 					}
 				}
 			}

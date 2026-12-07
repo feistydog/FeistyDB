@@ -892,8 +892,7 @@ class FeistyDBTests: XCTestCase {
 				func next() {
 					if _isDescending {
 						_value -= _step
-					}
-					else {
+					} else {
 						_value += _step
 					}
 					_rowid += 1
@@ -947,8 +946,7 @@ class FeistyDBTests: XCTestCase {
 				var eof: Bool {
 					if _isDescending {
 						return _value < _min
-					}
-					else {
+					} else {
 						return _value > _max
 					}
 				}
@@ -1030,8 +1028,7 @@ class FeistyDBTests: XCTestCase {
 						}
 						indexInfo.orderByConsumed = 1
 					}
-				}
-				else {
+				} else {
 					indexInfo.estimatedRows = 2147483647
 				}
 

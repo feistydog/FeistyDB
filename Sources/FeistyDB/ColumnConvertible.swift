@@ -234,8 +234,7 @@ extension Data: ColumnConvertible {
 		let byteCount = Int(sqlite3_column_bytes(stmt, idx))
 		if byteCount > 0 {
 			self.init(bytes: sqlite3_column_blob(stmt, idx).assumingMemoryBound(to: UInt8.self), count: byteCount)
-		}
-		else {
+		} else {
 			self.init()
 		}
 	}
