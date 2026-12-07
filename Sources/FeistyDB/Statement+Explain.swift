@@ -25,7 +25,7 @@ extension Statement {
 	///
 	/// - Throws: An error if the statement's explain mode could not be changed.
 	///
-	/// - SeeAlso: [Change The EXPLAIN Setting For A Prepared Statement](https://sqlite.org/c3ref/stmt_explain.html)
+	/// - SeeAlso: [Change The EXPLAIN Setting For A Prepared Statement](https://sqlite.org/c3ref/stmt_explain.html).
 	public func explain(_ mode: ExplainMode) throws {
 		let eMode: Int32
 		switch mode {
