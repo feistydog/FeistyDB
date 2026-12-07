@@ -110,7 +110,7 @@ class FeistyDBTests: XCTestCase {
 		XCTAssertEqual(rows[0]["a"], "\u{FFFD}")
 	}
 
-	func testTextWithEmbeddedNULL() throws {
+	func testTextWithEmbeddedNullCharacter() throws {
 		let db = try Database()
 
 		// Reading as String and DatabaseValue
