@@ -20,7 +20,9 @@ extension Statement {
 	///
 	/// - Throws: An error if `NULL` could not be bound.
 	public func bindNull(toParameter index: Int) throws {
-		let idx = Int32(index)
+		guard let idx = Int32(exactly: index) else {
+			throw DatabaseError("Parameter index \(index) out of range")
+		}
 		guard sqlite3_bind_null(stmt, idx) == SQLITE_OK else {
 			throw SQLiteError("Error binding null to parameter \(idx)", takingDescriptionFromStatement: stmt)
 		}

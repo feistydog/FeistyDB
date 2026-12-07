@@ -129,11 +129,14 @@ extension Database {
 	///
 	/// - SeeAlso: [Create Or Redefine SQL Functions](https://sqlite.org/c3ref/create_function.html).
 	public func addFunction(_ name: String, arity: Int = -1, flags: SQLFunctionFlags = [.deterministic, .directOnly], _ block: @escaping SQLFunction) throws {
+		guard let nArg = Int32(exactly: arity) else {
+			throw DatabaseError("Function arity \(arity) out of range")
+		}
 		let function_ptr = UnsafeMutablePointer<SQLFunction>.allocate(capacity: 1)
 		function_ptr.initialize(to: block)
 
 		let function_flags = SQLITE_UTF8 | flags.asSQLiteFlags()
-		guard sqlite3_create_function_v2(db, name, Int32(arity), function_flags, function_ptr, { sqlite_context, argc, argv in
+		guard sqlite3_create_function_v2(db, name, nArg, function_flags, function_ptr, { sqlite_context, argc, argv in
 			let context = sqlite3_user_data(sqlite_context)
 			let function_ptr = context.unsafelyUnwrapped.assumingMemoryBound(to: SQLFunction.self)
 
@@ -189,12 +192,15 @@ extension Database {
 	///
 	/// - SeeAlso: [Create Or Redefine SQL Functions](https://sqlite.org/c3ref/create_function.html).
 	public func addAggregateFunction(_ name: String, arity: Int = -1, flags: SQLFunctionFlags = [.deterministic, .directOnly], _ function: SQLAggregateFunction) throws {
+		guard let nArg = Int32(exactly: arity) else {
+			throw DatabaseError("Function arity \(arity) out of range")
+		}
 		// function must live until the xDelete function is invoked
 		let context_ptr = UnsafeMutablePointer<SQLAggregateFunction>.allocate(capacity: 1)
 		context_ptr.initialize(to: function)
 
 		let function_flags = SQLITE_UTF8 | flags.asSQLiteFlags()
-		guard sqlite3_create_function_v2(db, name, Int32(arity), function_flags, context_ptr, nil, { sqlite_context, argc, argv in
+		guard sqlite3_create_function_v2(db, name, nArg, function_flags, context_ptr, nil, { sqlite_context, argc, argv in
 			let context = sqlite3_user_data(sqlite_context)
 			let context_ptr = context.unsafelyUnwrapped.assumingMemoryBound(to: SQLAggregateFunction.self)
 			let function = context_ptr.pointee
@@ -275,11 +281,14 @@ extension Database {
 	///
 	/// - SeeAlso: [User-Defined Aggregate Window Functions](https://sqlite.org/windowfunctions.html#udfwinfunc).
 	public func addAggregateWindowFunction(_ name: String, arity: Int = -1, flags: SQLFunctionFlags = [.deterministic, .directOnly], _ function: SQLAggregateWindowFunction) throws {
+		guard let nArg = Int32(exactly: arity) else {
+			throw DatabaseError("Function arity \(arity) out of range")
+		}
 		let context_ptr = UnsafeMutablePointer<SQLAggregateWindowFunction>.allocate(capacity: 1)
 		context_ptr.initialize(to: function)
 
 		let function_flags = SQLITE_UTF8 | flags.asSQLiteFlags()
-		guard sqlite3_create_window_function(db, name, Int32(arity), function_flags, context_ptr, { sqlite_context, argc, argv in
+		guard sqlite3_create_window_function(db, name, nArg, function_flags, context_ptr, { sqlite_context, argc, argv in
 			let context = sqlite3_user_data(sqlite_context)
 			let context_ptr = context.unsafelyUnwrapped.assumingMemoryBound(to: SQLAggregateWindowFunction.self)
 			let function = context_ptr.pointee
@@ -341,7 +350,10 @@ extension Database {
 	///
 	/// - Throws: An error if the SQL function could not be removed.
 	public func removeFunction(_ name: String, arity: Int = -1) throws {
-		guard sqlite3_create_function_v2(db, name, Int32(arity), SQLITE_UTF8, nil, nil, nil, nil, nil) == SQLITE_OK else {
+		guard let nArg = Int32(exactly: arity) else {
+			throw DatabaseError("Function arity \(arity) out of range")
+		}
+		guard sqlite3_create_function_v2(db, name, nArg, SQLITE_UTF8, nil, nil, nil, nil, nil) == SQLITE_OK else {
 			throw SQLiteError("Error removing SQL function \"\(name)\"", takingDescriptionFromDatabase: db)
 		}
 	}

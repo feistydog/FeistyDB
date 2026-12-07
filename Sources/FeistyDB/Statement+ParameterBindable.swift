@@ -21,7 +21,9 @@ extension Statement {
 	///
 	/// - Throws: An error if `value` could not be bound.
 	public func bind<T: ParameterBindable>(value: T, toParameter index: Int) throws {
-		let idx = Int32(index)
+		guard let idx = Int32(exactly: index) else {
+			throw DatabaseError("Parameter index \(index) out of range")
+		}
 		try value.bind(to: stmt, parameter: idx)
 	}
 
@@ -37,7 +39,9 @@ extension Statement {
 	///
 	/// - Throws: An error if `value` could not be bound.
 	public func bind<T: ParameterBindable>(value: T?, toParameter index: Int) throws {
-		let idx = Int32(index)
+		guard let idx = Int32(exactly: index) else {
+			throw DatabaseError("Parameter index \(index) out of range")
+		}
 		if let value = value {
 			try value.bind(to: stmt, parameter: idx)
 		} else {
