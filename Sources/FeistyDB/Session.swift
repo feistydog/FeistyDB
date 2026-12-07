@@ -618,7 +618,7 @@ extension Database {
 						}
 						conflict = .foreignKey(Int(fk_conflicts))
 					default:
-						preconditionFailure("Unexpected conflict type")
+						preconditionFailure("Unknown conflict type \(raw_conflict)")
 					}
 				} catch let error {
 					os_log("Error processing changeset conflict: %{public}@", type: .info, (error as? SQLiteError)?.description ?? error.localizedDescription)
