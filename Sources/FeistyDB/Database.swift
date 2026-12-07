@@ -159,6 +159,11 @@ public final class Database {
 		sqlite3_interrupt(db)
 	}
 
+	/// `true` if an interrupt is currently in effect
+	public var isInterrupted: Bool {
+		sqlite3_is_interrupted(db) != 0
+	}
+
 	/// Returns the location of the file associated with database `name`.
 	///
 	/// - Note: The main database file has the name *main*.
