@@ -189,7 +189,7 @@ public final class Database {
 	/// - Throws: Any error thrown in `block`.
 	///
 	/// - Returns: The value returned by `block`.
-	public func withUnsafeRawSQLiteDatabase<T>(block: (_ db: SQLiteDatabaseConnection) throws -> (T)) rethrows -> T {
+	public func withUnsafeRawSQLiteDatabase<T>(_ block: (_ db: SQLiteDatabaseConnection) throws -> T) rethrows -> T {
 		return try block(self.db)
 	}
 }
@@ -426,7 +426,7 @@ extension Database {
 	/// - Important: The transaction commits unless `action` is set to `.rollback` or `block` throws an error.
 	///   If `block` throws an error the transaction is rolled back and the error is re-thrown.
 	/// - Note: If an error occurs committing the transaction a rollback is attempted and the error is re-thrown.
-	@discardableResult public func transaction<T>(type: Database.TransactionType = .deferred, _ block: TransactionBlock<T>) throws -> T {
+	public func transaction<T>(type: Database.TransactionType = .deferred, _ block: TransactionBlock<T>) throws -> T {
 		try begin(type: type)
 		do {
 			var action = TransactionAction.commit
@@ -576,7 +576,7 @@ extension Database {
 	/// - Important: The savepoint releases unless `action` is set to `.rollback` or `block` throws an error.
 	///   If `block` throws an error the savepoint's changes are rolled back and the error is re-thrown.
 	/// - Note: If an error occurs releasing the savepoint a rollback is attempted and the error is re-thrown.
-	@discardableResult public func savepoint<T>(block: SavepointBlock<T>) throws -> T {
+	public func savepoint<T>(_ block: SavepointBlock<T>) throws -> T {
 		let savepointUUID = UUID().uuidString
 		let startedTransaction = isInAutocommitMode
 		try begin(savepoint: savepointUUID)
@@ -600,7 +600,7 @@ extension Database {
 	///
 	/// - Parameter name: The name of the savepoint.
 	/// - Parameter startedTransaction: `true` if the savepoint began the current transaction.
-	func rollbackSavepoint(_ name: String, startedTransaction: Bool) throws {
+	private func rollbackSavepoint(_ name: String, startedTransaction: Bool) throws {
 		if startedTransaction {
 			// The transaction may already have ended, e.g. if SQLite rolled it back automatically after an error
 			if !isInAutocommitMode {

@@ -175,7 +175,7 @@ final class DatabaseQueueTests: XCTestCase {
 		let dbQueue = try DatabaseQueue(label: "test")
 		let expectation = expectation(description: "completion called")
 
-		dbQueue.async(block: { db in
+		dbQueue.async({ db in
 			try db.execute(sql: "create table t1(a);")
 			try db.execute(sql: "insert into t1(a) values (1);")
 			let count: Int = try db.prepare(sql: "select count(*) from t1;").front()
