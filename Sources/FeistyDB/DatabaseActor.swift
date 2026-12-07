@@ -57,7 +57,7 @@ public actor DatabaseActor {
 
 	/// Creates an actor for serialized access to an existing database.
 	///
-	/// - attention: The actor takes ownership of `database`. The result of further use of `database` is undefined.
+	/// - Attention: The actor takes ownership of `database`. The result of further use of `database` is undefined.
 	///
 	/// - Parameter database: The database to be serialized.
 	public init(database: sending Database) {
