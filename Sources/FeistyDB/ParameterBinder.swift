@@ -80,7 +80,7 @@ extension ParameterBinder where T == UUID {
 	public static var uuidString: Self { .default }
 }
 
-extension ParameterBinder where T: RawRepresentable, T.RawValue: ParameterBindable {
+extension ParameterBinder where T: RawRepresentable & SendableMetatype, T.RawValue: ParameterBindable {
 	/// A `RawRepresentable` bound as its raw value.
 	public static var rawValue: Self {
 		Self { $0.rawValue }
