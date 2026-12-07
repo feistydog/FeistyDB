@@ -139,19 +139,23 @@ public final class Database {
 	}()
 
 	/// The rowid of the most recent successful `INSERT` into a rowid table or virtual table.
-	public var lastInsertRowid: Int64? {
-		let rowid = sqlite3_last_insert_rowid(db)
-		return rowid != 0 ? rowid : nil
+	public var lastInsertRowid: Int64 {
+		get {
+			sqlite3_last_insert_rowid(db)
+		}
+		set {
+			sqlite3_set_last_insert_rowid(db, newValue)
+		}
 	}
 
-	/// The number of rows modified, inserted or deleted by the most recently completed `INSERT`, `UPDATE` or `DELETE` statement.
-	public var changes: Int {
-		return Int(sqlite3_changes(db))
+	/// The number of rows modified, inserted, or deleted by the most recently completed `INSERT`, `UPDATE` or `DELETE` statement.
+	public var changes: Int64 {
+		sqlite3_changes64(db)
 	}
 
-	/// The total number of rows inserted, modified or deleted by all `INSERT`, `UPDATE` or `DELETE` statements.
-	public var totalChanges: Int {
-		return Int(sqlite3_total_changes(db))
+	/// The total number of rows inserted, modified, or deleted by all `INSERT`, `UPDATE` or `DELETE` statements.
+	public var totalChanges: Int64 {
+		sqlite3_total_changes64(db)
 	}
 
 	/// Interrupts a long-running query.
