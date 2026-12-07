@@ -368,7 +368,7 @@ class FeistyDBTests: XCTestCase {
 	func testEncodable() {
 		let db = try! Database()
 
-		struct TestStruct : ColumnConvertible, ParameterBindable, Codable {
+		struct TestStruct: ColumnConvertible, ParameterBindable, Codable {
 			let a: Int
 			let b: Float
 			let c: Date
@@ -499,7 +499,7 @@ class FeistyDBTests: XCTestCase {
 
 		try! db.execute(sql: "create table t1(a);")
 
-		for i in  0..<10 {
+		for i in 0..<10 {
 			try! db.execute(sql: "insert into t1(a) values (?);", parameterValues: [i])
 		}
 
@@ -555,7 +555,7 @@ class FeistyDBTests: XCTestCase {
 
 		try! db.execute(sql: "create table t1(a);")
 
-		for i in  0..<10 {
+		for i in 0..<10 {
 			try! db.execute(sql: "insert into t1(a) values (?);", parameterValues: [i])
 		}
 
@@ -643,7 +643,7 @@ class FeistyDBTests: XCTestCase {
 			XCTAssert(s.starts(with: "jumps over"))
 		}
 	}
-	
+
 	func testCustomTokenizerWithInvalidUTF8() throws {
 		let db = try Database()
 		try db.addTokenizer("recording", type: RecordingTokenizer.self)
@@ -1003,7 +1003,7 @@ class FeistyDBTests: XCTestCase {
 				}
 
 				if queryPlan.contains(.start) && queryPlan.contains(.stop) {
-					indexInfo.estimatedCost = 2  - (queryPlan.contains(.step) ? 1 : 0)
+					indexInfo.estimatedCost = 2 - (queryPlan.contains(.step) ? 1 : 0)
 					indexInfo.estimatedRows = 1000
 					if orderByCount == 1 {
 						if orderBy[0].desc == 1 {

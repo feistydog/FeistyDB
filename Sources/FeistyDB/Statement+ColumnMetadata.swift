@@ -13,11 +13,11 @@ import CSQLite
 extension Statement {
 	/// Returns the name of the database that is the source of the result column at `index`.
 	///
-	/// - Note: Column indexes are 0-based.  The leftmost column in a result row has index 0.
+	/// - Note: Column indexes are 0-based. The leftmost column in a result row has index 0.
 	///
 	/// - Parameter index: The index of the desired column.
 	///
-	/// - Throws: An error if `index` is out of bounds, if `index` refers to an expression or subquery,  or an out-of-memory error occurs.
+	/// - Throws: An error if `index` is out of bounds, if `index` refers to an expression or subquery, or an out-of-memory error occurs.
 	///
 	/// - Returns: The original unaliased name of the database that is the source of the result column for the specified index.
 	public func databaseName(ofColumn index: Int) throws -> String {
@@ -32,11 +32,11 @@ extension Statement {
 
 	/// Returns the name of the table that is the source of the result column at `index`.
 	///
-	/// - Note: Column indexes are 0-based.  The leftmost column in a result row has index 0.
+	/// - Note: Column indexes are 0-based. The leftmost column in a result row has index 0.
 	///
 	/// - Parameter index: The index of the desired column.
 	///
-	/// - Throws: An error if `index` is out of bounds, if `index` refers to an expression or subquery,  or an out-of-memory error occurs.
+	/// - Throws: An error if `index` is out of bounds, if `index` refers to an expression or subquery, or an out-of-memory error occurs.
 	///
 	/// - Returns: The original unaliased name of the table that is the source of the result column for the specified index.
 	public func tableName(ofColumn index: Int) throws -> String {
@@ -51,11 +51,11 @@ extension Statement {
 
 	/// Returns the name of the table column that is the source of the result column at `index`.
 	///
-	/// - Note: Column indexes are 0-based.  The leftmost column in a result row has index 0.
+	/// - Note: Column indexes are 0-based. The leftmost column in a result row has index 0.
 	///
 	/// - Parameter index: The index of the desired column.
 	///
-	/// - Throws: An error if `index` is out of bounds, if `index` refers to an expression or subquery,  or an out-of-memory error occurs.
+	/// - Throws: An error if `index` is out of bounds, if `index` refers to an expression or subquery, or an out-of-memory error occurs.
 	///
 	/// - Returns: The original unaliased name of the table column that is the source of the result column for the specified index.
 	public func originName(ofColumn index: Int) throws -> String {

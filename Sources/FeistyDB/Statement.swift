@@ -149,7 +149,7 @@ public final class Statement {
 	/// - Parameter index: The index of the desired column.
 	///
 	/// - Throws: An error if `index` is out of bounds or an out-of-memory error occurs.
-	///	
+	///
 	/// - Returns: The name of the column for the specified index.
 	public func name(ofColumn index: Int) throws -> String {
 		guard let idx = Int32(exactly: index) else {

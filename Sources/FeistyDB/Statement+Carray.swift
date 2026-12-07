@@ -240,7 +240,7 @@ extension Statement {
 		let ptrs = mem.bindMemory(to: UnsafeMutablePointer<Int8>.self, capacity: count)
 		let utf8 = (mem + ptr_size).bindMemory(to: Int8.self, capacity: utf8_buf_size)
 
-		for(i, s) in array.enumerated() {
+		for (i, s) in array.enumerated() {
 			let pos = utf8 + utf8_offsets[i]
 			ptrs[i] = pos
 			memcpy(pos, s, utf8_offsets[i + 1] - utf8_offsets[i])
