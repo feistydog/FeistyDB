@@ -160,7 +160,7 @@ public final class DatabaseReadQueue: @unchecked Sendable {
 	///
 	/// - Note: If `block` throws an error the transaction is rolled back and the error is re-thrown.
 	public func readTransaction<T>(_ block: ReadTransactionBlock<T>) throws -> sending T {
-		try queue.sync { try runReadTransaction(block) }
+		try queue.sync { try database.readTransaction(block) }
 	}
 
 	/// Submits an asynchronous read transaction to the database queue.
@@ -172,30 +172,11 @@ public final class DatabaseReadQueue: @unchecked Sendable {
 	public func asyncReadTransaction<T>(group: DispatchGroup? = nil, qos: DispatchQoS = .default, _ block: @escaping ReadTransactionBlock<T>, completion: @escaping CompletionHandler<T>) {
 		queue.async(group: group, qos: qos) {
 			do {
-				let result = try self.runReadTransaction(block)
+				let result = try self.database.readTransaction(block)
 				completion(.success(result))
 			} catch let error {
 				completion(.failure(error))
 			}
-		}
-	}
-
-	/// Runs a read transaction.
-	/// - Important: Must be called on ``queue``.
-	private func runReadTransaction<T>(_ block: ReadTransactionBlock<T>) throws -> sending T {
-#if DEBUG
-		dispatchPrecondition(condition: .onQueue(queue))
-#endif
-		try database.begin(type: .deferred)
-		do {
-			let result = try block(database)
-			try database.rollback()
-			return result
-		} catch let error {
-			if !database.isInAutocommitMode {
-				try? database.rollback()
-			}
-			throw error
 		}
 	}
 }
@@ -229,68 +210,6 @@ extension DatabaseReadQueue {
 	}
 }
 
-extension Database {
-	/// Begins a long-running read transaction on the database.
-	///
-	/// This is equivalent to the SQL `BEGIN DEFERRED TRANSACTION;`.
-	///
-	/// - Throws: An error if the transaction could not be started.
-	public func beginReadTransaction() throws {
-		try begin(type: .deferred)
-	}
-
-	/// Ends a long-running read transaction on the database.
-	///
-	/// This is equivalent to the SQL `ROLLBACK;`.
-	///
-	/// - Throws: An error if the transaction could not be rolled back.
-	public func endReadTransaction() throws {
-		try rollback()
-	}
-
-	/// Updates a long-running read transaction to make the latest database changes visible.
-	///
-	/// If there is an active read transaction it is ended before beginning a new read transaction.
-	///
-	/// - Throws: An error if the transaction could not be started.
-	public func updateReadTransaction() throws {
-		if !isInAutocommitMode {
-			try rollback()
-		}
-		try beginReadTransaction()
-	}
-
-	/// A series of database read actions grouped into a read transaction.
-	///
-	/// - Parameter database: A `Database` used for database access within the block.
-	///
-	/// - Returns: The value to return from the transaction.
-	public typealias ReadTransactionBlock<T> = (_ database: Database) throws -> T
-
-	/// Performs a read transaction on the database.
-	///
-	/// - Parameter block: A closure performing the database operation.
-	///
-	/// - Throws: Any error thrown in `block` or an error if the transaction could not be started or rolled back.
-	///
-	/// - Returns: The result of the transaction.
-	///
-	/// - Note: If `block` throws an error the transaction is rolled back and the error is re-thrown.
-	public func readTransaction<T>(_ block: ReadTransactionBlock<T>) throws -> T {
-		try begin(type: .deferred)
-		do {
-			let result = try block(self)
-			try rollback()
-			return result
-		} catch let error {
-			if !isInAutocommitMode {
-				try? rollback()
-			}
-			throw error
-		}
-	}
-}
-
 @available(macOS 10.15.0, iOS 13.0.0, tvOS 13.0.0, watchOS 6.0.0, *)
 extension DatabaseReadQueue {
 	/// Performs an asynchronous database operation.
@@ -320,6 +239,6 @@ extension DatabaseReadQueue {
 	///
 	/// - Returns: The result of the transaction.
 	public func performReadTransaction<T>(block: @escaping ReadTransactionBlock<T>) async throws -> sending T {
-		try await perform { _ in try self.runReadTransaction(block) }
+		try await perform { try $0.readTransaction(block) }
 	}
 }
