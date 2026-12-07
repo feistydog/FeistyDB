@@ -361,7 +361,7 @@ func set_sqlite3_result(_ sqlite_context: OpaquePointer!, value: DatabaseValue) 
 		sqlite3_result_text(sqlite_context, t, -1, SQLITE_TRANSIENT)
 	case .blob(let b):
 		b.withUnsafeBytes { bytes in
-			sqlite3_result_blob(sqlite_context, bytes.baseAddress, Int32(b.count), SQLITE_TRANSIENT)
+			sqlite3_result_blob64(sqlite_context, bytes.baseAddress, UInt64(b.count), SQLITE_TRANSIENT)
 		}
 	case .null:
 		sqlite3_result_null(sqlite_context)
