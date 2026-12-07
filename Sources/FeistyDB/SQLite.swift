@@ -103,13 +103,22 @@ public struct SQLite {
 	///
 	/// - Parameter count: The number of random bytes to generate.
 	///
-	/// - Returns: A `Data` object containing `count` bytes of randomness.
+	/// - Returns: A `Data` object containing `count` bytes of randomness, or an empty `Data` object if `count` is not positive.
 	///
 	/// - SeeAlso: [Pseudo-Random Number Generator](https://www.sqlite.org/c3ref/randomness.html).
 	public static func randomness(_ count: Int) -> Data {
+		guard count > 0  else {
+			return Data()
+		}
 		var data = Data(count: count)
-		data.withUnsafeMutableBytes {
-			sqlite3_randomness(Int32(count), $0.baseAddress)
+		data.withUnsafeMutableBytes { buf in
+			// sqlite3_randomness() takes an Int32 byte count, so fill larger buffers in chunks
+			var offset = 0
+			while offset < buf.count {
+				let chunk = min(buf.count - offset, Int(Int32.max))
+				sqlite3_randomness(Int32(chunk), buf.baseAddress.unsafelyUnwrapped + offset)
+				offset += chunk
+			}
 		}
 		return data
 	}

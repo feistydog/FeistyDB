@@ -131,6 +131,25 @@ class FeistyDBTests: XCTestCase {
 		XCTAssertEqual(m, 3)
 	}
 
+	func testIntegerConversionsOutOfRange() throws {
+		let db = try Database()
+		let statement = try db.prepare(sql: "select ?;")
+
+		// Indexes beyond Int32.max throw instead of trapping
+		XCTAssertThrowsError(try statement.bind(value: 1, toParameter: Int.max))
+		XCTAssertThrowsError(try statement.bindNull(toParameter: Int.max))
+		XCTAssertThrowsError(try statement.name(ofColumn: Int.max))
+		XCTAssertThrowsError(try db.addFunction("f", arity: Int.max) { _ in .null })
+
+		// A very long busy timeout is clamped
+		XCTAssertNoThrow(try db.setBusyTimeout(Int.max))
+
+		// Non-positive counts produce empty randomness
+		XCTAssertEqual(SQLite.randomness(-1), Data())
+		XCTAssertEqual(SQLite.randomness(0), Data())
+		XCTAssertEqual(SQLite.randomness(16).count, 16)
+	}
+
 	func testInsert() {
 		let db = try! Database()
 

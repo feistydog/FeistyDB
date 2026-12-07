@@ -244,7 +244,8 @@ extension Database {
 			busyHandler = nil
 		}
 
-		guard sqlite3_busy_timeout(db, Int32(ms)) == SQLITE_OK else {
+		// Values beyond Int32.max ms (about 24.8 days) mean "as long as possible"
+		guard sqlite3_busy_timeout(db, Int32(clamping: ms)) == SQLITE_OK else {
 			throw DatabaseError("Error setting busy timeout")
 		}
 	}
@@ -309,8 +310,11 @@ extension Database {
 			if case .insert(_) = changeType {
 				throw DatabaseError("sqlite3_preupdate_old() is undefined for insertions")
 			}
+			guard let idx = Int32(exactly: index) else {
+				throw DatabaseError("Column index \(index) out of range")
+			}
 			var value: SQLiteValue?
-			guard sqlite3_preupdate_old(db, Int32(index), &value) == SQLITE_OK else {
+			guard sqlite3_preupdate_old(db, idx, &value) == SQLITE_OK else {
 				throw SQLiteError("Unable to retrieve old value in pre-update hook", takingDescriptionFromDatabase: db)
 			}
 			return DatabaseValue(value.unsafelyUnwrapped)
@@ -332,8 +336,11 @@ extension Database {
 			if case .delete(_) = changeType {
 				throw DatabaseError("sqlite3_preupdate_new() is undefined for deletions")
 			}
+			guard let idx = Int32(exactly: index) else {
+				throw DatabaseError("Column index \(index) out of range")
+			}
 			var value: SQLiteValue?
-			guard sqlite3_preupdate_new(db, Int32(index), &value) == SQLITE_OK else {
+			guard sqlite3_preupdate_new(db, idx, &value) == SQLITE_OK else {
 				throw SQLiteError("Unable to retrieve new value in pre-update hook", takingDescriptionFromDatabase: db)
 			}
 			return DatabaseValue(value.unsafelyUnwrapped)

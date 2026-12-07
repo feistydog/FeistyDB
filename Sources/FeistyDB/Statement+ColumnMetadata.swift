@@ -21,7 +21,10 @@ extension Statement {
 	///
 	/// - Returns: The original unaliased name of the database that is the source of the result column for the specified index.
 	public func databaseName(ofColumn index: Int) throws -> String {
-		guard let databaseName = sqlite3_column_database_name(stmt, Int32(index)) else {
+		guard let idx = Int32(exactly: index) else {
+			throw DatabaseError("Column index \(index) out of range")
+		}
+		guard let databaseName = sqlite3_column_database_name(stmt, idx) else {
 			throw DatabaseError("Column index \(index) is out of bounds or not a column value")
 		}
 		return String(cString: databaseName)
@@ -37,7 +40,10 @@ extension Statement {
 	///
 	/// - Returns: The original unaliased name of the table that is the source of the result column for the specified index.
 	public func tableName(ofColumn index: Int) throws -> String {
-		guard let tableName = sqlite3_column_table_name(stmt, Int32(index)) else {
+		guard let idx = Int32(exactly: index) else {
+			throw DatabaseError("Column index \(index) out of range")
+		}
+		guard let tableName = sqlite3_column_table_name(stmt, idx) else {
 			throw DatabaseError("Column index \(index) is out of bounds or not a column value")
 		}
 		return String(cString: tableName)
@@ -53,7 +59,10 @@ extension Statement {
 	///
 	/// - Returns: The original unaliased name of the table column that is the source of the result column for the specified index.
 	public func originName(ofColumn index: Int) throws -> String {
-		guard let originName = sqlite3_column_origin_name(stmt, Int32(index)) else {
+		guard let idx = Int32(exactly: index) else {
+			throw DatabaseError("Column index \(index) out of range")
+		}
+		guard let originName = sqlite3_column_origin_name(stmt, idx) else {
 			throw DatabaseError("Column index \(index) is out of bounds or not a column value")
 		}
 		return String(cString: originName)

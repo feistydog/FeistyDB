@@ -27,7 +27,9 @@ extension Statement {
 		guard length >= 0 else {
 			throw DatabaseError("Invalid zeroblob length \(length)")
 		}
-		let idx = Int32(index)
+		guard let idx = Int32(exactly: index) else {
+			throw DatabaseError("Parameter index \(index) out of range")
+		}
 		let n = UInt64(length)
 		guard sqlite3_bind_zeroblob64(stmt, idx, n) == SQLITE_OK else {
 			throw SQLiteError("Error binding zeroblob of length \(n) to parameter \(idx)", takingDescriptionFromStatement: stmt)

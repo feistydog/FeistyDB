@@ -174,9 +174,12 @@ extension Database {
 				do {
 					// Attempt to copy the current token to buf
 					let byteCount = try tokenizer.copyCurrentToken(to: buf, capacity: bufsize)
+					guard let tokenLength = Int32(exactly: byteCount) else {
+						return SQLITE_TOOBIG
+					}
 
 					let result = UnsafePointer(buf).withMemoryRebound(to: Int8.self, capacity: bufsize) { bytes in
-						return xToken.unsafelyUnwrapped(context, 0, bytes, Int32(byteCount), 0, Int32(byteCount))
+						return xToken.unsafelyUnwrapped(context, 0, bytes, tokenLength, 0, tokenLength)
 					}
 
 					guard result == SQLITE_OK else {
@@ -187,8 +190,10 @@ extension Database {
 					guard let token = tokenizer.currentToken() else {
 						continue
 					}
-					let utf8 = token.utf8
-					let result = xToken.unsafelyUnwrapped(context, 0, token, Int32(utf8.count), 0, Int32(utf8.count))
+					guard let tokenLength = Int32(exactly: token.utf8.count) else {
+						return SQLITE_TOOBIG
+					}
+					let result = xToken.unsafelyUnwrapped(context, 0, token, tokenLength, 0, tokenLength)
 					guard result == SQLITE_OK else {
 						return result
 					}

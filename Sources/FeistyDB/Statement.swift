@@ -152,7 +152,10 @@ public final class Statement {
 	///	
 	/// - Returns: The name of the column for the specified index.
 	public func name(ofColumn index: Int) throws -> String {
-		guard let name = sqlite3_column_name(stmt, Int32(index)) else {
+		guard let idx = Int32(exactly: index) else {
+			throw DatabaseError("Column index \(index) out of range")
+		}
+		guard let name = sqlite3_column_name(stmt, idx) else {
 			throw DatabaseError("Column index \(index) out of bounds")
 		}
 		return String(cString: name)
