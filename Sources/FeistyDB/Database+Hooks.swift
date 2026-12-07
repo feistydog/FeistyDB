@@ -91,9 +91,6 @@ extension Database {
 		context.initialize(to: block)
 
 		if let old = sqlite3_wal_hook(db, { context, db, db_name, pageCount in
-			//			guard db == self.db else {
-			//				fatalError("Unexpected database connection handle from sqlite3_wal_hook")
-			//			}
 			let database = String(cString: db_name.unsafelyUnwrapped)
 			return context.unsafelyUnwrapped.assumingMemoryBound(to: WALCommitHook.self).pointee(database, Int(pageCount))
 		}, context) {

@@ -319,10 +319,11 @@ extension Database {
 
 	/// Stores a compiled SQL statement for later use.
 	///
+	/// - Requires: `statement` was compiled by this database.
+	///
 	/// - Parameter statement: A compiled SQL statement.
 	/// - Parameter key: A key used to identify the statement.
 	public func setPreparedStatement(_ statement: Statement, forKey key: AnyHashable) {
-//		precondition(statement.database.db == self.db)
 		preparedStatements[key] = statement
 	}
 

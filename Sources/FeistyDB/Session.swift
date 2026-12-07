@@ -15,7 +15,6 @@ import CSQLite
 ///
 /// - SeeAlso: [The Session Extension](https://www.sqlite.org/sessionintro.html).
 /// - SeeAlso: [Introduction](https://www.sqlite.org/session/intro.html).
-//public typealias SQLiteSession = UnsafeMutablePointer<sqlite3_session>
 public typealias SQLiteSession = OpaquePointer
 
 /// A mechanism for recording changes to some or all tables in a database.
@@ -212,7 +211,6 @@ public struct Changeset: Sendable {
 }
 
 /// A changeset iterator object.
-//public typealias SQLiteChangesetIterator = UnsafeMutablePointer<sqlite3_changeset_iter>
 public typealias SQLiteChangesetIterator = OpaquePointer
 
 /// An operation in a changeset.
@@ -420,7 +418,6 @@ extension ChangesetIterator: IteratorProtocol {
 }
 
 /// A changegroup object.
-//public typealias SQLiteChangegroup = UnsafeMutablePointer<sqlite3_changegroup>
 public typealias SQLiteChangegroup = OpaquePointer
 
 /// A mechanism for grouping changesets.
