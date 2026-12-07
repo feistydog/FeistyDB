@@ -112,7 +112,7 @@ extension Statement {
 	/// - Throws: An error if the SQL parameter *name* does not exist or *value* could not be bound.
 	///
 	/// - Returns: `self`.
-	@discardableResult public func bind<C: Collection>(parameters: C) throws -> Statement where C.Element == (String, V: ParameterBindable) {
+	@discardableResult public func bind<C: Collection, V: ParameterBindable>(parameters: C) throws -> Statement where C.Element == (key: String, value: V) {
 		for (name, value) in parameters {
 			let index = sqlite3_bind_parameter_index(stmt, name)
 			guard index > 0 else {
