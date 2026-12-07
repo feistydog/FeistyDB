@@ -178,6 +178,8 @@ final class ConverterTests: XCTestCase {
 
 		let value: UUID? = try db.prepare(sql: "select a from t1;").front(using: .uuidBytes)
 		XCTAssertEqual(value, uuid)
+
+		XCTAssertThrowsError(try db.prepare(sql: "select x'0102';").front(using: ColumnConverter<UUID>.uuidBytes))
 	}
 
 	// MARK: - Raw values
