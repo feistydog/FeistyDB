@@ -718,7 +718,7 @@ class FeistyDBTests: XCTestCase {
 		XCTAssertEqual(u?.uuidString.lowercased(), s.lowercased())
 	}
 
-	func testCArrayExtension() {
+	func testCarrayExtension() {
 		let db = try! Database()
 
 		try! db.execute(sql: "create table animals(kind);")
