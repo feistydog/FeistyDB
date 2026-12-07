@@ -250,11 +250,11 @@ extension Database {
 	/// - Parameter row: A dictionary of returned data keyed by column name.
 	///
 	/// - Throws: An error if `sql` could not be compiled or executed.
-	public func batch(sql: String, _ block: ((_ row: [String: String]) -> Void)? = nil) throws {
+	public func batch(sql: String, _ block: ((_ row: [String: String?]) -> Void)? = nil) throws {
 		var result: Int32
-		var errmsg: UnsafeMutablePointer<Int8>?
+		var errmsg: UnsafeMutablePointer<CChar>?
 		if let block = block {
-			let context_ptr = UnsafeMutablePointer<((_ row: [String: String]) -> Void)?>.allocate(capacity: 1)
+			let context_ptr = UnsafeMutablePointer<((_ row: [String: String?]) -> Void)?>.allocate(capacity: 1)
 			context_ptr.initialize(to: block)
 			defer {
 				context_ptr.deinitialize(count: 1)
@@ -262,19 +262,22 @@ extension Database {
 			}
 
 			result = sqlite3_exec(db, sql, { (context, count, raw_values, raw_names) -> Int32 in
-				let values = UnsafeMutableBufferPointer<UnsafeMutablePointer<Int8>?>(start: raw_values, count: Int(count))
-				let names = UnsafeMutableBufferPointer<UnsafeMutablePointer<Int8>?>(start: raw_names, count: Int(count))
+				let values = UnsafeBufferPointer(start: raw_values, count: Int(count))
+				let names = UnsafeBufferPointer(start: raw_names, count: Int(count))
 
-				var row = [String: String]()
+				var row = [String: String?]()
 				for i in 0 ..< Int(count) {
-					let raw_value = values[i].unsafelyUnwrapped
-					let value = String(bytesNoCopy: raw_value, length: strlen(raw_value), encoding: .utf8, freeWhenDone: false).unsafelyUnwrapped
 					let raw_name = names[i].unsafelyUnwrapped
 					let name = String(bytesNoCopy: raw_name, length: strlen(raw_name), encoding: .utf8, freeWhenDone: false).unsafelyUnwrapped
-					row[name] = value
+					if let raw_value = values[i] {
+						let value = String(bytesNoCopy: raw_value, length: strlen(raw_value), encoding: .utf8, freeWhenDone: false).unsafelyUnwrapped
+						row[name] = value
+					} else {
+						row[name] = .some(nil)
+					}
 				}
 
-				let context_ptr = context.unsafelyUnwrapped.assumingMemoryBound(to: (([String: String]) -> Void).self)
+				let context_ptr = context.unsafelyUnwrapped.assumingMemoryBound(to: (([String: String?]) -> Void).self)
 				context_ptr.pointee(row)
 
 				return SQLITE_OK
@@ -283,7 +286,11 @@ extension Database {
 			result = sqlite3_exec(db, sql, nil, nil, &errmsg)
 		}
 		guard result == SQLITE_OK else {
-			let details = errmsg != nil ? String(bytesNoCopy: errmsg.unsafelyUnwrapped, length: strlen(errmsg.unsafelyUnwrapped), encoding: .utf8, freeWhenDone: true).unsafelyUnwrapped : nil
+			guard let errmsg else {
+				throw DatabaseError("Error executing SQL")
+			}
+			let details = String(cString: errmsg)
+			sqlite3_free(errmsg)
 			throw DatabaseError(message: "Error executing SQL", details: details)
 		}
 	}
