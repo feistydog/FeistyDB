@@ -88,18 +88,28 @@ public final class Statement {
 	///
 	/// - SeeAlso: [Read-only statements in SQLite](https://sqlite.org/c3ref/stmt_readonly.html).
 	public lazy var isReadOnly: Bool = {
-		return sqlite3_stmt_readonly(self.stmt) != 0
+		return sqlite3_stmt_readonly(stmt) != 0
 	}()
 
 	/// The number of SQL parameters in this statement.
 	public lazy var parameterCount: Int = {
-		return Int(sqlite3_bind_parameter_count(self.stmt))
+		return Int(sqlite3_bind_parameter_count(stmt))
 	}()
 
 	/// The original SQL text of the statement.
 	public lazy var sql: String = {
-		return String(cString: sqlite3_sql(self.stmt))
+		return String(cString: sqlite3_sql(stmt))
 	}()
+
+#if SQLITE_ENABLE_NORMALIZE
+	/// The normalized SQL text of the statement.
+	public var normalizedSQL: String {
+		guard let str = sqlite3_normalized_sql(stmt) else {
+			return ""
+		}
+		return String(cString: str)
+	}
+#endif
 
 	/// The SQL text of the statement with bound parameters expanded.
 	public var expandedSQL: String {
@@ -115,15 +125,15 @@ public final class Statement {
 
 	/// The number of columns in the result set.
 	public lazy var columnCount: Int = {
-		return Int(sqlite3_column_count(self.stmt))
+		return Int(sqlite3_column_count(stmt))
 	}()
 
 	/// The mapping of column names to indexes.
 	lazy var columnNamesAndIndexes: [String: Int] = {
-		let columnCount = sqlite3_column_count(self.stmt)
+		let columnCount = sqlite3_column_count(stmt)
 		var map = [String: Int](minimumCapacity: Int(columnCount))
 		for i in 0..<columnCount {
-			let name = String(cString: sqlite3_column_name(self.stmt, i))
+			let name = String(cString: sqlite3_column_name(stmt, i))
 			map[name] = Int(i)
 		}
 		return map
