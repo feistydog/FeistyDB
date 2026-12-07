@@ -28,10 +28,12 @@ import Foundation
 ///
 /// ```swift
 /// extension RowConverter where T == Person {
-///     public static let person = RowConverter { row in
-///         let firstName = try row.value(at: 0)
-///         let lastName = try row.value(at: 1)
-///         return Person(firstName: firstName, lastName: lastName)
+///     static var person: RowConverter<Person> {
+///         RowConverter { row in
+///             let firstName: String = try row.value(at: 0)
+///             let lastName: String = try row.value(at: 1)
+///             return Person(firstName: firstName, lastName: lastName)
+///         }
 ///     }
 /// }
 /// ```
