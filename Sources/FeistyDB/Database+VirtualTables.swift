@@ -146,7 +146,7 @@ extension Database {
 	/// Glue for creating a generic Swift type in a C callback.
 	final class VirtualTableModuleClientData {
 		/// The constructor closure.
-		let construct: (_ arguments : [String], _ create: Bool) throws -> VirtualTableModule
+		let construct: (_ arguments: [String], _ create: Bool) throws -> VirtualTableModule
 
 		/// Persistent sqlite3_module instance.
 		let module: UnsafeMutablePointer<sqlite3_module>
@@ -431,7 +431,7 @@ func xDisconnect(_ pVTab: UnsafeMutablePointer<sqlite3_vtab>?) -> Int32 {
 	return SQLITE_OK
 }
 
-func xBestIndex(_ pVTab: UnsafeMutablePointer<sqlite3_vtab>?, _ pIdxInfo: UnsafeMutablePointer<sqlite3_index_info>?) -> Int32  {
+func xBestIndex(_ pVTab: UnsafeMutablePointer<sqlite3_vtab>?, _ pIdxInfo: UnsafeMutablePointer<sqlite3_index_info>?) -> Int32 {
 	return pVTab.unsafelyUnwrapped.withMemoryRebound(to: feisty_db_sqlite3_vtab.self, capacity: 1) { vtab -> Int32 in
 		let virtualTable = Unmanaged<AnyObject>.fromOpaque(UnsafeRawPointer(vtab.pointee.virtual_table_module_ptr.unsafelyUnwrapped)).takeUnretainedValue() as! VirtualTableModule
 		do {

@@ -82,7 +82,7 @@ public final class Session {
 	/// - Parameter table: The name of the table to attach.
 	///
 	/// - Throws: An error if the table could not be attached to the session.
-	/// 
+	///
 	/// - SeeAlso: [Attach A Table To A Session Object](https://www.sqlite.org/session/sqlite3session_attach.html).
 	func attach(_ table: String) throws {
 		let rc = sqlite3session_attach(session, table)
@@ -454,7 +454,7 @@ public final class Changegroup {
 	/// - Throws: An error if the changeset could not be added.
 	///
 	/// - SeeAlso: [Add A Changeset To A Changegroup](https://www.sqlite.org/session/sqlite3changegroup_add.html).
-	public func add(_ changeset: Changeset) throws  {
+	public func add(_ changeset: Changeset) throws {
 		guard let byteCount = Int32(exactly: changeset.data.count) else {
 			throw DatabaseError("Changeset of \(changeset.data.count) bytes exceeds the maximum supported size")
 		}

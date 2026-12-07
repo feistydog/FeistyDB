@@ -52,7 +52,7 @@ public final class Database {
 			throw SQLiteError("Error creating temporary database", code: result)
 		}
 
-		self.db =  db!
+		self.db = db!
 	}
 
 	/// Creates a read-only database from a file.

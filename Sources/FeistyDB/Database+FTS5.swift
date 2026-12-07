@@ -49,7 +49,7 @@ extension Database {
 	/// Glue for creating a generic Swift type in a C callback.
 	final class FTS5TokenizerCreator {
 		/// The constructor closure.
-		let construct: (_ arguments : [String]) throws -> FTS5Tokenizer
+		let construct: (_ arguments: [String]) throws -> FTS5Tokenizer
 
 		/// Creates a new FTS5TokenizerCreator.
 		///
