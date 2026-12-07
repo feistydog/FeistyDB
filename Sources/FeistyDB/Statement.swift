@@ -242,7 +242,7 @@ public final class Statement {
 	/// - Throws: Any error thrown in `block`.
 	///
 	/// - Returns: The value returned by `block`.
-	public func withUnsafeRawSQLiteStatement<T>(block: (_ stmt: SQLitePreparedStatement) throws -> (T)) rethrows -> T {
+	public func withUnsafeRawSQLiteStatement<T>(_ block: (_ stmt: SQLitePreparedStatement) throws -> T) rethrows -> T {
 		return try block(stmt)
 	}
 }

@@ -91,7 +91,7 @@ public final class DatabaseQueue: @unchecked Sendable {
 	/// - Throws: Any error thrown in `block`.
 	///
 	/// - Returns: The value returned by `block`.
-	public func sync<T>(block: DatabaseBlock<T>) rethrows -> sending T {
+	public func sync<T>(_ block: DatabaseBlock<T>) rethrows -> sending T {
 		try queue.sync {
 			try block(self.database)
 		}
@@ -109,7 +109,7 @@ public final class DatabaseQueue: @unchecked Sendable {
 	/// - Parameter block: A closure performing the database operation.
 	/// - Parameter database: A `Database` used for database access within `block`.
 	/// - Parameter completion: A closure called with the result of the operation.
-	public func async<T>(group: DispatchGroup? = nil, qos: DispatchQoS = .default, block: @escaping DatabaseBlock<T>, completion: @escaping CompletionHandler<T>) {
+	public func async<T>(group: DispatchGroup? = nil, qos: DispatchQoS = .default, _ block: @escaping DatabaseBlock<T>, completion: @escaping CompletionHandler<T>) {
 		queue.async(group: group, qos: qos) {
 			do {
 				let result = try block(self.database)
@@ -129,7 +129,7 @@ public final class DatabaseQueue: @unchecked Sendable {
 	///
 	/// - Returns: The value returned by `block`.
 	@available(macOS 10.14, iOS 12.0, tvOS 12.0, watchOS 5.0, *)
-	public func asyncAndWait<T>(block: DatabaseBlock<T>) rethrows -> sending T {
+	public func asyncAndWait<T>(_ block: DatabaseBlock<T>) rethrows -> sending T {
 		try queue.asyncAndWait {
 			try block(self.database)
 		}
@@ -200,8 +200,8 @@ public final class DatabaseQueue: @unchecked Sendable {
 	/// - Important: The savepoint releases unless `action` is set to `.rollback` or `block` throws an error.
 	///   If `block` throws an error the savepoint's changes are rolled back and the error is re-thrown.
 	/// - Note: If an error occurs releasing the savepoint a rollback is attempted and the error is re-thrown.
-	public func savepoint<T>(block: SavepointBlock<T>) throws -> sending T {
-		try queue.sync { try database.savepoint(block: block) }
+	public func savepoint<T>(_ block: SavepointBlock<T>) throws -> sending T {
+		try queue.sync { try database.savepoint(block) }
 	}
 
 	/// Submits an asynchronous savepoint to the database queue.
@@ -214,10 +214,10 @@ public final class DatabaseQueue: @unchecked Sendable {
 	/// - Important: The savepoint releases unless `action` is set to `.rollback` or `block` throws an error.
 	///   If `block` throws an error the savepoint's changes are rolled back and the error is passed to `completion` as `.failure`.
 	/// - Note: If an error occurs releasing the savepoint a rollback is attempted and the error is passed to `completion` as `.failure`.
-	public func asyncSavepoint<T>(group: DispatchGroup? = nil, qos: DispatchQoS = .default, block: @escaping SavepointBlock<T>, completion: @escaping CompletionHandler<T>) {
+	public func asyncSavepoint<T>(group: DispatchGroup? = nil, qos: DispatchQoS = .default, _ block: @escaping SavepointBlock<T>, completion: @escaping CompletionHandler<T>) {
 		queue.async(group: group, qos: qos) {
 			do {
-				let result = try self.database.savepoint(block: block)
+				let result = try self.database.savepoint(block)
 				completion(.success(result))
 			} catch let error {
 				completion(.failure(error))
@@ -236,7 +236,7 @@ public final class DatabaseQueue: @unchecked Sendable {
 	/// - Throws: Any error thrown in `block`.
 	///
 	/// - Returns: The value returned by `block`.
-	public func withUnsafeDatabase<T>(block: (_ database: Database) throws -> (T)) rethrows -> T {
+	public func withUnsafeDatabase<T>(_ block: (_ database: Database) throws -> T) rethrows -> T {
 		try block(database)
 	}
 }
@@ -269,7 +269,7 @@ extension DatabaseQueue {
 	/// - Throws: Any error thrown in `block`.
 	///
 	/// - Returns: The value returned by `block`.
-	public func perform<T>(block: @escaping DatabaseBlock<T>) async throws -> sending T {
+	public func perform<T>(_ block: @escaping DatabaseBlock<T>) async throws -> sending T {
 		try await withCheckedThrowingContinuation { continuation in
 			queue.async(qos: Task.currentPriority.dispatchQoS) {
 				do {
@@ -308,7 +308,7 @@ extension DatabaseQueue {
 	/// - Important: The savepoint releases unless `action` is set to `.rollback` or `block` throws an error.
 	///   If `block` throws an error the savepoint's changes are rolled back and the error is re-thrown.
 	/// - Note: If an error occurs releasing the savepoint a rollback is attempted and the error is re-thrown.
-	public func performSavepoint<T>(block: @escaping SavepointBlock<T>) async throws -> sending T {
-		try await perform { try $0.savepoint(block: block) }
+	public func performSavepoint<T>(_ block: @escaping SavepointBlock<T>) async throws -> sending T {
+		try await perform { try $0.savepoint(block) }
 	}
 }
