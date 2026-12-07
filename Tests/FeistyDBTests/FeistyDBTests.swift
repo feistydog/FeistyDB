@@ -150,6 +150,37 @@ class FeistyDBTests: XCTestCase {
 		XCTAssertEqual(SQLite.randomness(16).count, 16)
 	}
 
+	func testExplainChangesColumns() throws {
+		let db = try Database()
+		try db.execute(sql: "create table t1(a, b);")
+
+		let statement = try db.prepare(sql: "select a, b from t1;")
+		XCTAssertEqual(statement.columnCount, 2)
+		XCTAssertEqual(try statement.index(ofColumn: "b"), 1)
+
+		try statement.explain(.explainQueryPlan)
+		XCTAssertEqual(statement.explainMode, .explainQueryPlan)
+		// EXPLAIN QUERY PLAN returns id, parent, notused, and detail
+		XCTAssertEqual(statement.columnCount, 4)
+		XCTAssertEqual(try statement.index(ofColumn: "detail"), 3)
+		XCTAssertThrowsError(try statement.index(ofColumn: "b"))
+		var details = [String]()
+		try statement.results { row in
+			details.append(try row.value(named: "detail"))
+		}
+		XCTAssertFalse(details.isEmpty)
+
+		try statement.reset()
+		try statement.explain(.explain)
+		// EXPLAIN returns addr, opcode, p1, p2, p3, p4, p5, and comment
+		XCTAssertEqual(statement.columnCount, 8)
+
+		try statement.explain(.normal)
+		XCTAssertEqual(statement.explainMode, .normal)
+		XCTAssertEqual(statement.columnCount, 2)
+		XCTAssertEqual(try statement.index(ofColumn: "b"), 1)
+	}
+
 	func testInsert() {
 		let db = try! Database()
 
