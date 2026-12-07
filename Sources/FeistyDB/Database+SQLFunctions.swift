@@ -358,7 +358,8 @@ func set_sqlite3_result(_ sqlite_context: OpaquePointer!, value: DatabaseValue) 
 	case .float(let f):
 		sqlite3_result_double(sqlite_context, f)
 	case .text(let t):
-		sqlite3_result_text(sqlite_context, t, -1, SQLITE_TRANSIENT)
+		// Pass an explicit length so embedded null characters are preserved
+		sqlite3_result_text64(sqlite_context, t, UInt64(t.utf8.count), SQLITE_TRANSIENT, UInt8(SQLITE_UTF8))
 	case .blob(let b):
 		if b.count > 0 {
 			b.withUnsafeBytes { bytes in

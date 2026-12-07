@@ -92,7 +92,7 @@ class FeistyDBTests: XCTestCase {
 		}
 	}
 
-	func testBatchWithNull() throws {
+	func testBatchWithSQLNull() throws {
 		let db = try Database()
 		var rows = [[String: String?]]()
 		try db.batch(sql: "select null as a, 'x' as b;") { rows.append($0) }
@@ -108,6 +108,27 @@ class FeistyDBTests: XCTestCase {
 		try db.batch(sql: "select cast(x'ff' as text) as a;") { rows.append($0) }
 		XCTAssertEqual(rows.count, 1)
 		XCTAssertEqual(rows[0]["a"], "\u{FFFD}")
+	}
+
+	func testTextWithEmbeddedNullCharacter() throws {
+		let db = try Database()
+
+		// Reading as String and DatabaseValue
+		let s: String = try db.prepare(sql: "select 'a' || char(0) || 'b';").front()
+		XCTAssertEqual(s, "a\0b")
+		let v: DatabaseValue = try db.prepare(sql: "select 'a' || char(0) || 'b';").front()
+		XCTAssertEqual(v, .text("a\0b"))
+
+		// Binding a String
+		let n: Int = try db.prepare(sql: "select octet_length(?);").bind(parameterValues: ["a\0b"]).front()
+		XCTAssertEqual(n, 3)
+
+		// SQL function argument and result
+		try db.addFunction("echo", arity: 1) { $0[0] }
+		let e: String = try db.prepare(sql: "select echo('a' || char(0) || 'b');").front()
+		XCTAssertEqual(e, "a\0b")
+		let m: Int = try db.prepare(sql: "select octet_length(echo('a' || char(0) || 'b'));").front()
+		XCTAssertEqual(m, 3)
 	}
 
 	func testInsert() {
