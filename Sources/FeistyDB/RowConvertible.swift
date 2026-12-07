@@ -23,7 +23,7 @@
 ///
 /// let people = try db.query(RowConverter<Person>.default, sql: "SELECT first_name, last_name FROM person;")
 /// ```
-public protocol RowConvertible {
+public protocol RowConvertible: SendableMetatype {
 	/// Creates an instance from the values in `row`.
 	///
 	/// - Parameter row: A result row.
