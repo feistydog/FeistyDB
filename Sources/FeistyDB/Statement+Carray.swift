@@ -8,7 +8,7 @@
 import Foundation
 import CSQLite
 
-// MARK: - Int32
+// MARK: Int32
 extension Statement {
 	/// Binds the values in `array` to the SQL parameter at `index` using the sqlite3 Carray extension.
 	///
