@@ -23,7 +23,7 @@ import CSQLite
 ///     }
 /// }
 /// ```
-public protocol ParameterBindable {
+public protocol ParameterBindable: SendableMetatype {
 	/// Binds the value of `self` to the SQL parameter at `idx` in `stmt`.
 	///
 	/// - Note: Parameter indexes are 1-based. The leftmost parameter in a statement has index 1.

@@ -39,7 +39,7 @@ public struct ColumnConverter<T>: Sendable {
 	}
 
 	/// Creates a converter that reads the column as `U` and converts it to `T` with `transform`.
-	public init<U: ColumnConvertible & SendableMetatype>(_ transform: @escaping @Sendable (U) throws -> T) {
+	public init<U: ColumnConvertible>(_ transform: @escaping @Sendable (U) throws -> T) {
 		self.convert = { stmt, idx in try transform(U(stmt, column: idx)) }
 	}
 
@@ -56,7 +56,7 @@ public struct ColumnConverter<T>: Sendable {
 	}
 }
 
-extension ColumnConverter where T: ColumnConvertible & SendableMetatype {
+extension ColumnConverter where T: ColumnConvertible {
 	/// The type's own `ColumnConvertible` conversion.
 	public static var `default`: Self {
 		Self(raw: { stmt, idx in try T(stmt, column: idx) })
