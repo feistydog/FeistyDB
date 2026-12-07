@@ -103,7 +103,7 @@ extension ColumnConverter where T == UUID {
 	}
 }
 
-extension ColumnConverter where T: RawRepresentable, T.RawValue: ColumnConvertible {
+extension ColumnConverter where T: RawRepresentable & SendableMetatype, T.RawValue: ColumnConvertible {
 	/// A `RawRepresentable` stored as its raw value; throws on an unknown raw value.
 	public static var rawValue: Self {
 		Self { (raw: T.RawValue) in
