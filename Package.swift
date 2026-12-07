@@ -1,4 +1,4 @@
-// swift-tools-version:6.0
+// swift-tools-version:6.2
 //
 // SPDX-FileCopyrightText: 2020 Feisty Dog, LLC <contact@feisty-dog.com>
 // SPDX-License-Identifier: MIT

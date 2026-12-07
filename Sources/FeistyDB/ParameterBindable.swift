@@ -23,7 +23,7 @@ import CSQLite
 ///     }
 /// }
 /// ```
-public protocol ParameterBindable {
+public protocol ParameterBindable: SendableMetatype {
 	/// Binds the value of `self` to the SQL parameter at `idx` in `stmt`.
 	///
 	/// - Note: Parameter indexes are 1-based. The leftmost parameter in a statement has index 1.
@@ -37,6 +37,8 @@ public protocol ParameterBindable {
 	/// - Throws: An error if `idx` is out of bounds or `self` could not be bound.
 	func bind(to stmt: SQLitePreparedStatement, parameter idx: Int32) throws
 }
+
+// MARK: - Built-in bindings
 
 extension String: ParameterBindable {
 	public func bind(to stmt: SQLitePreparedStatement, parameter idx: Int32) throws {
