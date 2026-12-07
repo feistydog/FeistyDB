@@ -168,7 +168,7 @@ public final class DatabaseReadQueue: @unchecked Sendable {
 	///
 	/// - Note: If `block` throws an error the transaction is rolled back and the error is re-thrown.
 	public func readTransaction<T>(_ block: ReadTransactionBlock<T>) throws -> sending T {
-		try queue.sync { try runReadTransaction(block) }
+		try queue.sync { try database.readTransaction(block) }
 	}
 
 	/// Submits an asynchronous read transaction to the database queue.
@@ -180,30 +180,11 @@ public final class DatabaseReadQueue: @unchecked Sendable {
 	public func asyncReadTransaction<T>(group: DispatchGroup? = nil, qos: DispatchQoS = .default, _ block: @escaping ReadTransactionBlock<T>, completion: @escaping CompletionHandler<T>) {
 		queue.async(group: group, qos: qos) {
 			do {
-				let result = try self.runReadTransaction(block)
+				let result = try self.database.readTransaction(block)
 				completion(.success(result))
 			} catch let error {
 				completion(.failure(error))
 			}
-		}
-	}
-
-	/// Runs a read transaction.
-	/// - Important: Must be called on ``queue``.
-	private func runReadTransaction<T>(_ block: ReadTransactionBlock<T>) throws -> sending T {
-#if DEBUG
-		dispatchPrecondition(condition: .onQueue(queue))
-#endif
-		try database.begin(type: .deferred)
-		do {
-			let result = try block(database)
-			try database.rollback()
-			return result
-		} catch let error {
-			if !database.isInAutocommitMode {
-				try? database.rollback()
-			}
-			throw error
 		}
 	}
 }
@@ -266,7 +247,7 @@ extension DatabaseReadQueue {
 	///
 	/// - Returns: The result of the transaction.
 	public func performReadTransaction<T>(block: @escaping ReadTransactionBlock<T>) async throws -> sending T {
-		try await perform { _ in try self.runReadTransaction(block) }
+		try await perform { try $0.readTransaction(block) }
 	}
 }
 
