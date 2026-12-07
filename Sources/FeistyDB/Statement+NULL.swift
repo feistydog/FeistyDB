@@ -14,7 +14,7 @@ extension Statement {
 	/// - Note: Parameter indexes are 1-based. The leftmost parameter in a statement has index 1.
 	///
 	/// - Requires: `index > 0`.
-	/// - Requires: `index < parameterCount`.
+	/// - Requires: `index <= parameterCount`.
 	///
 	/// - Parameter index: The index of the SQL parameter to bind.
 	///
