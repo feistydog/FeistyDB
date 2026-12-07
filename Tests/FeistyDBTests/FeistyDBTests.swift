@@ -106,6 +106,10 @@ final class ShuffledSequenceModule: VirtualTableModule {
 	}
 }
 
+private struct DecodablePayload: Codable, ColumnConvertible {
+	var x: Int
+}
+
 // MARK: -
 
 class FeistyDBTests: XCTestCase {
@@ -707,6 +711,45 @@ class FeistyDBTests: XCTestCase {
 			XCTAssertEqual(x, 5)
 			XCTAssertEqual(y, nil)
 		}
+	}
+
+	func testEmptyBLOBBindingRoundTrip() throws {
+		let db = try Database()
+		try db.execute(sql: "create table t1(a);")
+
+		// Both binding paths must store an empty BLOB, not NULL
+		try db.execute(sql: "insert into t1(a) values (?);", parameterValues: [DatabaseValue.blob(Data())])
+		try db.execute(sql: "insert into t1(a) values (?);", parameterValues: [Data()])
+
+		let types: [String] = try db.prepare(sql: "select typeof(a) from t1;").column(0)
+		XCTAssertEqual(types, ["blob", "blob"])
+
+		// Both column-reading paths must return an empty value without crashing
+		try db.prepare(sql: "select a from t1;").results { row in
+			let value: DatabaseValue = try row.value(at: 0)
+			XCTAssertEqual(value, .blob(Data()))
+			let data: Data = try row.value(at: 0)
+			XCTAssertEqual(data, Data())
+		}
+	}
+
+	func testEmptyBLOBInSQLFunctions() throws {
+		let db = try Database()
+
+		// Result path: an empty .blob result must be a BLOB, not NULL
+		try db.addFunction("empty_blob", arity: 0) { _ in .blob(Data()) }
+		let type: String = try db.prepare(sql: "select typeof(empty_blob());").front()
+		XCTAssertEqual(type, "blob")
+
+		// Argument path (sqlite3_value_blob) plus result path
+		try db.addFunction("echo", arity: 1) { $0[0] }
+		let value: DatabaseValue = try db.prepare(sql: "select echo(x'');").front()
+		XCTAssertEqual(value, .blob(Data()))
+	}
+
+	func testEmptyBLOBDecodableThrows() throws {
+		let db = try Database()
+		XCTAssertThrowsError(try db.prepare(sql: "select x'';").front() as DecodablePayload)
 	}
 
 	func testStatementColumns() {

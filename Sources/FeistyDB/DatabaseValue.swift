@@ -113,8 +113,11 @@ extension DatabaseValue {
 
 		case SQLITE_BLOB:
 			let byteCount = Int(sqlite3_column_bytes(stmt, idx))
-			let data = Data(bytes: sqlite3_column_blob(stmt, idx).assumingMemoryBound(to: UInt8.self), count: byteCount)
-			self = .blob(data)
+			if byteCount > 0 {
+				self = .blob(Data(bytes: sqlite3_column_blob(stmt, idx).assumingMemoryBound(to: UInt8.self), count: byteCount))
+			} else {
+				self = .blob(Data())
+			}
 
 		case SQLITE_NULL:
 			self = .null
@@ -145,7 +148,12 @@ extension DatabaseValue {
 		case SQLITE_TEXT:
 			self = .text(String(cString: sqlite3_value_text(value)))
 		case SQLITE_BLOB:
-			self = .blob(Data(bytes: sqlite3_value_blob(value), count: Int(sqlite3_value_bytes(value))))
+			let byteCount = Int(sqlite3_value_bytes(value))
+			if byteCount > 0 {
+				self = .blob(Data(bytes: sqlite3_value_blob(value).assumingMemoryBound(to: UInt8.self), count: byteCount))
+			} else {
+				self = .blob(Data())
+			}
 		case SQLITE_NULL:
 			self = .null
 		default:
