@@ -150,6 +150,78 @@ class FeistyDBTests: XCTestCase {
 		XCTAssertEqual(SQLite.randomness(16).count, 16)
 	}
 
+	func testExplainChangesColumns() throws {
+		let db = try Database()
+		try db.execute(sql: "create table t1(a, b);")
+
+		let statement = try db.prepare(sql: "select a, b from t1;")
+		XCTAssertEqual(statement.columnCount, 2)
+		XCTAssertEqual(try statement.index(ofColumn: "b"), 1)
+
+		try statement.explain(.explainQueryPlan)
+		XCTAssertEqual(statement.explainMode, .explainQueryPlan)
+		// EXPLAIN QUERY PLAN returns id, parent, notused, and detail
+		XCTAssertEqual(statement.columnCount, 4)
+		XCTAssertEqual(try statement.index(ofColumn: "detail"), 3)
+		XCTAssertThrowsError(try statement.index(ofColumn: "b"))
+		var details = [String]()
+		try statement.results { row in
+			details.append(try row.value(named: "detail"))
+		}
+		XCTAssertFalse(details.isEmpty)
+
+		try statement.reset()
+		try statement.explain(.explain)
+		// EXPLAIN returns addr, opcode, p1, p2, p3, p4, p5, and comment
+		XCTAssertEqual(statement.columnCount, 8)
+
+		try statement.explain(.normal)
+		XCTAssertEqual(statement.explainMode, .normal)
+		XCTAssertEqual(statement.columnCount, 2)
+		XCTAssertEqual(try statement.index(ofColumn: "b"), 1)
+	}
+
+	func testIntegerColumnOutOfRange() throws {
+		let db = try Database()
+
+		XCTAssertThrowsError(try db.prepare(sql: "select 300;").front() as Int8)
+		XCTAssertThrowsError(try db.prepare(sql: "select -1;").front() as UInt8)
+		XCTAssertThrowsError(try db.prepare(sql: "select 40000;").front() as Int16)
+		XCTAssertThrowsError(try db.prepare(sql: "select -1;").front() as UInt16)
+		XCTAssertThrowsError(try db.prepare(sql: "select 3000000000;").front() as Int32)
+		XCTAssertThrowsError(try db.prepare(sql: "select -1;").front() as UInt32)
+
+		// Values in range still convert
+		XCTAssertEqual(try db.prepare(sql: "select -128;").front() as Int8, -128)
+		XCTAssertEqual(try db.prepare(sql: "select 255;").front() as UInt8, 255)
+
+		// UInt and UInt64 round-trip through their bit patterns
+		let statement = try db.prepare(sql: "select ?;")
+		try statement.bind(value: UInt64.max, toParameter: 1)
+		XCTAssertEqual(try statement.front() as UInt64, UInt64.max)
+		try statement.reset()
+		try statement.bind(value: UInt.max, toParameter: 1)
+		XCTAssertEqual(try statement.front() as UInt, UInt.max)
+	}
+
+	func testBindNamedParameterCollections() throws {
+		let db = try Database()
+		try db.execute(sql: "create table t1(a, b);")
+
+		// A homogeneous dictionary
+		let values: [String: Int] = [":a": 1, ":b": 2]
+		try db.execute(sql: "insert into t1(a, b) values (:a, :b);", parameters: values)
+
+		// Ordered pairs
+		let pairs: KeyValuePairs<String, String> = [":a": "x", ":b": "y"]
+		try db.prepare(sql: "insert into t1(a, b) values (:a, :b);").bind(parameters: pairs).execute()
+
+		let count: Int = try db.prepare(sql: "select count(*) from t1;").front()
+		XCTAssertEqual(count, 2)
+		let b: String = try db.prepare(sql: "select b from t1 where a = 'x';").front()
+		XCTAssertEqual(b, "y")
+	}
+
 	func testInsert() {
 		let db = try! Database()
 

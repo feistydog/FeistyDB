@@ -444,7 +444,7 @@ extension SQLiteResult {
 		case SQLITE_DONE:			self = .done
 
 		default:
-			preconditionFailure("Unknown SQLite result code")
+			preconditionFailure("Unknown SQLite result code \(code)")
 		}
 	}
 

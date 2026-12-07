@@ -35,7 +35,7 @@ extension Database {
 	/// - Parameter row: A result row of returned data.
 	///
 	/// - Throws: Any error thrown in `block` or an error if `sql` could not be compiled, `parameters` could not be bound, or the statement could not be executed.
-	public func execute<C: Collection>(sql: String, parameters: C, _ block: ((_ row: Row) throws -> ())? = nil) throws where C.Element == (String, V: ParameterBindable) {
+	public func execute<C: Collection, V: ParameterBindable>(sql: String, parameters: C, _ block: ((_ row: Row) throws -> ())? = nil) throws where C.Element == (key: String, value: V) {
 		let statement = try prepare(sql: sql)
 		try statement.bind(parameters: parameters)
 		if let block = block {

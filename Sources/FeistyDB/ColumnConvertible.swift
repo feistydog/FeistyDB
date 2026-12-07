@@ -244,50 +244,83 @@ extension Data: ColumnConvertible {
 }
 
 extension Int: ColumnConvertible {
-	public init(_ stmt: SQLitePreparedStatement, column idx: Int32) {
-		self.init(sqlite3_column_int64(stmt, idx))
+	public init(_ stmt: SQLitePreparedStatement, column idx: Int32) throws {
+		let value = sqlite3_column_int64(stmt, idx)
+		guard let v = Int(exactly: value) else {
+			throw DatabaseError("Integer \(value) out of range for Int")
+		}
+		self = v
 	}
 }
 
 extension UInt: ColumnConvertible {
-	public init(_ stmt: SQLitePreparedStatement, column idx: Int32) {
-		self.init(bitPattern: Int(sqlite3_column_int64(stmt, idx)))
+	public init(_ stmt: SQLitePreparedStatement, column idx: Int32) throws {
+		// The value is interpreted as a bit pattern, matching how `UInt` is bound
+		let value = sqlite3_column_int64(stmt, idx)
+		guard let v = Int(exactly: value) else {
+			throw DatabaseError("Integer \(value) out of range for UInt")
+		}
+		self.init(bitPattern: v)
 	}
 }
 
 extension Int8: ColumnConvertible {
-	public init(_ stmt: SQLitePreparedStatement, column idx: Int32) {
-		self.init(sqlite3_column_int64(stmt, idx))
+	public init(_ stmt: SQLitePreparedStatement, column idx: Int32) throws {
+		let value = sqlite3_column_int64(stmt, idx)
+		guard let v = Int8(exactly: value) else {
+			throw DatabaseError("Integer \(value) out of range for Int8")
+		}
+		self = v
 	}
 }
 
 extension UInt8: ColumnConvertible {
-	public init(_ stmt: SQLitePreparedStatement, column idx: Int32) {
-		self.init(sqlite3_column_int64(stmt, idx))
+	public init(_ stmt: SQLitePreparedStatement, column idx: Int32) throws {
+		let value = sqlite3_column_int64(stmt, idx)
+		guard let v = UInt8(exactly: value) else {
+			throw DatabaseError("Integer \(value) out of range for UInt8")
+		}
+		self = v
 	}
 }
 
 extension Int16: ColumnConvertible {
-	public init(_ stmt: SQLitePreparedStatement, column idx: Int32) {
-		self.init(sqlite3_column_int64(stmt, idx))
+	public init(_ stmt: SQLitePreparedStatement, column idx: Int32) throws {
+		let value = sqlite3_column_int64(stmt, idx)
+		guard let v = Int16(exactly: value) else {
+			throw DatabaseError("Integer \(value) out of range for Int16")
+		}
+		self = v
 	}
 }
 
 extension UInt16: ColumnConvertible {
-	public init(_ stmt: SQLitePreparedStatement, column idx: Int32) {
-		self.init(sqlite3_column_int64(stmt, idx))
+	public init(_ stmt: SQLitePreparedStatement, column idx: Int32) throws {
+		let value = sqlite3_column_int64(stmt, idx)
+		guard let v = UInt16(exactly: value) else {
+			throw DatabaseError("Integer \(value) out of range for UInt16")
+		}
+		self = v
 	}
 }
 
 extension Int32: ColumnConvertible {
-	public init(_ stmt: SQLitePreparedStatement, column idx: Int32) {
-		self.init(sqlite3_column_int64(stmt, idx))
+	public init(_ stmt: SQLitePreparedStatement, column idx: Int32) throws {
+		let value = sqlite3_column_int64(stmt, idx)
+		guard let v = Int32(exactly: value) else {
+			throw DatabaseError("Integer \(value) out of range for Int32")
+		}
+		self = v
 	}
 }
 
 extension UInt32: ColumnConvertible {
-	public init(_ stmt: SQLitePreparedStatement, column idx: Int32) {
-		self.init(sqlite3_column_int64(stmt, idx))
+	public init(_ stmt: SQLitePreparedStatement, column idx: Int32) throws {
+		let value = sqlite3_column_int64(stmt, idx)
+		guard let v = UInt32(exactly: value) else {
+			throw DatabaseError("Integer \(value) out of range for UInt32")
+		}
+		self = v
 	}
 }
 
