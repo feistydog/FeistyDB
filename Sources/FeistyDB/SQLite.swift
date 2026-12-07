@@ -107,7 +107,7 @@ public struct SQLite {
 	///
 	/// - SeeAlso: [Pseudo-Random Number Generator](https://www.sqlite.org/c3ref/randomness.html).
 	public static func randomness(_ count: Int) -> Data {
-		guard count > 0  else {
+		guard count > 0 else {
 			return Data()
 		}
 		var data = Data(count: count)
