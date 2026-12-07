@@ -99,7 +99,7 @@ public final class DatabaseReadQueue: @unchecked Sendable {
 	/// - Throws: Any error thrown in `block`.
 	///
 	/// - Returns: The value returned by `block`.
-	public func sync<T>(block: DatabaseBlock<T>) rethrows -> sending T {
+	public func sync<T>(_ block: DatabaseBlock<T>) rethrows -> sending T {
 		try queue.sync {
 			try block(self.database)
 		}
@@ -117,7 +117,7 @@ public final class DatabaseReadQueue: @unchecked Sendable {
 	/// - Parameter block: A closure performing the database operation.
 	/// - Parameter database: A `Database` used for database access within `block`.
 	/// - Parameter completion: A closure called with the result of the operation.
-	public func async<T>(group: DispatchGroup? = nil, qos: DispatchQoS = .default, block: @escaping DatabaseBlock<T>, completion: @escaping CompletionHandler<T>) {
+	public func async<T>(group: DispatchGroup? = nil, qos: DispatchQoS = .default, _ block: @escaping DatabaseBlock<T>, completion: @escaping CompletionHandler<T>) {
 		queue.async(group: group, qos: qos) {
 			do {
 				let result = try block(self.database)
@@ -137,7 +137,7 @@ public final class DatabaseReadQueue: @unchecked Sendable {
 	///
 	/// - Returns: The value returned by `block`.
 	@available(macOS 10.14, iOS 12.0, tvOS 12.0, watchOS 5.0, *)
-	public func asyncAndWait<T>(block: DatabaseBlock<T>) rethrows -> sending T {
+	public func asyncAndWait<T>(_ block: DatabaseBlock<T>) rethrows -> sending T {
 		try queue.asyncAndWait {
 			try block(self.database)
 		}
@@ -219,7 +219,7 @@ extension DatabaseReadQueue {
 	/// - Throws: Any error thrown in `block`.
 	///
 	/// - Returns: The value returned by `block`.
-	public func perform<T>(block: @escaping DatabaseBlock<T>) async throws -> sending T {
+	public func perform<T>(_ block: @escaping DatabaseBlock<T>) async throws -> sending T {
 		try await withCheckedThrowingContinuation { continuation in
 			queue.async(qos: Task.currentPriority.dispatchQoS) {
 				do {
@@ -238,7 +238,7 @@ extension DatabaseReadQueue {
 	/// - Throws: Any error thrown in `block` or an error if the transaction could not be started or rolled back.
 	///
 	/// - Returns: The result of the transaction.
-	public func performReadTransaction<T>(block: @escaping ReadTransactionBlock<T>) async throws -> sending T {
+	public func performReadTransaction<T>(_ block: @escaping ReadTransactionBlock<T>) async throws -> sending T {
 		try await perform { try $0.readTransaction(block) }
 	}
 }
