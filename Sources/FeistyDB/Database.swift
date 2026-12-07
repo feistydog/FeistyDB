@@ -254,7 +254,8 @@ extension Database {
 		var result: Int32
 		var errmsg: UnsafeMutablePointer<CChar>?
 		if let block = block {
-			let context_ptr = UnsafeMutablePointer<((_ row: [String: String?]) -> Void)?>.allocate(capacity: 1)
+			typealias ContextType = (_ row: [String: String?]) -> Void
+			let context_ptr = UnsafeMutablePointer<ContextType>.allocate(capacity: 1)
 			context_ptr.initialize(to: block)
 			defer {
 				context_ptr.deinitialize(count: 1)
@@ -277,7 +278,7 @@ extension Database {
 					}
 				}
 
-				let context_ptr = context.unsafelyUnwrapped.assumingMemoryBound(to: (([String: String?]) -> Void).self)
+				let context_ptr = context.unsafelyUnwrapped.assumingMemoryBound(to: ContextType.self)
 				context_ptr.pointee(row)
 
 				return SQLITE_OK
