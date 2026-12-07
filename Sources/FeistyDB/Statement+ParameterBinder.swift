@@ -11,15 +11,20 @@ import CSQLite
 extension Statement {
 	/// Binds `value` to the SQL parameter at `index` using `binder`.
 	public func bind<T>(value: T, using binder: ParameterBinder<T>, toParameter index: Int) throws {
-		try binder.bind(value, stmt, Int32(index))
+		guard let idx = Int32(exactly: index) else {
+			throw DatabaseError("Parameter index \(index) out of range")
+		}
+		try binder.bind(value, stmt, idx)
 	}
 
 	/// Binds `value` to the SQL parameter at `index` using `binder`, or binds null if `value` is `nil`.
 	public func bind<T>(value: T?, using binder: ParameterBinder<T>, toParameter index: Int) throws {
 		if let value {
-			try binder.bind(value, stmt, Int32(index))
-		}
-		else {
+			guard let idx = Int32(exactly: index) else {
+				throw DatabaseError("Parameter index \(index) out of range")
+			}
+			try binder.bind(value, stmt, idx)
+		} else {
 			try bindNull(toParameter: index)
 		}
 	}
