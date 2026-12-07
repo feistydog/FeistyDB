@@ -124,20 +124,27 @@ public final class Statement {
 	}
 
 	/// The number of columns in the result set.
-	public lazy var columnCount: Int = {
-		return Int(sqlite3_column_count(stmt))
-	}()
+	public var columnCount: Int {
+		Int(sqlite3_column_count(stmt))
+	}
+
+	/// Cached mapping of column names to indexes, cleared when the result columns change.
+	var cachedColumnNamesAndIndexes: [String: Int]?
 
 	/// The mapping of column names to indexes.
-	lazy var columnNamesAndIndexes: [String: Int] = {
+	var columnNamesAndIndexes: [String: Int] {
+		if let map = cachedColumnNamesAndIndexes {
+			return map
+		}
 		let columnCount = sqlite3_column_count(stmt)
 		var map = [String: Int](minimumCapacity: Int(columnCount))
 		for i in 0..<columnCount {
 			let name = String(cString: sqlite3_column_name(stmt, i))
 			map[name] = Int(i)
 		}
+		cachedColumnNamesAndIndexes = map
 		return map
-	}()
+	}
 
 	/// Returns the name of the column at `index`.
 	///
