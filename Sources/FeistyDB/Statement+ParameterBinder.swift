@@ -37,4 +37,13 @@ extension Statement {
 		}
 		try binder.bind(value, stmt, idx)
 	}
+
+	/// Binds `value` to the SQL parameter named `name` using `binder`, or binds null if `value` is `nil`.
+	public func bind<T>(value: T?, using binder: ParameterBinder<T>, toParameter name: String) throws {
+		let idx = sqlite3_bind_parameter_index(stmt, name)
+		guard idx > 0 else {
+			throw DatabaseError("Unknown parameter \"\(name)\"")
+		}
+		try bind(value: value, using: binder, toParameter: Int(idx))
+	}
 }
