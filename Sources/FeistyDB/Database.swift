@@ -189,7 +189,7 @@ public final class Database {
 	/// - Throws: Any error thrown in `block`.
 	///
 	/// - Returns: The value returned by `block`.
-	public func withUnsafeRawSQLiteDatabase<T>(block: (_ db: SQLiteDatabaseConnection) throws -> (T)) rethrows -> T {
+	public func withUnsafeRawSQLiteDatabase<T>(_ block: (_ db: SQLiteDatabaseConnection) throws -> T) rethrows -> T {
 		return try block(self.db)
 	}
 }
@@ -576,7 +576,7 @@ extension Database {
 	/// - Important: The savepoint releases unless `action` is set to `.rollback` or `block` throws an error.
 	///   If `block` throws an error the savepoint's changes are rolled back and the error is re-thrown.
 	/// - Note: If an error occurs releasing the savepoint a rollback is attempted and the error is re-thrown.
-	public func savepoint<T>(block: SavepointBlock<T>) throws -> T {
+	public func savepoint<T>(_ block: SavepointBlock<T>) throws -> T {
 		let savepointUUID = UUID().uuidString
 		let startedTransaction = isInAutocommitMode
 		try begin(savepoint: savepointUUID)
