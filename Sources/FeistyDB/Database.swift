@@ -307,6 +307,45 @@ extension Database {
 }
 
 extension Database {
+	/// Possible transaction states for a database.
+	public enum TransactionState: Sendable {
+		/// No transaction is currently pending.
+		case none
+		/// The database is currently in a read transaction.
+		case read
+		/// The database is currently in a write transaction.
+		case write
+	}
+
+	/// Determines the transaction state of a database.
+	///
+	/// - Note: If `schema` is `nil` the highest transaction state of any schema is returned.
+	///
+	/// - Parameter schema: The name of the database schema to query or `nil`.
+	///
+	/// - Throws: An error if `schema` is not the name of a known schema.
+	public func transactionState(_ schema: String? = nil) throws -> TransactionState {
+		switch sqlite3_txn_state(db, schema) {
+		case SQLITE_TXN_NONE:
+			return .none
+		case SQLITE_TXN_READ:
+			return .read
+		case SQLITE_TXN_WRITE:
+			return .write
+		default:
+			throw SQLiteError("Error getting transaction state for schema \(schema ?? "")", takingDescriptionFromDatabase: db)
+		}
+	}
+
+	/// `true` if this database is in autocommit mode, `false` otherwise.
+	///
+	/// - SeeAlso: [Test For Auto-Commit Mode](https://www.sqlite.org/c3ref/get_autocommit.html).
+	public var isInAutocommitMode: Bool {
+		return sqlite3_get_autocommit(db) != 0
+	}
+}
+
+extension Database {
 	/// Possible database transaction types.
 	///
 	/// - SeeAlso: [Transactions in SQLite](https://sqlite.org/lang_transaction.html).
@@ -359,43 +398,6 @@ extension Database {
 		}
 	}
 
-	/// Possible transaction states for a database.
-	public enum TransactionState: Sendable {
-		/// No transaction is currently pending.
-		case none
-		/// The database is currently in a read transaction.
-		case read
-		/// The database is currently in a write transaction.
-		case write
-	}
-
-	/// Determines the transaction state of a database.
-	///
-	/// - Note: If `schema` is `nil` the highest transaction state of any schema is returned.
-	///
-	/// - Parameter schema: The name of the database schema to query or `nil`.
-	///
-	/// - Throws: An error if `schema` is not the name of a known schema.
-	public func transactionState(_ schema: String? = nil) throws -> TransactionState {
-		switch sqlite3_txn_state(db, schema) {
-		case SQLITE_TXN_NONE:
-			return .none
-		case SQLITE_TXN_READ:
-			return .read
-		case SQLITE_TXN_WRITE:
-			return .write
-		default:
-			throw SQLiteError("Error getting transaction state for schema \(schema ?? "")", takingDescriptionFromDatabase: db)
-		}
-	}
-
-	/// `true` if this database is in autocommit mode, `false` otherwise.
-	///
-	/// - SeeAlso: [Test For Auto-Commit Mode](https://www.sqlite.org/c3ref/get_autocommit.html).
-	public var isInAutocommitMode: Bool {
-		return sqlite3_get_autocommit(db) != 0
-	}
-
 	/// The action taken to end a transaction when its block returns.
 	public enum TransactionAction: Sendable {
 		/// Commit the transaction when the block returns (the default).
@@ -435,6 +437,68 @@ extension Database {
 			case .rollback:
 				try rollback()
 			}
+			return result
+		} catch let error {
+			if !isInAutocommitMode {
+				try? rollback()
+			}
+			throw error
+		}
+	}
+}
+
+extension Database {
+	/// Begins a long-running read transaction on the database.
+	///
+	/// This is equivalent to the SQL `BEGIN DEFERRED TRANSACTION;`.
+	///
+	/// - Throws: An error if the transaction could not be started.
+	public func beginReadTransaction() throws {
+		try begin(type: .deferred)
+	}
+
+	/// Ends a long-running read transaction on the database.
+	///
+	/// This is equivalent to the SQL `ROLLBACK;`.
+	///
+	/// - Throws: An error if the transaction could not be rolled back.
+	public func endReadTransaction() throws {
+		try rollback()
+	}
+
+	/// Updates a long-running read transaction to make the latest database changes visible.
+	///
+	/// If there is an active read transaction it is ended before beginning a new read transaction.
+	///
+	/// - Throws: An error if the transaction could not be started.
+	public func updateReadTransaction() throws {
+		if !isInAutocommitMode {
+			try rollback()
+		}
+		try beginReadTransaction()
+	}
+
+	/// A series of database read actions grouped into a read transaction.
+	///
+	/// - Parameter database: A `Database` used for database access within the block.
+	///
+	/// - Returns: The value to return from the transaction.
+	public typealias ReadTransactionBlock<T> = (_ database: Database) throws -> T
+
+	/// Performs a read transaction on the database.
+	///
+	/// - Parameter block: A closure performing the database operation.
+	///
+	/// - Throws: Any error thrown in `block` or an error if the transaction could not be started or rolled back.
+	///
+	/// - Returns: The result of the transaction.
+	///
+	/// - Note: If `block` throws an error the transaction is rolled back and the error is re-thrown.
+	public func readTransaction<T>(_ block: ReadTransactionBlock<T>) throws -> T {
+		try begin(type: .deferred)
+		do {
+			let result = try block(self)
+			try rollback()
 			return result
 		} catch let error {
 			if !isInAutocommitMode {
