@@ -63,62 +63,54 @@ extension ColumnConverter where T: ColumnConvertible {
 	}
 }
 
-extension Row {
-	/// Returns the value of the column at `index` converted using `converter`.
-	///
-	/// - Throws: An error if `index` is out of bounds, the column is null, or `converter` throws.
-	public func value<T>(at index: Int, using converter: ColumnConverter<T>) throws -> T {
-		guard let value = try optionalValue(at: index, converter) else {
-			throw DatabaseError("Database null encountered at column \(index)")
+// MARK: - Built-in conversions
+
+extension ColumnConverter where T == Date {
+	/// Seconds since 00:00:00 UTC on 1 January 2001 stored as REAL (same as `Date: ColumnConvertible`).
+	public static var timeIntervalSinceReferenceDate: Self {
+		Self { (seconds: Double) in Date(timeIntervalSinceReferenceDate: seconds) }
+	}
+
+	/// Seconds since the Unix epoch stored as REAL or INTEGER.
+	public static var timeIntervalSince1970: Self {
+		Self { (seconds: Double) in Date(timeIntervalSince1970: seconds) }
+	}
+
+	/// An ISO 8601 string, as produced by SQLite's `datetime()` and `strftime()` with a `T` separator.
+	@available(macOS 12, iOS 15, tvOS 15, watchOS 8, *)
+	public static var iso8601: Self {
+		Self { (string: String) in
+			guard let date = try? Date(string, strategy: .iso8601) else {
+				throw DatabaseError("\"\(string)\" is not a valid ISO 8601 date")
+			}
+			return date
 		}
-		return value
-	}
-
-	/// Returns the value of the column at `index` converted using `converter`, or `nil` if null.
-	///
-	/// - Throws: An error if `index` is out of bounds or `converter` throws.
-	public func value<T>(at index: Int, using converter: ColumnConverter<T>) throws -> T? {
-		try optionalValue(at: index, converter)
-	}
-
-	/// Returns the value of the column named `name` converted using `converter`.
-	public func value<T>(named name: String, using converter: ColumnConverter<T>) throws -> T {
-		try value(at: statement.index(ofColumn: name), using: converter)
-	}
-
-	/// Returns the value of the column named `name` converted using `converter`, or `nil` if null.
-	public func value<T>(named name: String, using converter: ColumnConverter<T>) throws -> T? {
-		try value(at: statement.index(ofColumn: name), using: converter)
-	}
-
-	private func optionalValue<T>(at index: Int, _ converter: ColumnConverter<T>) throws -> T? {
-		guard index >= 0, index < self.columnCount else {
-			throw DatabaseError("Column index \(index) out of bounds")
-		}
-		let stmt = statement.stmt
-		let idx = Int32(index)
-		guard sqlite3_column_type(stmt, idx) != SQLITE_NULL else {
-			return nil
-		}
-		return try converter.convert(stmt, idx)
 	}
 }
 
-extension Statement {
-	/// Returns the values of the column at `index` for each row in the result set, converted using `converter`.
-	public func column<T>(_ index: Int, using converter: ColumnConverter<T>) throws -> [T] {
-		var values = [T]()
-		try results { row in
-			values.append(try row.value(at: index, using: converter))
-		}
-		return values
-	}
+extension ColumnConverter where T == UUID {
+	/// A UUID stored as its 16 raw bytes (same as `UUID: ColumnConvertible`).
+	public static var uuidBytes: Self { .default }
 
-	/// Returns the value of the leftmost column in the first row, converted using `converter`, or `nil` if there are no rows or the value is null.
-	public func front<T>(using converter: ColumnConverter<T>) throws -> T? {
-		guard let row = try firstRow() else {
-			return nil
+	/// A UUID stored as its canonical string.
+	public static var uuidString: Self {
+		Self { (string: String) in
+			guard let uuid = UUID(uuidString: string) else {
+				throw DatabaseError("\"\(string)\" is not a valid UUID")
+			}
+			return uuid
 		}
-		return try row.value(at: 0, using: converter)
+	}
+}
+
+extension ColumnConverter where T: RawRepresentable, T.RawValue: ColumnConvertible {
+	/// A `RawRepresentable` stored as its raw value; throws on an unknown raw value.
+	public static var rawValue: Self {
+		Self { (raw: T.RawValue) in
+			guard let value = T(rawValue: raw) else {
+				throw DatabaseError("Invalid raw value \(raw) for \(T.self)")
+			}
+			return value
+		}
 	}
 }
