@@ -29,8 +29,8 @@ public typealias SQLiteDatabaseConnection = OpaquePointer
 /// print("t1 has \(rowCount) rows")
 /// ```
 public final class Database {
-	/// The underlying `sqlite3 *` database.
-	let db: SQLiteDatabaseConnection
+	/// The underlying `sqlite3 *` database connection handle.
+	let connection: SQLiteDatabaseConnection
 
 	/// The database's custom busy handler.
 	var busyHandler: UnsafeMutablePointer<BusyHandler>?
@@ -44,15 +44,15 @@ public final class Database {
 	///
 	/// - Throws: An error if the database could not be created.
 	public init(inMemory: Bool = true) throws {
-		var db: SQLiteDatabaseConnection?
+		var connection: SQLiteDatabaseConnection?
 		let path = inMemory ? ":memory:" : ""
-		let result = sqlite3_open_v2(path, &db, SQLITE_OPEN_READWRITE | SQLITE_OPEN_CREATE, nil)
+		let result = sqlite3_open_v2(path, &connection, SQLITE_OPEN_READWRITE | SQLITE_OPEN_CREATE, nil)
 		guard result == SQLITE_OK else {
-			sqlite3_close(db)
+			sqlite3_close(connection)
 			throw SQLiteError("Error creating temporary database", code: result)
 		}
 
-		self.db =  db!
+		self.connection =  connection!
 	}
 
 	/// Creates a read-only database from a file.
@@ -61,16 +61,16 @@ public final class Database {
 	///
 	/// - Throws: An error if the database could not be opened.
 	public init(readingFrom url: URL) throws {
-		var db: SQLiteDatabaseConnection?
+		var connection: SQLiteDatabaseConnection?
 		try url.withUnsafeFileSystemRepresentation { path in
-			let result = sqlite3_open_v2(path, &db, SQLITE_OPEN_READONLY, nil)
+			let result = sqlite3_open_v2(path, &connection, SQLITE_OPEN_READONLY, nil)
 			guard result == SQLITE_OK else {
-				sqlite3_close(db)
+				sqlite3_close(connection)
 				throw SQLiteError("Error opening database \(url)", code: result)
 			}
 		}
 
-		self.db = db!
+		self.connection = connection!
 	}
 
 	/// Creates a read-write database from a file.
@@ -80,33 +80,33 @@ public final class Database {
 	///
 	/// - Throws: An error if the database could not be opened.
 	public init(url: URL, create: Bool = true) throws {
-		var db: SQLiteDatabaseConnection?
+		var connection: SQLiteDatabaseConnection?
 		try url.withUnsafeFileSystemRepresentation { path in
 			var flags = SQLITE_OPEN_READWRITE
 			if create {
 				flags |= SQLITE_OPEN_CREATE
 			}
 
-			let result = sqlite3_open_v2(path, &db, flags, nil)
+			let result = sqlite3_open_v2(path, &connection, flags, nil)
 			guard result == SQLITE_OK else {
-				sqlite3_close(db)
+				sqlite3_close(connection)
 				throw SQLiteError("Error opening database \(url)", code: result)
 			}
 		}
 
-		self.db = db!
+		self.connection = connection!
 	}
 
 	/// Creates a database from an existing `sqlite3 *` database connection handle.
 	///
-	/// - Attention: The database takes ownership of `db`. The result of further use of `db` is undefined.
+	/// - Attention: The database takes ownership of `connection`. The result of further use of `connection` is undefined.
 	///
-	/// - Parameter db: An `sqlite3 *` database connection handle.
-	public init(rawSQLiteDatabase db: SQLiteDatabaseConnection) {
-		self.db = db
+	/// - Parameter connection: An `sqlite3 *` database connection handle.
+	public init(rawSQLiteDatabase connection: SQLiteDatabaseConnection) {
+		self.connection = connection
 
 		#if false
-			sqlite3_trace_v2(db, UInt32(SQLITE_TRACE_PROFILE), { (T, C, P, X) -> Int32 in
+			sqlite3_trace_v2(connection, UInt32(SQLITE_TRACE_PROFILE), { (T, C, P, X) -> Int32 in
 				if T == UInt32(SQLITE_TRACE_PROFILE) {
 					// P = sqlite3_stmt
 					// X = int64_t*
@@ -128,35 +128,35 @@ public final class Database {
 
 	deinit {
 		preparedStatements.removeAll()
-		sqlite3_close(db)
+		sqlite3_close(connection)
 		busyHandler?.deinitialize(count: 1)
 		busyHandler?.deallocate()
 	}
 
 	/// `true` if this database is read only, `false` otherwise.
 	public lazy var isReadOnly: Bool = {
-		return sqlite3_db_readonly(self.db, nil) == 1
+		return sqlite3_db_readonly(self.connection, nil) == 1
 	}()
 
 	/// The rowid of the most recent successful `INSERT` into a rowid table or virtual table.
 	public var lastInsertRowid: Int64? {
-		let rowid = sqlite3_last_insert_rowid(db)
+		let rowid = sqlite3_last_insert_rowid(connection)
 		return rowid != 0 ? rowid : nil
 	}
 
 	/// The number of rows modified, inserted or deleted by the most recently completed `INSERT`, `UPDATE` or `DELETE` statement.
 	public var changes: Int {
-		return Int(sqlite3_changes(db))
+		return Int(sqlite3_changes(connection))
 	}
 
 	/// The total number of rows inserted, modified or deleted by all `INSERT`, `UPDATE` or `DELETE` statements.
 	public var totalChanges: Int {
-		return Int(sqlite3_total_changes(db))
+		return Int(sqlite3_total_changes(connection))
 	}
 
 	/// Interrupts a long-running query.
 	public func interrupt() {
-		sqlite3_interrupt(db)
+		sqlite3_interrupt(connection)
 	}
 
 	/// Returns the location of the file associated with database `name`.
@@ -169,7 +169,7 @@ public final class Database {
 	///
 	/// - Returns: The URL for the file associated with database `name`.
 	public func url(forDatabase name: String = "main") throws -> URL {
-		guard let path = sqlite3_db_filename(db, name) else {
+		guard let path = sqlite3_db_filename(connection, name) else {
 			throw DatabaseError("The database \"\(name)\" does not exist")
 		}
 		let pathString = String(cString: path)
@@ -184,30 +184,30 @@ public final class Database {
 	/// **Use of this function should be avoided whenever possible.**
 	///
 	/// - Parameter block: The closure performing the database operation.
-	/// - Parameter db: The raw `sqlite3 *` database connection handle.
+	/// - Parameter connection: The raw `sqlite3 *` database connection handle.
 	///
 	/// - Throws: Any error thrown in `block`.
 	///
 	/// - Returns: The value returned by `block`.
-	public func withUnsafeRawSQLiteDatabase<T>(_ block: (_ db: SQLiteDatabaseConnection) throws -> T) rethrows -> T {
-		return try block(self.db)
+	public func withUnsafeRawSQLiteDatabase<T>(_ block: (_ connection: SQLiteDatabaseConnection) throws -> T) rethrows -> T {
+		return try block(self.connection)
 	}
 }
 
 extension Database {
 	/// Returns the result or error code associated with the most recent `sqlite3_` API call.
 	var errorCode: Int32 {
-		sqlite3_errcode(self.db)
+		sqlite3_errcode(self.connection)
 	}
 
 	/// Returns the result or extended error code associated with the most recent `sqlite3_` API call.
 	var extendedErrorCode: Int32 {
-		sqlite3_extended_errcode(self.db)
+		sqlite3_extended_errcode(self.connection)
 	}
 
 	/// Returns the result or error message associated with the most recent `sqlite3_` API call.
 	var errorMessage: String {
-		String(cString: sqlite3_errmsg(self.db))
+		String(cString: sqlite3_errmsg(self.connection))
 	}
 }
 
@@ -277,7 +277,7 @@ extension Database {
 				context_ptr.deallocate()
 			}
 
-			result = sqlite3_exec(db, sql, { (context, count, raw_values, raw_names) -> Int32 in
+			result = sqlite3_exec(connection, sql, { (context, count, raw_values, raw_names) -> Int32 in
 				let values = UnsafeMutableBufferPointer<UnsafeMutablePointer<Int8>?>(start: raw_values, count: Int(count))
 				let names = UnsafeMutableBufferPointer<UnsafeMutablePointer<Int8>?>(start: raw_names, count: Int(count))
 
@@ -297,7 +297,7 @@ extension Database {
 			}, context_ptr, &errmsg)
 		}
 		else {
-			result = sqlite3_exec(db, sql, nil, nil, &errmsg)
+			result = sqlite3_exec(connection, sql, nil, nil, &errmsg)
 		}
 		guard result == SQLITE_OK else {
 			let details = errmsg != nil ? String(bytesNoCopy: errmsg.unsafelyUnwrapped, length: strlen(errmsg.unsafelyUnwrapped), encoding: .utf8, freeWhenDone: true).unsafelyUnwrapped : nil
@@ -325,7 +325,7 @@ extension Database {
 	///
 	/// - Throws: An error if `schema` is not the name of a known schema.
 	public func transactionState(_ schema: String? = nil) throws -> TransactionState {
-		switch sqlite3_txn_state(db, schema) {
+		switch sqlite3_txn_state(connection, schema) {
 		case SQLITE_TXN_NONE:
 			return .none
 		case SQLITE_TXN_READ:
@@ -333,7 +333,7 @@ extension Database {
 		case SQLITE_TXN_WRITE:
 			return .write
 		default:
-			throw SQLiteError("Error getting transaction state for schema \(schema ?? "")", takingDescriptionFromDatabase: db)
+			throw SQLiteError("Error getting transaction state for schema \(schema ?? "")", takingDescriptionFromDatabase: connection)
 		}
 	}
 
@@ -341,7 +341,7 @@ extension Database {
 	///
 	/// - SeeAlso: [Test For Auto-Commit Mode](https://www.sqlite.org/c3ref/get_autocommit.html).
 	public var isInAutocommitMode: Bool {
-		return sqlite3_get_autocommit(db) != 0
+		return sqlite3_get_autocommit(connection) != 0
 	}
 }
 
@@ -375,8 +375,8 @@ extension Database {
 		case .exclusive:	sql = "BEGIN EXCLUSIVE TRANSACTION;"
 		}
 
-		guard sqlite3_exec(db, sql, nil, nil, nil) == SQLITE_OK else {
-			throw SQLiteError("Error beginning transaction", takingDescriptionFromDatabase: db)
+		guard sqlite3_exec(connection, sql, nil, nil, nil) == SQLITE_OK else {
+			throw SQLiteError("Error beginning transaction", takingDescriptionFromDatabase: connection)
 		}
 	}
 
@@ -384,8 +384,8 @@ extension Database {
 	///
 	/// - Throws: An error if the transaction could not be rolled back or there is no active transaction.
 	public func rollback() throws {
-		guard sqlite3_exec(db, "ROLLBACK;", nil, nil, nil) == SQLITE_OK else {
-			throw SQLiteError("Error rolling back", takingDescriptionFromDatabase: db)
+		guard sqlite3_exec(connection, "ROLLBACK;", nil, nil, nil) == SQLITE_OK else {
+			throw SQLiteError("Error rolling back", takingDescriptionFromDatabase: connection)
 		}
 	}
 
@@ -393,8 +393,8 @@ extension Database {
 	///
 	/// - Throws: An error if the transaction could not be committed or there is no active transaction.
 	public func commit() throws {
-		guard sqlite3_exec(db, "COMMIT;", nil, nil, nil) == SQLITE_OK else {
-			throw SQLiteError("Error committing", takingDescriptionFromDatabase: db)
+		guard sqlite3_exec(connection, "COMMIT;", nil, nil, nil) == SQLITE_OK else {
+			throw SQLiteError("Error committing", takingDescriptionFromDatabase: connection)
 		}
 	}
 
@@ -520,8 +520,8 @@ extension Database {
 	///
 	/// - SeeAlso: [SAVEPOINT](https://sqlite.org/lang_savepoint.html).
 	public func begin(savepoint name: String) throws {
-		guard sqlite3_exec(db, "SAVEPOINT '\(name)';", nil, nil, nil) == SQLITE_OK else {
-			throw SQLiteError("Error creating savepoint", takingDescriptionFromDatabase: db)
+		guard sqlite3_exec(connection, "SAVEPOINT '\(name)';", nil, nil, nil) == SQLITE_OK else {
+			throw SQLiteError("Error creating savepoint", takingDescriptionFromDatabase: connection)
 		}
 	}
 
@@ -531,8 +531,8 @@ extension Database {
 	///
 	/// - Throws: An error if the savepoint could not be rolled back or does not exist.
 	public func rollback(to name: String) throws {
-		guard sqlite3_exec(db, "ROLLBACK TO '\(name)';", nil, nil, nil) == SQLITE_OK else {
-			throw SQLiteError("Error rolling back savepoint", takingDescriptionFromDatabase: db)
+		guard sqlite3_exec(connection, "ROLLBACK TO '\(name)';", nil, nil, nil) == SQLITE_OK else {
+			throw SQLiteError("Error rolling back savepoint", takingDescriptionFromDatabase: connection)
 		}
 	}
 
@@ -544,8 +544,8 @@ extension Database {
 	///
 	/// - Throws: An error if the savepoint could not be released or does not exist.
 	public func release(savepoint name: String) throws {
-		guard sqlite3_exec(db, "RELEASE '\(name)';", nil, nil, nil) == SQLITE_OK else {
-			throw SQLiteError("Error releasing savepoint", takingDescriptionFromDatabase: db)
+		guard sqlite3_exec(connection, "RELEASE '\(name)';", nil, nil, nil) == SQLITE_OK else {
+			throw SQLiteError("Error releasing savepoint", takingDescriptionFromDatabase: connection)
 		}
 	}
 
@@ -647,8 +647,8 @@ extension Database {
 		case .truncate:		mode = SQLITE_CHECKPOINT_TRUNCATE
 		}
 
-		guard sqlite3_wal_checkpoint_v2(db, nil, mode, nil, nil) == SQLITE_OK else {
-			throw SQLiteError("Error performing WAL checkpoint", takingDescriptionFromDatabase: db)
+		guard sqlite3_wal_checkpoint_v2(connection, nil, mode, nil, nil) == SQLITE_OK else {
+			throw SQLiteError("Error performing WAL checkpoint", takingDescriptionFromDatabase: connection)
 		}
 	}
 }
@@ -680,7 +680,7 @@ extension Database {
 	/// - Parameter statement: A compiled SQL statement.
 	/// - Parameter key: A key used to identify the statement.
 	public func setPreparedStatement(_ statement: Statement, forKey key: AnyHashable) {
-//		precondition(statement.database.db == self.db)
+//		precondition(statement.database.connection == self.connection)
 		preparedStatements[key] = statement
 	}
 
@@ -750,7 +750,7 @@ extension Database {
 	public func backup(to url: URL, progress callback: BackupProgress? = nil) throws {
 		let destination = try Database(url: url)
 
-		if let backup = sqlite3_backup_init(destination.db, "main", self.db, "main") {
+		if let backup = sqlite3_backup_init(destination.connection, "main", self.connection, "main") {
 			var result: Int32
 			repeat {
 				result = sqlite3_backup_step(backup, 5)
@@ -762,8 +762,8 @@ extension Database {
 
 			sqlite3_backup_finish(backup)
 
-			guard sqlite3_errcode(destination.db) == SQLITE_OK else {
-				throw SQLiteError("Unable to backup database", takingDescriptionFromDatabase: destination.db)
+			guard sqlite3_errcode(destination.connection) == SQLITE_OK else {
+				throw SQLiteError("Unable to backup database", takingDescriptionFromDatabase: destination.connection)
 			}
 		}
 	}
@@ -830,8 +830,8 @@ extension Database {
 		var current: Int32 = 0
 		var highwater: Int32 = 0
 
-		guard sqlite3_db_status(db, op, &current, &highwater, resetHighwater ? 1 : 0) == SQLITE_OK else {
-			throw SQLiteError("Error retrieving database status", takingDescriptionFromDatabase: db)
+		guard sqlite3_db_status(connection, op, &current, &highwater, resetHighwater ? 1 : 0) == SQLITE_OK else {
+			throw SQLiteError("Error retrieving database status", takingDescriptionFromDatabase: connection)
 		}
 
 		return (Int(current), Int(highwater))
@@ -844,11 +844,11 @@ extension Database {
 	public var enforcesForeignKeyConstraints: Bool {
 		get {
 			var enabled: Int32 = 0
-			_ = csqlite_sqlite3_db_config_enable_fkey(db, -1, &enabled)
+			_ = csqlite_sqlite3_db_config_enable_fkey(connection, -1, &enabled)
 			return enabled != 0
 		}
 		set {
-			_ = csqlite_sqlite3_db_config_enable_fkey(db, newValue ? 1 : 0, nil)
+			_ = csqlite_sqlite3_db_config_enable_fkey(connection, newValue ? 1 : 0, nil)
 		}
 	}
 
@@ -857,11 +857,11 @@ extension Database {
 	public var triggersAreEnabled: Bool {
 		get {
 			var enabled: Int32 = 0
-			_ = csqlite_sqlite3_db_config_enable_trigger(db, -1, &enabled)
+			_ = csqlite_sqlite3_db_config_enable_trigger(connection, -1, &enabled)
 			return enabled != 0
 		}
 		set {
-			_ = csqlite_sqlite3_db_config_enable_trigger(db, newValue ? 1 : 0, nil)
+			_ = csqlite_sqlite3_db_config_enable_trigger(connection, newValue ? 1 : 0, nil)
 		}
 	}
 
@@ -870,11 +870,11 @@ extension Database {
 	public var viewsAreEnabled: Bool {
 		get {
 			var enabled: Int32 = 0
-			_ = csqlite_sqlite3_db_config_enable_view(db, -1, &enabled)
+			_ = csqlite_sqlite3_db_config_enable_view(connection, -1, &enabled)
 			return enabled != 0
 		}
 		set {
-			_ = csqlite_sqlite3_db_config_enable_view(db, newValue ? 1 : 0, nil)
+			_ = csqlite_sqlite3_db_config_enable_view(connection, newValue ? 1 : 0, nil)
 		}
 	}
 
@@ -885,11 +885,11 @@ extension Database {
 	public var extensionLoadingIsEnabled: Bool {
 		get {
 			var enabled: Int32 = 0
-			_ = csqlite_sqlite3_db_config_enable_load_extension(db, -1, &enabled)
+			_ = csqlite_sqlite3_db_config_enable_load_extension(connection, -1, &enabled)
 			return enabled != 0
 		}
 		set {
-			_ = csqlite_sqlite3_db_config_enable_load_extension(db, newValue ? 1 : 0, nil)
+			_ = csqlite_sqlite3_db_config_enable_load_extension(connection, newValue ? 1 : 0, nil)
 		}
 	}
 
@@ -897,11 +897,11 @@ extension Database {
 	public var checkpointOnCloseIsDisabled: Bool {
 		get {
 			var enabled: Int32 = 0
-			_ = csqlite_sqlite3_db_config_no_ckpt_on_close(db, -1, &enabled)
+			_ = csqlite_sqlite3_db_config_no_ckpt_on_close(connection, -1, &enabled)
 			return enabled != 0
 		}
 		set {
-			_ = csqlite_sqlite3_db_config_no_ckpt_on_close(db, newValue ? 1 : 0, nil)
+			_ = csqlite_sqlite3_db_config_no_ckpt_on_close(connection, newValue ? 1 : 0, nil)
 		}
 	}
 
@@ -910,11 +910,11 @@ extension Database {
 	public var queryPlannerStabilityGuarantee: Bool {
 		get {
 			var enabled: Int32 = 0
-			_ = csqlite_sqlite3_db_config_enable_qpsg(db, -1, &enabled)
+			_ = csqlite_sqlite3_db_config_enable_qpsg(connection, -1, &enabled)
 			return enabled != 0
 		}
 		set {
-			_ = csqlite_sqlite3_db_config_enable_qpsg(db, newValue ? 1 : 0, nil)
+			_ = csqlite_sqlite3_db_config_enable_qpsg(connection, newValue ? 1 : 0, nil)
 		}
 	}
 
@@ -924,11 +924,11 @@ extension Database {
 	public var defensive: Bool {
 		get {
 			var enabled: Int32 = 0
-			_ = csqlite_sqlite3_db_config_defensive(db, -1, &enabled)
+			_ = csqlite_sqlite3_db_config_defensive(connection, -1, &enabled)
 			return enabled != 0
 		}
 		set {
-			_ = csqlite_sqlite3_db_config_defensive(db, newValue ? 1 : 0, nil)
+			_ = csqlite_sqlite3_db_config_defensive(connection, newValue ? 1 : 0, nil)
 		}
 	}
 
@@ -937,11 +937,11 @@ extension Database {
 	public var writableSchema: Bool {
 		get {
 			var enabled: Int32 = 0
-			_ = csqlite_sqlite3_db_config_writable_schema(db, -1, &enabled)
+			_ = csqlite_sqlite3_db_config_writable_schema(connection, -1, &enabled)
 			return enabled != 0
 		}
 		set {
-			_ = csqlite_sqlite3_db_config_writable_schema(db, newValue ? 1 : 0, nil)
+			_ = csqlite_sqlite3_db_config_writable_schema(connection, newValue ? 1 : 0, nil)
 		}
 	}
 
@@ -951,11 +951,11 @@ extension Database {
 	public var legacyAlterTableBehavior: Bool {
 		get {
 			var enabled: Int32 = 0
-			_ = csqlite_sqlite3_db_config_legacy_alter_table(db, -1, &enabled)
+			_ = csqlite_sqlite3_db_config_legacy_alter_table(connection, -1, &enabled)
 			return enabled != 0
 		}
 		set {
-			_ = csqlite_sqlite3_db_config_legacy_alter_table(db, newValue ? 1 : 0, nil)
+			_ = csqlite_sqlite3_db_config_legacy_alter_table(connection, newValue ? 1 : 0, nil)
 		}
 	}
 
@@ -966,11 +966,11 @@ extension Database {
 	public var doubleQuotedStringsInDMLAreEnabled: Bool {
 		get {
 			var enabled: Int32 = 0
-			_ = csqlite_sqlite3_db_config_dqs_dml(db, -1, &enabled)
+			_ = csqlite_sqlite3_db_config_dqs_dml(connection, -1, &enabled)
 			return enabled != 0
 		}
 		set {
-			_ = csqlite_sqlite3_db_config_dqs_dml(db, newValue ? 1 : 0, nil)
+			_ = csqlite_sqlite3_db_config_dqs_dml(connection, newValue ? 1 : 0, nil)
 		}
 	}
 
@@ -981,11 +981,11 @@ extension Database {
 	public var doubleQuotedStringsInDDLAreEnabled: Bool {
 		get {
 			var enabled: Int32 = 0
-			_ = csqlite_sqlite3_db_config_dqs_ddl(db, -1, &enabled)
+			_ = csqlite_sqlite3_db_config_dqs_ddl(connection, -1, &enabled)
 			return enabled != 0
 		}
 		set {
-			_ = csqlite_sqlite3_db_config_dqs_ddl(db, newValue ? 1 : 0, nil)
+			_ = csqlite_sqlite3_db_config_dqs_ddl(connection, newValue ? 1 : 0, nil)
 		}
 	}
 
@@ -994,11 +994,11 @@ extension Database {
 	public var trustedSchema: Bool {
 		get {
 			var enabled: Int32 = 0
-			_ = csqlite_sqlite3_db_config_trusted_schema(db, -1, &enabled)
+			_ = csqlite_sqlite3_db_config_trusted_schema(connection, -1, &enabled)
 			return enabled != 0
 		}
 		set {
-			_ = csqlite_sqlite3_db_config_trusted_schema(db, newValue ? 1 : 0, nil)
+			_ = csqlite_sqlite3_db_config_trusted_schema(connection, newValue ? 1 : 0, nil)
 		}
 	}
 }

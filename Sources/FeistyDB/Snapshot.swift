@@ -33,8 +33,8 @@ public final class Snapshot {
 		self.database = database
 
 		var snapshot: SQLiteSnapshot? = nil
-		guard sqlite3_snapshot_get(database.db, schema, &snapshot) == SQLITE_OK else {
-			throw SQLiteError("Error opening database snapshot", takingDescriptionFromDatabase: database.db)
+		guard sqlite3_snapshot_get(database.connection, schema, &snapshot) == SQLITE_OK else {
+			throw SQLiteError("Error opening database snapshot", takingDescriptionFromDatabase: database.connection)
 		}
 
 		self.snapshot = snapshot!
@@ -78,8 +78,8 @@ extension Database {
 	///
 	/// - SeeAlso: [Start a read transaction on an historical snapshot](https://www.sqlite.org/c3ref/snapshot_open.html).
 	public func openSnapshot(_ snapshot: Snapshot, schema: String = "main") throws {
-		guard sqlite3_snapshot_open(db, schema, snapshot.snapshot) == SQLITE_OK else {
-			throw SQLiteError("Error opening database snapshot", takingDescriptionFromDatabase: db)
+		guard sqlite3_snapshot_open(connection, schema, snapshot.snapshot) == SQLITE_OK else {
+			throw SQLiteError("Error opening database snapshot", takingDescriptionFromDatabase: connection)
 		}
 	}
 }

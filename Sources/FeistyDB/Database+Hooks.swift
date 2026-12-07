@@ -23,7 +23,7 @@ extension Database {
 		let context = UnsafeMutablePointer<CommitHook>.allocate(capacity: 1)
 		context.initialize(to: block)
 
-		if let old = sqlite3_commit_hook(db, { context in
+		if let old = sqlite3_commit_hook(connection, { context in
 			return context.unsafelyUnwrapped.assumingMemoryBound(to: CommitHook.self).pointee() ? 0 : 1
 		}, context) {
 			let oldContext = old.assumingMemoryBound(to: CommitHook.self)
@@ -34,7 +34,7 @@ extension Database {
 
 	/// Removes the commit hook.
 	public func removeCommitHook() {
-		if let old = sqlite3_commit_hook(db, nil, nil) {
+		if let old = sqlite3_commit_hook(connection, nil, nil) {
 			let oldContext = old.assumingMemoryBound(to: CommitHook.self)
 			oldContext.deinitialize(count: 1)
 			oldContext.deallocate()
@@ -53,7 +53,7 @@ extension Database {
 		let context = UnsafeMutablePointer<RollbackHook>.allocate(capacity: 1)
 		context.initialize(to: block)
 
-		if let old = sqlite3_rollback_hook(db, { context in
+		if let old = sqlite3_rollback_hook(connection, { context in
 			context.unsafelyUnwrapped.assumingMemoryBound(to: RollbackHook.self).pointee()
 		}, context) {
 			let oldContext = old.assumingMemoryBound(to: RollbackHook.self)
@@ -64,7 +64,7 @@ extension Database {
 
 	/// Removes the rollback hook.
 	public func removeRollbackHook() {
-		if let old = sqlite3_rollback_hook(db, nil, nil) {
+		if let old = sqlite3_rollback_hook(connection, nil, nil) {
 			let oldContext = old.assumingMemoryBound(to: RollbackHook.self)
 			oldContext.deinitialize(count: 1)
 			oldContext.deallocate()
@@ -90,7 +90,7 @@ extension Database {
 		let context = UnsafeMutablePointer<WALCommitHook>.allocate(capacity: 1)
 		context.initialize(to: block)
 
-		if let old = sqlite3_wal_hook(db, { context, db, db_name, pageCount in
+		if let old = sqlite3_wal_hook(connection, { context, db, db_name, pageCount in
 			//			guard db == self.db else {
 			//				fatalError("Unexpected database connection handle from sqlite3_wal_hook")
 			//			}
@@ -105,7 +105,7 @@ extension Database {
 
 	/// Removes the write-ahead log commit hook.
 	public func removeWALCommitHook() {
-		if let old = sqlite3_wal_hook(db, nil, nil) {
+		if let old = sqlite3_wal_hook(connection, nil, nil) {
 			let oldContext = old.assumingMemoryBound(to: WALCommitHook.self)
 			oldContext.deinitialize(count: 1)
 			oldContext.deallocate()
@@ -142,7 +142,7 @@ extension Database {
 		let context = UnsafeMutablePointer<UpdateHook>.allocate(capacity: 1)
 		context.initialize(to: block)
 
-		if let old = sqlite3_update_hook(db, { context, op, db_name, table_name, rowid in
+		if let old = sqlite3_update_hook(connection, { context, op, db_name, table_name, rowid in
 			let function_ptr = context.unsafelyUnwrapped.assumingMemoryBound(to: UpdateHook.self)
 
 			let changeType = RowChangeType(op)
@@ -159,7 +159,7 @@ extension Database {
 
 	/// Removes the update hook.
 	public func removeUpdateHook() {
-		if let old = sqlite3_update_hook(db, nil, nil) {
+		if let old = sqlite3_update_hook(connection, nil, nil) {
 			let oldContext = old.assumingMemoryBound(to: UpdateHook.self)
 			oldContext.deinitialize(count: 1)
 			oldContext.deallocate()
@@ -206,7 +206,7 @@ extension Database {
 
 		busyHandler?.initialize(to: block)
 
-		guard sqlite3_busy_handler(db, { context, count in
+		guard sqlite3_busy_handler(connection, { context, count in
 			return context.unsafelyUnwrapped.assumingMemoryBound(to: BusyHandler.self).pointee(Int(count)) ? 0 : 1
 		}, busyHandler) == SQLITE_OK else {
 			busyHandler?.deinitialize(count: 1)
@@ -226,8 +226,8 @@ extension Database {
 			busyHandler = nil
 		}
 
-		guard sqlite3_busy_handler(db, nil, nil) == SQLITE_OK else {
-			throw SQLiteError("Error removing busy handler", takingDescriptionFromDatabase: db)
+		guard sqlite3_busy_handler(connection, nil, nil) == SQLITE_OK else {
+			throw SQLiteError("Error removing busy handler", takingDescriptionFromDatabase: connection)
 		}
 	}
 
@@ -245,7 +245,7 @@ extension Database {
 			busyHandler = nil
 		}
 
-		guard sqlite3_busy_timeout(db, Int32(ms)) == SQLITE_OK else {
+		guard sqlite3_busy_timeout(connection, Int32(ms)) == SQLITE_OK else {
 			throw DatabaseError("Error setting busy timeout")
 		}
 	}

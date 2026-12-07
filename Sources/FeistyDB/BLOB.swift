@@ -39,7 +39,7 @@ public final class BLOB {
 		self.database = database
 
 		var blob: SQLiteBLOB? = nil
-		let rc = sqlite3_blob_open(database.db, schema, table, column, row, readOnly ? 0 : 1, &blob)
+		let rc = sqlite3_blob_open(database.connection, schema, table, column, row, readOnly ? 0 : 1, &blob)
 		guard rc == SQLITE_OK else {
 			throw SQLiteError("Error opening BLOB for schema \"\(schema)\"", code: rc)
 		}
@@ -102,7 +102,7 @@ public final class BLOB {
 	/// - Throws: An error if the BLOB could not be moved to the specified row.
 	public func reopen(_ row: Int64) throws {
 		guard sqlite3_blob_reopen(blob, row) == SQLITE_OK else {
-			throw SQLiteError("Error reopening BLOB for row \(row)", takingDescriptionFromDatabase: database.db)
+			throw SQLiteError("Error reopening BLOB for row \(row)", takingDescriptionFromDatabase: database.connection)
 		}
 	}
 }

@@ -204,11 +204,11 @@ extension Database {
 		}
 		let client_data_ptr = Unmanaged.passRetained(client_data).toOpaque()
 
-		guard sqlite3_create_module_v2(db, name, client_data.module, client_data_ptr, { client_data in
+		guard sqlite3_create_module_v2(connection, name, client_data.module, client_data_ptr, { client_data in
 			// Balance the +1 retain above
 			Unmanaged<VirtualTableModuleClientData>.fromOpaque(UnsafeRawPointer(client_data.unsafelyUnwrapped)).release()
 		}) == SQLITE_OK else {
-			throw SQLiteError("Error adding module \"\(name)\"", takingDescriptionFromDatabase: db)
+			throw SQLiteError("Error adding module \"\(name)\"", takingDescriptionFromDatabase: connection)
 		}
 	}
 
@@ -286,11 +286,11 @@ extension Database {
 		}
 		let client_data_ptr = Unmanaged.passRetained(client_data).toOpaque()
 
-		guard sqlite3_create_module_v2(db, name, client_data.module, client_data_ptr, { client_data in
+		guard sqlite3_create_module_v2(connection, name, client_data.module, client_data_ptr, { client_data in
 			// Balance the +1 retain above
 			Unmanaged<VirtualTableModuleClientData>.fromOpaque(UnsafeRawPointer(client_data.unsafelyUnwrapped)).release()
 		}) == SQLITE_OK else {
-			throw SQLiteError("Error adding module \"\(name)\"", takingDescriptionFromDatabase: db)
+			throw SQLiteError("Error adding module \"\(name)\"", takingDescriptionFromDatabase: connection)
 		}
 	}
 
@@ -300,8 +300,8 @@ extension Database {
 	///
 	/// - Throws: An error if the virtual table module could not be removed.
 	public func removeModule(_ name: String) throws {
-		guard sqlite3_create_module(db, name, nil, nil) == SQLITE_OK else {
-			throw SQLiteError("Error removing module \"\(name)\"", takingDescriptionFromDatabase: db)
+		guard sqlite3_create_module(connection, name, nil, nil) == SQLITE_OK else {
+			throw SQLiteError("Error removing module \"\(name)\"", takingDescriptionFromDatabase: connection)
 		}
 	}
 
@@ -312,8 +312,8 @@ extension Database {
 	/// - Throws: An error if the virtual table modules could not be removed.
 	public func removeAllModules(except: [String] = []) throws {
 		if except.isEmpty {
-			guard sqlite3_drop_modules(db, nil) == SQLITE_OK else {
-				throw SQLiteError("Error removing all modules", takingDescriptionFromDatabase: db)
+			guard sqlite3_drop_modules(connection, nil) == SQLITE_OK else {
+				throw SQLiteError("Error removing all modules", takingDescriptionFromDatabase: connection)
 			}
 		}
 		else {
@@ -330,8 +330,8 @@ extension Database {
 				}
 			}
 
-			guard sqlite3_drop_modules(db, &module_names_to_keep) == SQLITE_OK else {
-				throw SQLiteError("Error removing all modules except \"\(except)\"", takingDescriptionFromDatabase: db)
+			guard sqlite3_drop_modules(connection, &module_names_to_keep) == SQLITE_OK else {
+				throw SQLiteError("Error removing all modules except \"\(except)\"", takingDescriptionFromDatabase: connection)
 			}
 		}
 	}

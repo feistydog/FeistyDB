@@ -126,7 +126,7 @@ extension Database {
 	/// - SeeAlso: [Custom Tokenizers](https://www.sqlite.org/fts5.html#custom_tokenizers).
 	public func addTokenizer<T: FTS5Tokenizer>(_ name: String, type: T.Type) throws where T: AnyObject {
 		// Fail early if FTS5 is not available
-		let api_ptr = try get_fts5_api(for: db)
+		let api_ptr = try get_fts5_api(for: connection)
 
 		// Flesh out the struct containing the xCreate, xDelete, and xTokenize functions used by SQLite
 		var tokenizer_struct = fts5_tokenizer(xCreate: { (user_data, argv, argc, out) -> Int32 in
@@ -210,7 +210,7 @@ extension Database {
 		}) == SQLITE_OK else {
 			// xDestroy is not called if fts5_api.xCreateTokenizer() fails
 			Unmanaged<FTS5TokenizerCreator>.fromOpaque(user_data_ptr).release()
-			throw SQLiteError("Error creating FTS5 tokenizer", takingDescriptionFromDatabase: db)
+			throw SQLiteError("Error creating FTS5 tokenizer", takingDescriptionFromDatabase: connection)
 		}
 	}
 }

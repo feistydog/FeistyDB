@@ -32,7 +32,7 @@ extension Database {
 	public func addCollation(_ name: String, _ block: @escaping StringComparator) throws {
 		let function_ptr = UnsafeMutablePointer<StringComparator>.allocate(capacity: 1)
 		function_ptr.initialize(to: block)
-		guard sqlite3_create_collation_v2(db, name, SQLITE_UTF8, function_ptr, { (context, lhs_len, lhs_data, rhs_len, rhs_data) -> Int32 in
+		guard sqlite3_create_collation_v2(connection, name, SQLITE_UTF8, function_ptr, { (context, lhs_len, lhs_data, rhs_len, rhs_data) -> Int32 in
 			// Have total faith that SQLite will pass valid parameters and use unsafelyUnwrapped
 			let lhs = String(bytesNoCopy: UnsafeMutableRawPointer(mutating: lhs_data.unsafelyUnwrapped), length: Int(lhs_len), encoding: .utf8, freeWhenDone: false).unsafelyUnwrapped
 			let rhs = String(bytesNoCopy: UnsafeMutableRawPointer(mutating: rhs_data.unsafelyUnwrapped), length: Int(rhs_len), encoding: .utf8, freeWhenDone: false).unsafelyUnwrapped
@@ -46,7 +46,7 @@ extension Database {
 			function_ptr.deinitialize(count: 1)
 			function_ptr.deallocate()
 		}) == SQLITE_OK else {
-			throw SQLiteError("Error adding collation sequence \"\(name)\"", takingDescriptionFromDatabase: db)
+			throw SQLiteError("Error adding collation sequence \"\(name)\"", takingDescriptionFromDatabase: connection)
 		}
 	}
 
@@ -56,8 +56,8 @@ extension Database {
 	///
 	/// - Throws: An error if the collation function could not be removed.
 	public func removeCollation(_ name: String) throws {
-		guard sqlite3_create_collation_v2(db, name, SQLITE_UTF8, nil, nil, nil) == SQLITE_OK else {
-			throw SQLiteError("Error removing collation sequence \"\(name)\"", takingDescriptionFromDatabase: db)
+		guard sqlite3_create_collation_v2(connection, name, SQLITE_UTF8, nil, nil, nil) == SQLITE_OK else {
+			throw SQLiteError("Error removing collation sequence \"\(name)\"", takingDescriptionFromDatabase: connection)
 		}
 	}
 }

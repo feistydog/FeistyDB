@@ -133,7 +133,7 @@ extension Database {
 		function_ptr.initialize(to: block)
 
 		let function_flags = SQLITE_UTF8 | flags.asSQLiteFlags()
-		guard sqlite3_create_function_v2(db, name, Int32(arity), function_flags, function_ptr, { sqlite_context, argc, argv in
+		guard sqlite3_create_function_v2(connection, name, Int32(arity), function_flags, function_ptr, { sqlite_context, argc, argv in
 			let context = sqlite3_user_data(sqlite_context)
 			let function_ptr = context.unsafelyUnwrapped.assumingMemoryBound(to: SQLFunction.self)
 
@@ -150,7 +150,7 @@ extension Database {
 			function_ptr.deinitialize(count: 1)
 			function_ptr.deallocate()
 		}) == SQLITE_OK else {
-			throw SQLiteError("Error adding SQL scalar function \"\(name)\"", takingDescriptionFromDatabase: db)
+			throw SQLiteError("Error adding SQL scalar function \"\(name)\"", takingDescriptionFromDatabase: connection)
 		}
 	}
 
@@ -194,7 +194,7 @@ extension Database {
 		context_ptr.initialize(to: function)
 
 		let function_flags = SQLITE_UTF8 | flags.asSQLiteFlags()
-		guard sqlite3_create_function_v2(db, name, Int32(arity), function_flags, context_ptr, nil, { sqlite_context, argc, argv in
+		guard sqlite3_create_function_v2(connection, name, Int32(arity), function_flags, context_ptr, nil, { sqlite_context, argc, argv in
 			let context = sqlite3_user_data(sqlite_context)
 			let context_ptr = context.unsafelyUnwrapped.assumingMemoryBound(to: SQLAggregateFunction.self)
 			let function = context_ptr.pointee
@@ -222,7 +222,7 @@ extension Database {
 			context_ptr.deinitialize(count: 1)
 			context_ptr.deallocate()
 		}) == SQLITE_OK else {
-			throw SQLiteError("Error adding SQL aggregate function \"\(name)\"", takingDescriptionFromDatabase: db)
+			throw SQLiteError("Error adding SQL aggregate function \"\(name)\"", takingDescriptionFromDatabase: connection)
 		}
 	}
 
@@ -279,7 +279,7 @@ extension Database {
 		context_ptr.initialize(to: function)
 
 		let function_flags = SQLITE_UTF8 | flags.asSQLiteFlags()
-		guard sqlite3_create_window_function(db, name, Int32(arity), function_flags, context_ptr, { sqlite_context, argc, argv in
+		guard sqlite3_create_window_function(connection, name, Int32(arity), function_flags, context_ptr, { sqlite_context, argc, argv in
 			let context = sqlite3_user_data(sqlite_context)
 			let context_ptr = context.unsafelyUnwrapped.assumingMemoryBound(to: SQLAggregateWindowFunction.self)
 			let function = context_ptr.pointee
@@ -330,7 +330,7 @@ extension Database {
 			context_ptr.deinitialize(count: 1)
 			context_ptr.deallocate()
 		}) == SQLITE_OK else {
-			throw SQLiteError("Error adding SQL aggregate window function \"\(name)\"", takingDescriptionFromDatabase: db)
+			throw SQLiteError("Error adding SQL aggregate window function \"\(name)\"", takingDescriptionFromDatabase: connection)
 		}
 	}
 
@@ -341,8 +341,8 @@ extension Database {
 	///
 	/// - Throws: An error if the SQL function could not be removed.
 	public func removeFunction(_ name: String, arity: Int = -1) throws {
-		guard sqlite3_create_function_v2(db, name, Int32(arity), SQLITE_UTF8, nil, nil, nil, nil, nil) == SQLITE_OK else {
-			throw SQLiteError("Error removing SQL function \"\(name)\"", takingDescriptionFromDatabase: db)
+		guard sqlite3_create_function_v2(connection, name, Int32(arity), SQLITE_UTF8, nil, nil, nil, nil, nil) == SQLITE_OK else {
+			throw SQLiteError("Error removing SQL function \"\(name)\"", takingDescriptionFromDatabase: connection)
 		}
 	}
 }

@@ -73,8 +73,8 @@ public final class Statement {
 		self.database = database
 
 		var stmt: SQLitePreparedStatement? = nil
-		guard sqlite3_prepare_v2(database.db, sql, -1, &stmt, nil) == SQLITE_OK else {
-			throw SQLiteError("Error preparing SQL \"\(sql)\"", takingDescriptionFromDatabase: database.db)
+		guard sqlite3_prepare_v2(database.connection, sql, -1, &stmt, nil) == SQLITE_OK else {
+			throw SQLiteError("Error preparing SQL \"\(sql)\"", takingDescriptionFromDatabase: database.connection)
 		}
 
 		self.stmt = stmt!
