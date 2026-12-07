@@ -9,7 +9,7 @@ extension String {
 	/// Creates a string from `count` bytes of UTF-8 text provided by SQLite.
 	///
 	/// SQLite does not validate text encoding, so invalid UTF-8 sequences are replaced
-	/// with U+FFFD REPLACEMENT CHARACTER. Embedded NUL characters are preserved.
+	/// with U+FFFD REPLACEMENT CHARACTER. Embedded null characters are preserved.
 	///
 	/// - parameter text: A pointer to the UTF-8 bytes, which may be `nil` if `count` is `0`.
 	/// - parameter count: The number of bytes at `text`.

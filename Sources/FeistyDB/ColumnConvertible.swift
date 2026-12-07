@@ -225,7 +225,10 @@ extension Statement {
 
 extension String: ColumnConvertible {
 	public init(_ stmt: SQLitePreparedStatement, column idx: Int32) {
-		self.init(cString: sqlite3_column_text(stmt, idx))
+		// sqlite3_column_text() must be called before sqlite3_column_bytes()
+		let text = sqlite3_column_text(stmt, idx)
+		let byteCount = sqlite3_column_bytes(stmt, idx)
+		self.init(sqliteText: text, count: byteCount)
 	}
 }
 

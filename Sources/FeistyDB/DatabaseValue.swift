@@ -109,7 +109,10 @@ extension DatabaseValue {
 			self = .float(sqlite3_column_double(stmt, idx))
 
 		case SQLITE_TEXT:
-			self = .text(String(cString: sqlite3_column_text(stmt, idx)))
+			// sqlite3_column_text() must be called before sqlite3_column_bytes()
+			let text = sqlite3_column_text(stmt, idx)
+			let byteCount = sqlite3_column_bytes(stmt, idx)
+			self = .text(String(sqliteText: text, count: byteCount))
 
 		case SQLITE_BLOB:
 			let byteCount = Int(sqlite3_column_bytes(stmt, idx))
@@ -146,7 +149,10 @@ extension DatabaseValue {
 		case SQLITE_FLOAT:
 			self = .float(sqlite3_value_double(value))
 		case SQLITE_TEXT:
-			self = .text(String(cString: sqlite3_value_text(value)))
+			// sqlite3_value_text() must be called before sqlite3_value_bytes()
+			let text = sqlite3_value_text(value)
+			let byteCount = sqlite3_value_bytes(value)
+			self = .text(String(sqliteText: text, count: byteCount))
 		case SQLITE_BLOB:
 			let byteCount = Int(sqlite3_value_bytes(value))
 			if byteCount > 0 {

@@ -40,7 +40,8 @@ public protocol ParameterBindable {
 
 extension String: ParameterBindable {
 	public func bind(to stmt: SQLitePreparedStatement, parameter idx: Int32) throws {
-		guard sqlite3_bind_text(stmt, idx, self, -1, SQLITE_TRANSIENT) == SQLITE_OK else {
+		// Pass an explicit length so embedded null characters are preserved
+		guard sqlite3_bind_text64(stmt, idx, self, UInt64(self.utf8.count), SQLITE_TRANSIENT, UInt8(SQLITE_UTF8)) == SQLITE_OK else {
 			throw SQLiteError("Error binding String \"\(self)\" to parameter \(idx)", takingDescriptionFromStatement: stmt)
 		}
 	}
