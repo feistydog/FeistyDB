@@ -92,7 +92,7 @@ class FeistyDBTests: XCTestCase {
 		}
 	}
 
-	func testBatchWithNull() throws {
+	func testBatchWithSQLNull() throws {
 		let db = try Database()
 		var rows = [[String: String?]]()
 		try db.batch(sql: "select null as a, 'x' as b;") { rows.append($0) }
