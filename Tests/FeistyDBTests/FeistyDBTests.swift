@@ -196,6 +196,16 @@ class FeistyDBTests: XCTestCase {
 		}
 	}
 
+	func testBatchWithNull() throws {
+		let db = try Database()
+		var rows = [[String: String?]]()
+		try db.batch(sql: "select null as a, 'x' as b;") { rows.append($0) }
+		XCTAssertEqual(rows.count, 1)
+		XCTAssertEqual(rows[0].keys.sorted(), ["a", "b"])
+		XCTAssertEqual(rows[0]["a"], .some(nil))
+		XCTAssertEqual(rows[0]["b"], "x")
+	}
+
 	func testInsert() {
 		let db = try! Database()
 
