@@ -1,0 +1,111 @@
+//
+// SPDX-FileCopyrightText: 2015 Feisty Dog, LLC <contact@feisty-dog.com>
+// SPDX-License-Identifier: MIT
+//
+// Part of https://github.com/feistydog/FeistyDB
+//
+
+import Foundation
+import CSQLite
+
+extension Database {
+	/// Possible database transaction types.
+	///
+	/// - SeeAlso: [Transactions in SQLite](https://sqlite.org/lang_transaction.html).
+	public enum TransactionType: Sendable {
+		/// A deferred transaction.
+		case deferred
+		/// An immediate transaction.
+		case immediate
+		/// An exclusive transaction.
+		case exclusive
+	}
+
+	/// Begins a database transaction.
+	///
+	/// - Note: Database transactions may not be nested.
+	///
+	/// - Parameter type: The type of transaction to initiate.
+	///
+	/// - Throws: An error if the transaction could not be started.
+	///
+	/// - SeeAlso: [BEGIN TRANSACTION](https://sqlite.org/lang_transaction.html).
+	public func begin(type: TransactionType = .deferred) throws {
+		let sql: String
+		switch type {
+		case .deferred:		sql = "BEGIN DEFERRED TRANSACTION;"
+		case .immediate:	sql = "BEGIN IMMEDIATE TRANSACTION;"
+		case .exclusive:	sql = "BEGIN EXCLUSIVE TRANSACTION;"
+		}
+
+		guard sqlite3_exec(db, sql, nil, nil, nil) == SQLITE_OK else {
+			throw SQLiteError("Error beginning transaction", takingDescriptionFromDatabase: db)
+		}
+	}
+
+	/// Rolls back the active database transaction.
+	///
+	/// - Throws: An error if the transaction could not be rolled back or there is no active transaction.
+	public func rollback() throws {
+		guard sqlite3_exec(db, "ROLLBACK;", nil, nil, nil) == SQLITE_OK else {
+			throw SQLiteError("Error rolling back", takingDescriptionFromDatabase: db)
+		}
+	}
+
+	/// Commits the active database transaction.
+	///
+	/// - Throws: An error if the transaction could not be committed or there is no active transaction.
+	public func commit() throws {
+		guard sqlite3_exec(db, "COMMIT;", nil, nil, nil) == SQLITE_OK else {
+			throw SQLiteError("Error committing", takingDescriptionFromDatabase: db)
+		}
+	}
+
+	/// The action taken to end a transaction when its block returns.
+	public enum TransactionAction: Sendable {
+		/// Commit the transaction when the block returns (the default).
+		case commit
+		/// Roll back the transaction when the block returns.
+		case rollback
+	}
+
+	/// A series of database actions grouped into a transaction.
+	///
+	/// - Parameter database: A `Database` used for database access within the block.
+	/// - Parameter action: Set to `.rollback` to roll the transaction back; defaults to `.commit`.
+	///
+	/// - Returns: The value to return from the transaction.
+	public typealias TransactionBlock<T> = (_ database: Database, _ action: inout TransactionAction) throws -> T
+
+	/// Performs a transaction on the database.
+	///
+	/// - Parameter type: The type of transaction to perform.
+	/// - Parameter block: A closure performing the database operation.
+	///
+	/// - Throws: Any error thrown in `block` or an error if the transaction could not be started, rolled back, or committed.
+	///
+	/// - Returns: The result of the transaction.
+	///
+	/// - Important: The transaction commits unless `action` is set to `.rollback` or `block` throws an error.
+	///   If `block` throws an error the transaction is rolled back and the error is re-thrown.
+	/// - Note: If an error occurs committing the transaction a rollback is attempted and the error is re-thrown.
+	public func transaction<T>(type: Database.TransactionType = .deferred, _ block: TransactionBlock<T>) throws -> T {
+		try begin(type: type)
+		do {
+			var action = TransactionAction.commit
+			let result = try block(self, &action)
+			switch action {
+			case .commit:
+				try commit()
+			case .rollback:
+				try rollback()
+			}
+			return result
+		} catch let error {
+			if !isInAutocommitMode {
+				try? rollback()
+			}
+			throw error
+		}
+	}
+}
