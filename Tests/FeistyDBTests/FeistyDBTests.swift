@@ -181,6 +181,29 @@ class FeistyDBTests: XCTestCase {
 		XCTAssertEqual(try statement.index(ofColumn: "b"), 1)
 	}
 
+	func testIntegerColumnOutOfRange() throws {
+		let db = try Database()
+
+		XCTAssertThrowsError(try db.prepare(sql: "select 300;").front() as Int8)
+		XCTAssertThrowsError(try db.prepare(sql: "select -1;").front() as UInt8)
+		XCTAssertThrowsError(try db.prepare(sql: "select 40000;").front() as Int16)
+		XCTAssertThrowsError(try db.prepare(sql: "select -1;").front() as UInt16)
+		XCTAssertThrowsError(try db.prepare(sql: "select 3000000000;").front() as Int32)
+		XCTAssertThrowsError(try db.prepare(sql: "select -1;").front() as UInt32)
+
+		// Values in range still convert
+		XCTAssertEqual(try db.prepare(sql: "select -128;").front() as Int8, -128)
+		XCTAssertEqual(try db.prepare(sql: "select 255;").front() as UInt8, 255)
+
+		// UInt and UInt64 round-trip through their bit patterns
+		let statement = try db.prepare(sql: "select ?;")
+		try statement.bind(value: UInt64.max, toParameter: 1)
+		XCTAssertEqual(try statement.front() as UInt64, UInt64.max)
+		try statement.reset()
+		try statement.bind(value: UInt.max, toParameter: 1)
+		XCTAssertEqual(try statement.front() as UInt, UInt.max)
+	}
+
 	func testInsert() {
 		let db = try! Database()
 
