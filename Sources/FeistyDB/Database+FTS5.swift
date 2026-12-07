@@ -230,7 +230,7 @@ extension Database.FTS5TokenizationReason {
 		case FTS5_TOKENIZE_QUERY: 							self = .query
 		case FTS5_TOKENIZE_QUERY | FTS5_TOKENIZE_PREFIX: 	self = .prefix
 		case FTS5_TOKENIZE_AUX: 							self = .aux
-		default:											preconditionFailure("Unexpected FTS5 flag")
+		default:											preconditionFailure("Unknown FTS5 flags \(flags)")
 		}
 	}
 }
