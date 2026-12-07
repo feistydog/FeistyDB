@@ -225,7 +225,7 @@ public struct ChangesetOperation {
 
 		self.iterator = iterator
 		self.isConflict = isConflict
-		self.table = String(utf8String: table_name.unsafelyUnwrapped).unsafelyUnwrapped
+		self.table = String(cString: table_name.unsafelyUnwrapped)
 		self.columnCount = Int(cols)
 		self.operation = Database.RowChangeType(op)
 		self.indirect = indirect != 0
@@ -567,9 +567,7 @@ extension Database {
 					return 1
 				}
 
-				let ptr = UnsafeMutableRawPointer(mutating: table_name.unsafelyUnwrapped)
-				let table = String(bytesNoCopy: ptr, length: strlen(table_name.unsafelyUnwrapped), encoding: .utf8, freeWhenDone: false).unsafelyUnwrapped
-//				let table = String(utf8String: table_name.unsafelyUnwrapped).unsafelyUnwrapped
+				let table = String(cString: table_name.unsafelyUnwrapped)
 				return isIncluded(table) ? 1 : 0
 			}, { (context, raw_conflict, iter) -> Int32 in
 				let context_ptr = context.unsafelyUnwrapped.assumingMemoryBound(to: ChangesetApplyContext.self)

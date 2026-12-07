@@ -33,9 +33,9 @@ extension Database {
 		let function_ptr = UnsafeMutablePointer<StringComparator>.allocate(capacity: 1)
 		function_ptr.initialize(to: block)
 		guard sqlite3_create_collation_v2(db, name, SQLITE_UTF8, function_ptr, { (context, lhs_len, lhs_data, rhs_len, rhs_data) -> Int32 in
-			// Have total faith that SQLite will pass valid parameters and use unsafelyUnwrapped
-			let lhs = String(bytesNoCopy: UnsafeMutableRawPointer(mutating: lhs_data.unsafelyUnwrapped), length: Int(lhs_len), encoding: .utf8, freeWhenDone: false).unsafelyUnwrapped
-			let rhs = String(bytesNoCopy: UnsafeMutableRawPointer(mutating: rhs_data.unsafelyUnwrapped), length: Int(rhs_len), encoding: .utf8, freeWhenDone: false).unsafelyUnwrapped
+			// SQLite does not validate UTF-8 and may pass nil for zero-length text
+			let lhs = String(sqliteText: lhs_data, count: lhs_len)
+			let rhs = String(sqliteText: rhs_data, count: rhs_len)
 
 			// Cast context to the appropriate type and call the comparator
 			let function_ptr = context.unsafelyUnwrapped.assumingMemoryBound(to: StringComparator.self)

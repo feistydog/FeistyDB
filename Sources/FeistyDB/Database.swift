@@ -268,11 +268,9 @@ extension Database {
 
 				var row = [String: String?]()
 				for i in 0 ..< Int(count) {
-					let raw_name = names[i].unsafelyUnwrapped
-					let name = String(bytesNoCopy: raw_name, length: strlen(raw_name), encoding: .utf8, freeWhenDone: false).unsafelyUnwrapped
+					let name = String(cString: names[i].unsafelyUnwrapped)
 					if let raw_value = values[i] {
-						let value = String(bytesNoCopy: raw_value, length: strlen(raw_value), encoding: .utf8, freeWhenDone: false).unsafelyUnwrapped
-						row[name] = value
+						row[name] = String(cString: raw_value)
 					} else {
 						row[name] = .some(nil)
 					}

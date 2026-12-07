@@ -9,111 +9,7 @@ import XCTest
 import CSQLite
 @testable import FeistyDB
 
-/// A virtual table module implementing a shuffled integer sequence
-///
-/// Usage:
-/// ```
-/// CREATE VIRTUAL TABLE temp.shuffled USING shuffled_sequence(count=10);
-/// SELECT * from shuffled;
-/// ```
-///
-/// Required parameter: count
-/// Optional parameter: start
-final class ShuffledSequenceModule: VirtualTableModule {
-	final class Cursor: VirtualTableCursor {
-		let table: ShuffledSequenceModule
-		var _rowid: Int64 = 0
-
-		init(_ table: ShuffledSequenceModule) {
-			self.table = table
-		}
-
-		func column(_ index: Int32) -> DatabaseValue {
-			return .integer(Int64(table.values[Int(_rowid - 1)]))
-		}
-
-		func next() {
-			_rowid += 1
-		}
-
-		func rowid() -> Int64 {
-			_rowid
-		}
-
-		func filter(_ arguments: [DatabaseValue], indexNumber: Int32, indexName: String?) {
-			_rowid = 1
-		}
-
-		var eof: Bool {
-			_rowid > table.values.count
-		}
-	}
-
-	let values: [Int]
-
-	required init(database: Database, arguments: [String], create: Bool) throws {
-		var count = 0
-		var start = 1
-
-		for argument in arguments.suffix(from: 3) {
-			let parts = argument.split(separator: "=", maxSplits: 1).map { $0.trimmingCharacters(in: .whitespaces) }
-			guard let key = parts.first else {
-				continue
-			}
-			switch key {
-			case "count":
-				guard parts.count == 2 else {
-					throw SQLiteError("Missing value for count", code: SQLITE_ERROR)
-				}
-				guard let value = Int(parts[1]), value > 0 else {
-					throw SQLiteError("Invalid value for count", code: SQLITE_ERROR)
-				}
-				count = value
-			case "start":
-				guard parts.count == 2 else {
-					throw SQLiteError("Missing value for start", code: SQLITE_ERROR)
-				}
-				guard let value = Int(parts[1]) else {
-					throw SQLiteError("Invalid value for start", code: SQLITE_ERROR)
-				}
-				start = value
-			default:
-				continue
-			}
-		}
-
-		guard count > 0 else {
-			throw SQLiteError("Invalid value for count", code: SQLITE_ERROR)
-		}
-
-		values = (start ..< start + count).shuffled()
-	}
-
-	var declaration: String {
-		"CREATE TABLE x(value)"
-	}
-
-	var options: Database.VirtualTableModuleOptions {
-		[.innocuous]
-	}
-
-	func bestIndex(_ indexInfo: inout sqlite3_index_info) -> VirtualTableModuleBestIndexResult {
-		.ok
-	}
-
-	func openCursor() -> VirtualTableCursor {
-		Cursor(self)
-	}
-}
-
-private struct DecodablePayload: Codable, ColumnConvertible {
-	var x: Int
-}
-
-// MARK: -
-
 class FeistyDBTests: XCTestCase {
-
 	/// Creates a URL for a temporary file on disk. Registers a teardown block to
 	/// delete a file at that URL (if one exists) during test teardown.
 	func temporaryFileURL() -> URL {
@@ -204,6 +100,14 @@ class FeistyDBTests: XCTestCase {
 		XCTAssertEqual(rows[0].keys.sorted(), ["a", "b"])
 		XCTAssertEqual(rows[0]["a"], .some(nil))
 		XCTAssertEqual(rows[0]["b"], "x")
+	}
+
+	func testBatchWithInvalidUTF8() throws {
+		let db = try Database()
+		var rows = [[String: String?]]()
+		try db.batch(sql: "select cast(x'ff' as text) as a;") { rows.append($0) }
+		XCTAssertEqual(rows.count, 1)
+		XCTAssertEqual(rows[0]["a"], "\u{FFFD}")
 	}
 
 	func testInsert() {
@@ -468,6 +372,25 @@ class FeistyDBTests: XCTestCase {
 		XCTAssertEqual(str, "zeca")
 	}
 
+	func testCustomCollationWithInvalidUTF8() throws {
+		let db = try Database()
+
+		var compared = Set<String>()
+		try db.addCollation("recording", { (a, b) -> ComparisonResult in
+			compared.insert(a)
+			compared.insert(b)
+			return a.compare(b)
+		})
+
+		try db.execute(sql: "create table t1(a text);")
+		try db.execute(sql: "insert into t1(a) values (cast(x'ff' as text)), (''), ('a');")
+
+		let values: [String] = try db.prepare(sql: "select a from t1 order by a collate recording;").column(0)
+		XCTAssertEqual(values.count, 3)
+		XCTAssertTrue(compared.contains("\u{FFFD}"))
+		XCTAssertTrue(compared.contains(""))
+	}
+
 	func testCustomFunction() {
 		let db = try! Database()
 
@@ -681,6 +604,16 @@ class FeistyDBTests: XCTestCase {
 		}
 	}
 	
+	func testCustomTokenizerWithInvalidUTF8() throws {
+		let db = try Database()
+		try db.addTokenizer("recording", type: RecordingTokenizer.self)
+		try db.execute(sql: "create virtual table t1 USING fts5(a, tokenize = 'recording');")
+
+		RecordingTokenizer.texts.removeAll()
+		try db.execute(sql: "insert into t1(a) values (cast(x'ff' as text));")
+		XCTAssertTrue(RecordingTokenizer.texts.contains("\u{FFFD}"))
+	}
+
 	func testDatabaseBindings() {
 		let db = try! Database()
 
@@ -1239,4 +1172,92 @@ class FeistyDBTests: XCTestCase {
 
 	#endif
 
+}
+
+// MARK: -
+
+/// A virtual table module implementing a shuffled integer sequence
+///
+/// Usage:
+/// ```
+/// CREATE VIRTUAL TABLE temp.shuffled USING shuffled_sequence(count=10);
+/// SELECT * from shuffled;
+/// ```
+///
+/// Required parameter: count
+/// Optional parameter: start
+final class ShuffledSequenceModule: VirtualTableModule {
+	final class Cursor: VirtualTableCursor {
+		let table: ShuffledSequenceModule
+		var _rowid: Int64 = 0
+
+		init(_ table: ShuffledSequenceModule) { self.table = table }
+		func column(_ index: Int32) -> DatabaseValue { .integer(Int64(table.values[Int(_rowid - 1)])) }
+		func next() { _rowid += 1 }
+		func rowid() -> Int64 { _rowid }
+		func filter(_ arguments: [DatabaseValue], indexNumber: Int32, indexName: String?) { _rowid = 1 }
+
+		var eof: Bool { _rowid > table.values.count }
+	}
+
+	let values: [Int]
+
+	required init(database: Database, arguments: [String], create: Bool) throws {
+		var count = 0
+		var start = 1
+
+		for argument in arguments.suffix(from: 3) {
+			let parts = argument.split(separator: "=", maxSplits: 1).map { $0.trimmingCharacters(in: .whitespaces) }
+			guard let key = parts.first else {
+				continue
+			}
+			switch key {
+			case "count":
+				guard parts.count == 2 else {
+					throw SQLiteError("Missing value for count", code: SQLITE_ERROR)
+				}
+				guard let value = Int(parts[1]), value > 0 else {
+					throw SQLiteError("Invalid value for count", code: SQLITE_ERROR)
+				}
+				count = value
+			case "start":
+				guard parts.count == 2 else {
+					throw SQLiteError("Missing value for start", code: SQLITE_ERROR)
+				}
+				guard let value = Int(parts[1]) else {
+					throw SQLiteError("Invalid value for start", code: SQLITE_ERROR)
+				}
+				start = value
+			default:
+				continue
+			}
+		}
+
+		guard count > 0 else {
+			throw SQLiteError("Invalid value for count", code: SQLITE_ERROR)
+		}
+
+		values = (start ..< start + count).shuffled()
+	}
+
+	var declaration: String { "CREATE TABLE x(value)" }
+	var options: Database.VirtualTableModuleOptions { [.innocuous] }
+
+	func bestIndex(_ indexInfo: inout sqlite3_index_info) -> VirtualTableModuleBestIndexResult { .ok }
+	func openCursor() -> VirtualTableCursor { Cursor(self) }
+}
+
+private struct DecodablePayload: Codable, ColumnConvertible {
+	var x: Int
+}
+
+/// An FTS5 tokenizer that records the text it is given and produces no tokens
+private final class RecordingTokenizer: FTS5Tokenizer {
+	nonisolated(unsafe) static var texts = [String]()
+
+	required init(arguments: [String]) {}
+	func setText(_ text: String, reason: Database.FTS5TokenizationReason) { Self.texts.append(text) }
+	func advance() -> Bool { false }
+	func currentToken() -> String? { nil }
+	func copyCurrentToken(to buffer: UnsafeMutablePointer<UInt8>, capacity: Int) throws -> Int { 0 }
 }

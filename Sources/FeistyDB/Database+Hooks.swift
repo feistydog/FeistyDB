@@ -94,7 +94,7 @@ extension Database {
 			//			guard db == self.db else {
 			//				fatalError("Unexpected database connection handle from sqlite3_wal_hook")
 			//			}
-			let database = String(utf8String: db_name.unsafelyUnwrapped).unsafelyUnwrapped
+			let database = String(cString: db_name.unsafelyUnwrapped)
 			return context.unsafelyUnwrapped.assumingMemoryBound(to: WALCommitHook.self).pointee(database, Int(pageCount))
 		}, context) {
 			let oldContext = old.assumingMemoryBound(to: WALCommitHook.self)
@@ -146,8 +146,8 @@ extension Database {
 			let function_ptr = context.unsafelyUnwrapped.assumingMemoryBound(to: UpdateHook.self)
 
 			let changeType = RowChangeType(op)
-			let database = String(utf8String: db_name.unsafelyUnwrapped).unsafelyUnwrapped
-			let table = String(utf8String: table_name.unsafelyUnwrapped).unsafelyUnwrapped
+			let database = String(cString: db_name.unsafelyUnwrapped)
+			let table = String(cString: table_name.unsafelyUnwrapped)
 
 			function_ptr.pointee(changeType, database, table, rowid)
 		}, context) {
@@ -360,8 +360,8 @@ extension Database {
 			let function_ptr = context.unsafelyUnwrapped.assumingMemoryBound(to: PreUpdateHook.self)
 
 			let changeType = Database.PreUpdateChange.ChangeType(op, old_rowid, new_rowid)
-			let database = String(utf8String: db_name.unsafelyUnwrapped).unsafelyUnwrapped
-			let table = String(utf8String: table_name.unsafelyUnwrapped).unsafelyUnwrapped
+			let database = String(cString: db_name.unsafelyUnwrapped)
+			let table = String(cString: table_name.unsafelyUnwrapped)
 
 			let update = PreUpdateChange(db: db.unsafelyUnwrapped, changeType: changeType, database: database, table: table)
 			function_ptr.pointee(update)

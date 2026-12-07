@@ -132,7 +132,7 @@ extension Database {
 		var tokenizer_struct = fts5_tokenizer(xCreate: { (user_data, argv, argc, out) -> Int32 in
 			// Create the tokenizer instance using the creation function passed to fts5_api.xCreateTokenizer()
 			let args = UnsafeBufferPointer(start: argv, count: Int(argc))
-			let arguments = args.map { String(utf8String: $0.unsafelyUnwrapped).unsafelyUnwrapped }
+			let arguments = args.map { String(cString: $0.unsafelyUnwrapped) }
 
 			let tokenizer: FTS5Tokenizer
 			do {
@@ -156,7 +156,7 @@ extension Database {
 			let tokenizer = Unmanaged<AnyObject>.fromOpaque(UnsafeRawPointer(tokenizer_ptr.unsafelyUnwrapped)).takeUnretainedValue() as! FTS5Tokenizer
 
 			// Set the text to be tokenized
-			let text = String(bytesNoCopy: UnsafeMutableRawPointer(mutating: text_utf8.unsafelyUnwrapped), length: Int(text_len), encoding: .utf8, freeWhenDone: false).unsafelyUnwrapped
+			let text = String(sqliteText: text_utf8, count: text_len)
 			let reason = FTS5TokenizationReason(flags)
 
 			tokenizer.setText(text, reason: reason)
