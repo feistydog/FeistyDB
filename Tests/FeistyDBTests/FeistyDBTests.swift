@@ -56,28 +56,29 @@ final class ShuffledSequenceModule: VirtualTableModule {
 		var start = 1
 
 		for argument in arguments.suffix(from: 3) {
-			let scanner = Scanner(string: argument)
-			scanner.charactersToBeSkipped = .whitespaces
-			guard let token = scanner.scanUpToString("=") else {
+			let parts = argument.split(separator: "=", maxSplits: 1).map { $0.trimmingCharacters(in: .whitespaces) }
+			guard let key = parts.first else {
 				continue
 			}
-			if token == "count" {
-				guard scanner.scanString("=") != nil else {
+			switch key {
+			case "count":
+				guard parts.count == 2 else {
 					throw SQLiteError("Missing value for count", code: SQLITE_ERROR)
 				}
-				guard let value = scanner.scanInt(), value > 0 else {
+				guard let value = Int(parts[1]), value > 0 else {
 					throw SQLiteError("Invalid value for count", code: SQLITE_ERROR)
 				}
 				count = value
-			}
-			else if token == "start" {
-				guard scanner.scanString("=") != nil else {
+			case "start":
+				guard parts.count == 2 else {
 					throw SQLiteError("Missing value for start", code: SQLITE_ERROR)
 				}
-				guard let value = scanner.scanInt() else {
+				guard let value = Int(parts[1]) else {
 					throw SQLiteError("Invalid value for start", code: SQLITE_ERROR)
 				}
 				start = value
+			default:
+				continue
 			}
 		}
 
