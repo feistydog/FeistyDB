@@ -28,7 +28,7 @@ extension DatabaseValue: ParameterBindable {
 
 		case .blob(let b):
 			try b.withUnsafeBytes {
-				guard sqlite3_bind_blob(stmt, idx, $0.baseAddress, Int32(b.count), SQLITE_TRANSIENT) == SQLITE_OK else {
+				guard sqlite3_bind_blob64(stmt, idx, $0.baseAddress, UInt64(b.count), SQLITE_TRANSIENT) == SQLITE_OK else {
 					throw SQLiteError("Error binding Data to parameter \(idx)", takingDescriptionFromStatement: stmt)
 				}
 			}
