@@ -91,9 +91,9 @@ extension Database {
 		context.initialize(to: block)
 
 		if let old = sqlite3_wal_hook(connection, { context, db, db_name, pageCount in
-			//			guard db == self.db else {
-			//				fatalError("Unexpected database connection handle from sqlite3_wal_hook")
-			//			}
+//			guard connection == self.connection else {
+//				fatalError("Unexpected database connection handle from sqlite3_wal_hook")
+//			}
 			let database = String(utf8String: db_name.unsafelyUnwrapped).unsafelyUnwrapped
 			return context.unsafelyUnwrapped.assumingMemoryBound(to: WALCommitHook.self).pointee(database, Int(pageCount))
 		}, context) {
@@ -275,7 +275,7 @@ extension Database {
 		}
 
 		/// The underlying `sqlite3 *` database.
-		let db: SQLiteDatabaseConnection
+		let connection: SQLiteDatabaseConnection
 
 		/// The type of pre-update change.
 		public let changeType: ChangeType
@@ -286,12 +286,12 @@ extension Database {
 
 		/// Returns the number of columns in the row that is being inserted, updated, or deleted.
 		public var count: Int {
-			Int(sqlite3_preupdate_count(db))
+			Int(sqlite3_preupdate_count(connection))
 		}
 
 		/// Returns 0 if the pre-update callback was invoked as a result of a direct insert, update, or delete operation; or 1 for inserts, updates, or deletes invoked by top-level triggers; or 2 for changes resulting from triggers called by top-level triggers; and so forth.
 		public var depth: Int {
-			Int(sqlite3_preupdate_depth(db))
+			Int(sqlite3_preupdate_depth(connection))
 		}
 
 		/// Returns the value for the column at `index` of the table row before it is updated.
@@ -311,8 +311,8 @@ extension Database {
 				throw DatabaseError("sqlite3_preupdate_old() is undefined for insertions")
 			}
 			var value: SQLiteValue?
-			guard sqlite3_preupdate_old(db, Int32(index), &value) == SQLITE_OK else {
-				throw SQLiteError("Unable to retrieve old value in pre-update hook", takingDescriptionFromDatabase: db)
+			guard sqlite3_preupdate_old(connection, Int32(index), &value) == SQLITE_OK else {
+				throw SQLiteError("Unable to retrieve old value in pre-update hook", takingDescriptionFromDatabase: connection)
 			}
 			return DatabaseValue(value.unsafelyUnwrapped)
 		}
@@ -334,8 +334,8 @@ extension Database {
 				throw DatabaseError("sqlite3_preupdate_new() is undefined for deletions")
 			}
 			var value: SQLiteValue?
-			guard sqlite3_preupdate_new(db, Int32(index), &value) == SQLITE_OK else {
-				throw SQLiteError("Unable to retrieve new value in pre-update hook", takingDescriptionFromDatabase: db)
+			guard sqlite3_preupdate_new(connection, Int32(index), &value) == SQLITE_OK else {
+				throw SQLiteError("Unable to retrieve new value in pre-update hook", takingDescriptionFromDatabase: connection)
 			}
 			return DatabaseValue(value.unsafelyUnwrapped)
 		}
@@ -357,14 +357,14 @@ extension Database {
 		let context = UnsafeMutablePointer<PreUpdateHook>.allocate(capacity: 1)
 		context.initialize(to: block)
 
-		if let old = sqlite3_preupdate_hook(db, { context, db, op, db_name, table_name, old_rowid, new_rowid in
+		if let old = sqlite3_preupdate_hook(connection, { context, db, op, db_name, table_name, old_rowid, new_rowid in
 			let function_ptr = context.unsafelyUnwrapped.assumingMemoryBound(to: PreUpdateHook.self)
 
 			let changeType = Database.PreUpdateChange.ChangeType(op, old_rowid, new_rowid)
 			let database = String(utf8String: db_name.unsafelyUnwrapped).unsafelyUnwrapped
 			let table = String(utf8String: table_name.unsafelyUnwrapped).unsafelyUnwrapped
 
-			let update = PreUpdateChange(db: db.unsafelyUnwrapped, changeType: changeType, database: database, table: table)
+			let update = PreUpdateChange(connection: db.unsafelyUnwrapped, changeType: changeType, database: database, table: table)
 			function_ptr.pointee(update)
 		}, context) {
 			let oldContext = old.assumingMemoryBound(to: PreUpdateHook.self)
@@ -375,7 +375,7 @@ extension Database {
 
 	/// Removes the pre-update hook.
 	public func removePreUpdateHook() {
-		if let old = sqlite3_preupdate_hook(db, nil, nil) {
+		if let old = sqlite3_preupdate_hook(connection, nil, nil) {
 			let oldContext = old.assumingMemoryBound(to: PreUpdateHook.self)
 			oldContext.deinitialize(count: 1)
 			oldContext.deallocate()
