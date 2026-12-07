@@ -204,6 +204,24 @@ class FeistyDBTests: XCTestCase {
 		XCTAssertEqual(try statement.front() as UInt, UInt.max)
 	}
 
+	func testBindNamedParameterCollections() throws {
+		let db = try Database()
+		try db.execute(sql: "create table t1(a, b);")
+
+		// A homogeneous dictionary
+		let values: [String: Int] = [":a": 1, ":b": 2]
+		try db.execute(sql: "insert into t1(a, b) values (:a, :b);", parameters: values)
+
+		// Ordered pairs
+		let pairs: KeyValuePairs<String, String> = [":a": "x", ":b": "y"]
+		try db.prepare(sql: "insert into t1(a, b) values (:a, :b);").bind(parameters: pairs).execute()
+
+		let count: Int = try db.prepare(sql: "select count(*) from t1;").front()
+		XCTAssertEqual(count, 2)
+		let b: String = try db.prepare(sql: "select b from t1 where a = 'x';").front()
+		XCTAssertEqual(b, "y")
+	}
+
 	func testInsert() {
 		let db = try! Database()
 
