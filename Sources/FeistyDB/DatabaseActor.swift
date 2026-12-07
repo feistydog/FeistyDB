@@ -6,6 +6,7 @@
 //
 
 import Foundation
+import CSQLite
 
 /// An actor providing serialized, asynchronous access to a database.
 ///
@@ -36,6 +37,9 @@ public actor DatabaseActor {
 	///
 	/// - Throws: An error if the database could not be created.
 	public init() throws {
+#if DEBUG
+		precondition(sqlite3_threadsafe() != 0)
+#endif
 		self.database = try Database()
 	}
 
@@ -45,6 +49,9 @@ public actor DatabaseActor {
 	///
 	/// - Throws: An error if the database could not be opened.
 	public init(url: URL) throws {
+#if DEBUG
+		precondition(sqlite3_threadsafe() != 0)
+#endif
 		self.database = try Database(url: url)
 	}
 
@@ -54,6 +61,9 @@ public actor DatabaseActor {
 	///
 	/// - Parameter database: The database to be serialized.
 	public init(database: sending Database) {
+#if DEBUG
+		precondition(sqlite3_threadsafe() != 0)
+#endif
 		self.database = database
 	}
 
