@@ -301,6 +301,6 @@ extension DatabaseReadQueue {
 	///
 	/// - Returns: The result of the transaction.
 	public func performReadTransaction<T>(block: @escaping ReadTransactionBlock<T>) async throws -> sending T {
-		try await perform { _ in try self.database.readTransaction(block) }
+		try await perform { try $0.readTransaction(block) }
 	}
 }

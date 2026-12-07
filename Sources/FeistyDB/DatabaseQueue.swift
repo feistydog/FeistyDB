@@ -294,7 +294,7 @@ extension DatabaseQueue {
 	///   If `block` throws an error the transaction is rolled back and the error is re-thrown.
 	/// - Note: If an error occurs committing the transaction a rollback is attempted and the error is re-thrown.
 	@discardableResult public func performTransaction<T>(type: Database.TransactionType = .deferred, _ block: @escaping TransactionBlock<T>) async throws -> sending T {
-		try await perform { _ in try self.database.transaction(type: type, block) }
+		try await perform { try $0.transaction(type: type, block) }
 	}
 
 	/// Performs an asynchronous savepoint on the database.
@@ -309,6 +309,6 @@ extension DatabaseQueue {
 	///   If `block` throws an error the savepoint's changes are rolled back and the error is re-thrown.
 	/// - Note: If an error occurs releasing the savepoint a rollback is attempted and the error is re-thrown.
 	@discardableResult public func performSavepoint<T>(block: @escaping SavepointBlock<T>) async throws -> sending T {
-		try await perform { _ in try self.database.savepoint(block: block) }
+		try await perform { try $0.savepoint(block: block) }
 	}
 }
