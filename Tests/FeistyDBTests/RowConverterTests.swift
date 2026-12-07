@@ -23,6 +23,21 @@ extension RowConverter where T == Person {
 	}
 }
 
+private struct Book: RowConvertible, Equatable {
+	let title: String
+	let year: Int
+
+	init(title: String, year: Int) {
+		self.title = title
+		self.year = year
+	}
+
+	init(row: Row) throws {
+		title = try row.value(at: 0)
+		year = try row.value(at: 1)
+	}
+}
+
 final class RowConverterTests: XCTestCase {
 	private func makeDatabase() throws -> Database {
 		let db = try Database()
@@ -109,5 +124,25 @@ final class RowConverterTests: XCTestCase {
 			XCTAssertTrue(error is StopError)
 		}
 		XCTAssertEqual(count, 1)
+	}
+
+	func testRowConvertibleDefault() throws {
+		let db = try Database()
+		try db.execute(sql: "create table book(title text not null, year integer not null);")
+		try db.execute(sql: "insert into book(title, year) values ('Dune', 1965), ('Neuromancer', 1984);")
+
+		let books = try db.query(RowConverter<Book>.default, sql: "select title, year from book order by year;")
+		XCTAssertEqual(books, [
+			Book(title: "Dune", year: 1965),
+			Book(title: "Neuromancer", year: 1984),
+		])
+
+		let statement = try db.prepare(sql: "select title, year from book where year > ?;")
+		try statement.bind(parameterValues: [1970])
+		var titles = [String]()
+		try statement.results(.default) { (book: Book) in
+			titles.append(book.title)
+		}
+		XCTAssertEqual(titles, ["Neuromancer"])
 	}
 }
