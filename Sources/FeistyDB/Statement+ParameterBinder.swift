@@ -44,6 +44,12 @@ extension Statement {
 		guard idx > 0 else {
 			throw DatabaseError("Unknown parameter \"\(name)\"")
 		}
-		try bind(value: value, using: binder, toParameter: Int(idx))
+		if let value {
+			try binder.bind(value, stmt, idx)
+		} else {
+			guard sqlite3_bind_null(stmt, idx) == SQLITE_OK else {
+				throw SQLiteError("Error binding null to parameter \(idx)", takingDescriptionFromStatement: stmt)
+			}
+		}
 	}
 }
