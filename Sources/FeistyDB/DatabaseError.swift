@@ -31,8 +31,7 @@ extension DatabaseError: CustomStringConvertible {
 	public var description: String {
 		if let details = details {
 			return "\(message): \(details)"
-		}
-		else {
+		} else {
 			return message
 		}
 	}

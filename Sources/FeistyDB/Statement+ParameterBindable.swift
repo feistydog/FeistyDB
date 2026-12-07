@@ -40,8 +40,7 @@ extension Statement {
 		let idx = Int32(index)
 		if let value = value {
 			try value.bind(to: stmt, parameter: idx)
-		}
-		else {
+		} else {
 			guard sqlite3_bind_null(stmt, idx) == SQLITE_OK else {
 				throw SQLiteError("Error binding null to parameter \(idx)", takingDescriptionFromStatement: stmt)
 			}
@@ -77,8 +76,7 @@ extension Statement {
 
 		if let value = value {
 			try value.bind(to: stmt, parameter: idx)
-		}
-		else {
+		} else {
 			guard sqlite3_bind_null(stmt, idx) == SQLITE_OK else {
 				throw SQLiteError("Error binding null to parameter \(idx)", takingDescriptionFromStatement: stmt)
 			}
@@ -137,8 +135,7 @@ extension Statement {
 		for value in values {
 			if let value = value {
 				try value.bind(to: stmt, parameter: index)
-			}
-			else {
+			} else {
 				guard sqlite3_bind_null(stmt, index) == SQLITE_OK else {
 					throw SQLiteError("Error binding null to parameter \(index)", takingDescriptionFromStatement: stmt)
 				}
@@ -163,8 +160,7 @@ extension Statement {
 			}
 			if let value = value {
 				try value.bind(to: stmt, parameter: index)
-			}
-			else {
+			} else {
 				guard sqlite3_bind_null(stmt, index) == SQLITE_OK else {
 					throw SQLiteError("Error binding null to parameter \(index)", takingDescriptionFromStatement: stmt)
 				}

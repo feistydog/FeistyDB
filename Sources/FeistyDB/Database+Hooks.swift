@@ -199,8 +199,7 @@ extension Database {
 	public func setBusyHandler(_ block: @escaping BusyHandler) throws {
 		if busyHandler == nil {
 			busyHandler = UnsafeMutablePointer<BusyHandler>.allocate(capacity: 1)
-		}
-		else {
+		} else {
 			busyHandler?.deinitialize(count: 1)
 		}
 

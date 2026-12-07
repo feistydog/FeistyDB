@@ -22,8 +22,7 @@ extension Database {
 		try statement.bind(parameterValues: values)
 		if let block = block {
 			try statement.results(block)
-		}
-		else {
+		} else {
 			try statement.execute()
 		}
 	}
@@ -41,8 +40,7 @@ extension Database {
 		try statement.bind(parameters: parameters)
 		if let block = block {
 			try statement.results(block)
-		}
-		else {
+		} else {
 			try statement.execute()
 		}
 	}
@@ -62,8 +60,7 @@ extension Database {
 		try statement.bind(parameterValues: values)
 		if let block = block {
 			try statement.results(block)
-		}
-		else {
+		} else {
 			try statement.execute()
 		}
 	}
@@ -81,8 +78,7 @@ extension Database {
 		try statement.bind(parameters: parameters)
 		if let block = block {
 			try statement.results(block)
-		}
-		else {
+		} else {
 			try statement.execute()
 		}
 	}

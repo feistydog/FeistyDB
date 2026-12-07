@@ -279,8 +279,7 @@ extension Database {
 
 				return SQLITE_OK
 			}, context_ptr, &errmsg)
-		}
-		else {
+		} else {
 			result = sqlite3_exec(db, sql, nil, nil, &errmsg)
 		}
 		guard result == SQLITE_OK else {

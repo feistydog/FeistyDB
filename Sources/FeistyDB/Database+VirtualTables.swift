@@ -315,8 +315,7 @@ extension Database {
 			guard sqlite3_drop_modules(db, nil) == SQLITE_OK else {
 				throw SQLiteError("Error removing all modules", takingDescriptionFromDatabase: db)
 			}
-		}
-		else {
+		} else {
 			// This could be done more efficiently using something similar to
 			// https://github.com/apple/swift/blob/dc39fc9f244aeb883c26bcd043e895178637fdf8/stdlib/private/SwiftPrivate/SwiftPrivate.swift#L60
 			// to avoid multiple memory allocations
