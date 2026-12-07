@@ -135,7 +135,7 @@ public final class Database {
 
 	/// `true` if this database is read only, `false` otherwise.
 	public lazy var isReadOnly: Bool = {
-		return sqlite3_db_readonly(self.db, nil) == 1
+		return sqlite3_db_readonly(db, nil) == 1
 	}()
 
 	/// The rowid of the most recent successful `INSERT` into a rowid table or virtual table.
@@ -190,32 +190,7 @@ public final class Database {
 	///
 	/// - Returns: The value returned by `block`.
 	public func withUnsafeRawSQLiteDatabase<T>(_ block: (_ db: SQLiteDatabaseConnection) throws -> T) rethrows -> T {
-		return try block(self.db)
-	}
-}
-
-extension Database {
-	/// Returns the result or error code associated with the most recent `sqlite3_` API call.
-	var errorCode: Int32 {
-		sqlite3_errcode(self.db)
-	}
-
-	/// Returns the result or extended error code associated with the most recent `sqlite3_` API call.
-	var extendedErrorCode: Int32 {
-		sqlite3_extended_errcode(self.db)
-	}
-
-	/// Returns the result or error message associated with the most recent `sqlite3_` API call.
-	var errorMessage: String {
-		String(cString: sqlite3_errmsg(self.db))
-	}
-}
-
-extension Database {
-	/// Returns `true` if the last `sqlite3_` API call succeeded.
-	var success: Bool {
-		let result = errorCode
-		return result == SQLITE_OK || result == SQLITE_ROW || result == SQLITE_DONE
+		return try block(db)
 	}
 }
 
