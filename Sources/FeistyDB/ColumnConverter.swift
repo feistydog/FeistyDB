@@ -89,18 +89,18 @@ extension ColumnConverter where T == Date {
 }
 
 extension ColumnConverter where T == UUID {
-	/// A UUID stored as its 16 raw bytes (same as `UUID: ColumnConvertible`).
-	public static var uuidBytes: Self { .default }
-
-	/// A UUID stored as its canonical string.
-	public static var uuidString: Self {
-		Self { (string: String) in
-			guard let uuid = UUID(uuidString: string) else {
-				throw DatabaseError("\"\(string)\" is not a valid UUID")
+	/// A UUID stored as its 16 raw bytes.
+	public static var uuidBytes: Self {
+		Self { (data: Data) in
+			guard data.count == 16 else {
+				throw DatabaseError("BLOB of \(data.count) bytes is not a valid UUID")
 			}
-			return uuid
+			return data.withUnsafeBytes { UUID(uuid: $0.load(as: uuid_t.self)) }
 		}
 	}
+
+	/// A UUID stored as its canonical string (same as `UUID: ColumnConvertible`).
+	public static var uuidString: Self { .default }
 }
 
 extension ColumnConverter where T: RawRepresentable & SendableMetatype, T.RawValue: ColumnConvertible {

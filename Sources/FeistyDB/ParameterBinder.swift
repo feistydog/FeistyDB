@@ -71,13 +71,13 @@ extension ParameterBinder where T == Date {
 }
 
 extension ParameterBinder where T == UUID {
-	/// A UUID bound as its 16 raw bytes (same as `UUID: ParameterBindable`).
-	public static var uuidBytes: Self { .default }
-
-	/// A UUID bound as its canonical string.
-	public static var uuidString: Self {
-		Self { $0.uuidString }
+	/// A UUID bound as its 16 raw bytes.
+	public static var uuidBytes: Self {
+		Self { (uuid: UUID) in withUnsafeBytes(of: uuid.uuid) { Data($0) } }
 	}
+
+	/// A UUID bound as its lowercase canonical string (same as `UUID: ParameterBindable`).
+	public static var uuidString: Self { .default }
 }
 
 extension ParameterBinder where T: RawRepresentable, T.RawValue: ParameterBindable {
