@@ -8,6 +8,8 @@
 import Foundation
 import CSQLite
 
+#if ENABLE_DATABASE_QUEUES
+
 /// An actor providing serialized, asynchronous access to a database.
 ///
 /// The database is isolated to the actor, so the compiler checks that it is only
@@ -130,3 +132,5 @@ public actor DatabaseActor {
 		try database.savepoint(block)
 	}
 }
+
+#endif
