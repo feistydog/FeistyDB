@@ -340,7 +340,7 @@ extension DatabaseQueue {
 	///
 	/// - Throws: Any error thrown in `block` or an error if the transaction could not be started, rolled back, or committed.
 	///
-	/// - Returns: The result of the transaction.
+	/// - Returns: The value returned by `block`.
 	///
 	/// - Important: The transaction commits unless `action` is set to `.rollback` or `block` throws an error.
 	///   If `block` throws an error the transaction is rolled back and the error is re-thrown.
@@ -355,7 +355,7 @@ extension DatabaseQueue {
 	///
 	/// - Throws: Any error thrown in `block` or an error if the savepoint could not be started, rolled back, or released.
 	///
-	/// - Returns: The result of the savepoint.
+	/// - Returns: The value returned by `block`.
 	///
 	/// - Important: The savepoint releases unless `action` is set to `.rollback` or `block` throws an error.
 	///   If `block` throws an error the savepoint's changes are rolled back and the error is re-thrown.
