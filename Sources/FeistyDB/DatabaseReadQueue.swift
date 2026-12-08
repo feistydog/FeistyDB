@@ -69,18 +69,14 @@ public final class DatabaseReadQueue: @unchecked Sendable {
 	///
 	/// - Throws: An error if the transaction could not be started.
 	public func beginReadTransaction() throws {
-		try sync { db in
-			try db.beginReadTransaction()
-		}
+		try sync { try $0.beginReadTransaction() }
 	}
 
 	/// Ends a long-running read transaction on the database.
 	///
 	/// - Throws: An error if the transaction could not be rolled back.
 	public func endReadTransaction() throws {
-		try sync { db in
-			try db.endReadTransaction()
-		}
+		try sync { try $0.endReadTransaction() }
 	}
 
 	/// Updates a long-running read transaction to make the latest database changes visible.
@@ -89,9 +85,7 @@ public final class DatabaseReadQueue: @unchecked Sendable {
 	///
 	/// - Throws: An error if the transaction could not be rolled back or started.
 	public func updateReadTransaction() throws {
-		try sync { db in
-			try db.updateReadTransaction()
-		}
+		try sync { try $0.updateReadTransaction() }
 	}
 
 	/// A block called with a database instance.
@@ -108,9 +102,7 @@ public final class DatabaseReadQueue: @unchecked Sendable {
 	///
 	/// - Returns: The value returned by `block`.
 	public func sync<T>(_ block: DatabaseBlock<T>) rethrows -> sending T {
-		try queue.sync {
-			try block(self.database)
-		}
+		try queue.sync { try block(self.database) }
 	}
 
 	/// A block called with the result of an asynchronous database operation.
@@ -146,12 +138,10 @@ public final class DatabaseReadQueue: @unchecked Sendable {
 	/// - Returns: The value returned by `block`.
 	@available(macOS 10.14, iOS 12.0, tvOS 12.0, watchOS 5.0, *)
 	public func asyncAndWait<T>(_ block: DatabaseBlock<T>) rethrows -> sending T {
-		try queue.asyncAndWait {
-			try block(self.database)
-		}
+		try queue.asyncAndWait { try block(self.database) }
 	}
 
-	/// A series of database read actions grouped into a transaction.
+	/// A series of database read actions grouped into a read transaction.
 	///
 	/// - Parameter database: A `Database` used for database access within the block.
 	///
@@ -164,7 +154,7 @@ public final class DatabaseReadQueue: @unchecked Sendable {
 	///
 	/// - Throws: Any error thrown in `block` or an error if the transaction could not be started or rolled back.
 	///
-	/// - Returns: The result of the transaction.
+	/// - Returns: The value returned by `block`.
 	///
 	/// - Note: If `block` throws an error the transaction is rolled back and the error is re-thrown.
 	public func readTransaction<T>(_ block: ReadTransactionBlock<T>) throws -> sending T {
@@ -245,7 +235,7 @@ extension DatabaseReadQueue {
 	///
 	/// - Throws: Any error thrown in `block` or an error if the transaction could not be started or rolled back.
 	///
-	/// - Returns: The result of the transaction.
+	/// - Returns: The value returned by `block`.
 	public func performReadTransaction<T>(_ block: @escaping ReadTransactionBlock<T>) async throws -> sending T {
 		try await perform { try $0.readTransaction(block) }
 	}
