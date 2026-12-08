@@ -146,7 +146,7 @@ extension Database {
 	/// Glue for creating a generic Swift type in a C callback.
 	final class VirtualTableModuleClientData {
 		/// The constructor closure.
-		let construct: (_ arguments : [String], _ create: Bool) throws -> VirtualTableModule
+		let construct: (_ arguments: [String], _ create: Bool) throws -> VirtualTableModule
 
 		/// Persistent sqlite3_module instance.
 		let module: UnsafeMutablePointer<sqlite3_module>
@@ -315,8 +315,7 @@ extension Database {
 			guard sqlite3_drop_modules(db, nil) == SQLITE_OK else {
 				throw SQLiteError("Error removing all modules", takingDescriptionFromDatabase: db)
 			}
-		}
-		else {
+		} else {
 			// This could be done more efficiently using something similar to
 			// https://github.com/apple/swift/blob/dc39fc9f244aeb883c26bcd043e895178637fdf8/stdlib/private/SwiftPrivate/SwiftPrivate.swift#L60
 			// to avoid multiple memory allocations
@@ -376,7 +375,7 @@ func xConnect(_ db: OpaquePointer?, _ pAux: UnsafeMutableRawPointer?, _ argc: In
 
 func init_vtab(_ db: OpaquePointer?, _ pAux: UnsafeMutableRawPointer?, _ argc: Int32, _ argv: UnsafePointer<UnsafePointer<Int8>?>?, _ ppVTab: UnsafeMutablePointer<UnsafeMutablePointer<sqlite3_vtab>?>?, _ pzErr: UnsafeMutablePointer<UnsafeMutablePointer<Int8>?>?, _ create: Bool) -> Int32 {
 	let args = UnsafeBufferPointer(start: argv, count: Int(argc))
-	let arguments = args.map { String(utf8String: $0.unsafelyUnwrapped).unsafelyUnwrapped }
+	let arguments = args.map { String(cString: $0.unsafelyUnwrapped) }
 
 	let virtualTable: VirtualTableModule
 	do {
@@ -432,7 +431,7 @@ func xDisconnect(_ pVTab: UnsafeMutablePointer<sqlite3_vtab>?) -> Int32 {
 	return SQLITE_OK
 }
 
-func xBestIndex(_ pVTab: UnsafeMutablePointer<sqlite3_vtab>?, _ pIdxInfo: UnsafeMutablePointer<sqlite3_index_info>?) -> Int32  {
+func xBestIndex(_ pVTab: UnsafeMutablePointer<sqlite3_vtab>?, _ pIdxInfo: UnsafeMutablePointer<sqlite3_index_info>?) -> Int32 {
 	return pVTab.unsafelyUnwrapped.withMemoryRebound(to: feisty_db_sqlite3_vtab.self, capacity: 1) { vtab -> Int32 in
 		let virtualTable = Unmanaged<AnyObject>.fromOpaque(UnsafeRawPointer(vtab.pointee.virtual_table_module_ptr.unsafelyUnwrapped)).takeUnretainedValue() as! VirtualTableModule
 		do {
@@ -509,7 +508,7 @@ func xFilter(_ pCursor: UnsafeMutablePointer<sqlite3_vtab_cursor>?, _ idxNum: In
 		let cursor = Unmanaged<AnyObject>.fromOpaque(UnsafeRawPointer(curs.pointee.virtual_table_cursor_ptr.unsafelyUnwrapped)).takeUnretainedValue() as! VirtualTableCursor
 		var name: String? = nil
 		if idxStr != nil {
-			name = String(utf8String: idxStr.unsafelyUnwrapped).unsafelyUnwrapped
+			name = String(cString: idxStr.unsafelyUnwrapped)
 		}
 
 		do {

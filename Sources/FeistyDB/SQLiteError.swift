@@ -66,8 +66,7 @@ extension SQLiteError: CustomStringConvertible {
 	public var description: String {
 		if let details = details {
 			return "\(message) [\(code)]: \(details)"
-		}
-		else {
+		} else {
 			return "\(message) [\(code)]"
 		}
 	}

@@ -5,10 +5,10 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/sbooth/CSQLite",
       "state" : {
-        "revision" : "402e18b074523fc62967dfe96c4bb425e26cb090",
-        "version" : "3.51.0"
+        "revision" : "c566aa7b309d649c4693fc5ba53ebd389add4fb8",
+        "version" : "3.55.0"
       }
     }
   ],
-  "version" : 2
+  "version" : 3
 }

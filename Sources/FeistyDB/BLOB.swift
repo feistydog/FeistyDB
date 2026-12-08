@@ -69,7 +69,13 @@ public final class BLOB {
 	///
 	/// - Throws: An error if insufficient bytes are available or a read error occurs.
 	public func read(_ buffer: UnsafeMutableRawPointer, length: Int, from offset: Int) throws {
-		let rc = sqlite3_blob_read(blob, buffer, Int32(length), Int32(offset))
+		guard let n = Int32(exactly: length) else {
+			throw DatabaseError("BLOB length \(length) out of range")
+		}
+		guard let iOffset = Int32(exactly: offset) else {
+			throw DatabaseError("BLOB offset \(offset) out of range")
+		}
+		let rc = sqlite3_blob_read(blob, buffer, n, iOffset)
 		guard rc == SQLITE_OK else {
 			throw SQLiteError("Error reading \(length) bytes from BLOB at offset \(offset)", code: rc)
 		}
@@ -89,7 +95,13 @@ public final class BLOB {
 	///
 	/// - Throws: An error if insufficient bytes are available or a read error occurs.
 	public func write(_ buffer: UnsafeRawPointer, length: Int, from offset: Int) throws {
-		let rc = sqlite3_blob_write(blob, buffer, Int32(length), Int32(offset))
+		guard let n = Int32(exactly: length) else {
+			throw DatabaseError("BLOB length \(length) out of range")
+		}
+		guard let iOffset = Int32(exactly: offset) else {
+			throw DatabaseError("BLOB offset \(offset) out of range")
+		}
+		let rc = sqlite3_blob_write(blob, buffer, n, iOffset)
 		guard rc == SQLITE_OK else {
 			throw SQLiteError("Error writing \(length) bytes to BLOB at offset \(offset)", code: rc)
 		}

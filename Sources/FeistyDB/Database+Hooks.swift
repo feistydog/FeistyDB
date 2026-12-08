@@ -91,10 +91,7 @@ extension Database {
 		context.initialize(to: block)
 
 		if let old = sqlite3_wal_hook(db, { context, db, db_name, pageCount in
-			//			guard db == self.db else {
-			//				fatalError("Unexpected database connection handle from sqlite3_wal_hook")
-			//			}
-			let database = String(utf8String: db_name.unsafelyUnwrapped).unsafelyUnwrapped
+			let database = String(cString: db_name.unsafelyUnwrapped)
 			return context.unsafelyUnwrapped.assumingMemoryBound(to: WALCommitHook.self).pointee(database, Int(pageCount))
 		}, context) {
 			let oldContext = old.assumingMemoryBound(to: WALCommitHook.self)
@@ -146,8 +143,8 @@ extension Database {
 			let function_ptr = context.unsafelyUnwrapped.assumingMemoryBound(to: UpdateHook.self)
 
 			let changeType = RowChangeType(op)
-			let database = String(utf8String: db_name.unsafelyUnwrapped).unsafelyUnwrapped
-			let table = String(utf8String: table_name.unsafelyUnwrapped).unsafelyUnwrapped
+			let database = String(cString: db_name.unsafelyUnwrapped)
+			let table = String(cString: table_name.unsafelyUnwrapped)
 
 			function_ptr.pointee(changeType, database, table, rowid)
 		}, context) {
@@ -199,8 +196,7 @@ extension Database {
 	public func setBusyHandler(_ block: @escaping BusyHandler) throws {
 		if busyHandler == nil {
 			busyHandler = UnsafeMutablePointer<BusyHandler>.allocate(capacity: 1)
-		}
-		else {
+		} else {
 			busyHandler?.deinitialize(count: 1)
 		}
 
@@ -245,7 +241,8 @@ extension Database {
 			busyHandler = nil
 		}
 
-		guard sqlite3_busy_timeout(db, Int32(ms)) == SQLITE_OK else {
+		// Values beyond Int32.max ms (about 24.8 days) mean "as long as possible"
+		guard sqlite3_busy_timeout(db, Int32(clamping: ms)) == SQLITE_OK else {
 			throw DatabaseError("Error setting busy timeout")
 		}
 	}
@@ -254,8 +251,8 @@ extension Database {
 // The pre-update hook is not compiled into FeistyDB by default
 // because it is not one of the recommended SQLite compile-time
 // options: https://www.sqlite.org/compile.html
-// To enable it uncomment the appropriate lines in Package.swift
-#if SQLITE_ENABLE_PREUPDATE_HOOK
+// To enable it enable the ENABLE_PREUPDATE_HOOK package trait
+#if ENABLE_PREUPDATE_HOOK
 
 extension Database {
 	/// Information on an insert, update, or delete operation in a pre-update context.
@@ -310,8 +307,11 @@ extension Database {
 			if case .insert(_) = changeType {
 				throw DatabaseError("sqlite3_preupdate_old() is undefined for insertions")
 			}
+			guard let idx = Int32(exactly: index) else {
+				throw DatabaseError("Column index \(index) out of range")
+			}
 			var value: SQLiteValue?
-			guard sqlite3_preupdate_old(db, Int32(index), &value) == SQLITE_OK else {
+			guard sqlite3_preupdate_old(db, idx, &value) == SQLITE_OK else {
 				throw SQLiteError("Unable to retrieve old value in pre-update hook", takingDescriptionFromDatabase: db)
 			}
 			return DatabaseValue(value.unsafelyUnwrapped)
@@ -333,8 +333,11 @@ extension Database {
 			if case .delete(_) = changeType {
 				throw DatabaseError("sqlite3_preupdate_new() is undefined for deletions")
 			}
+			guard let idx = Int32(exactly: index) else {
+				throw DatabaseError("Column index \(index) out of range")
+			}
 			var value: SQLiteValue?
-			guard sqlite3_preupdate_new(db, Int32(index), &value) == SQLITE_OK else {
+			guard sqlite3_preupdate_new(db, idx, &value) == SQLITE_OK else {
 				throw SQLiteError("Unable to retrieve new value in pre-update hook", takingDescriptionFromDatabase: db)
 			}
 			return DatabaseValue(value.unsafelyUnwrapped)
@@ -361,8 +364,8 @@ extension Database {
 			let function_ptr = context.unsafelyUnwrapped.assumingMemoryBound(to: PreUpdateHook.self)
 
 			let changeType = Database.PreUpdateChange.ChangeType(op, old_rowid, new_rowid)
-			let database = String(utf8String: db_name.unsafelyUnwrapped).unsafelyUnwrapped
-			let table = String(utf8String: table_name.unsafelyUnwrapped).unsafelyUnwrapped
+			let database = String(cString: db_name.unsafelyUnwrapped)
+			let table = String(cString: table_name.unsafelyUnwrapped)
 
 			let update = PreUpdateChange(db: db.unsafelyUnwrapped, changeType: changeType, database: database, table: table)
 			function_ptr.pointee(update)

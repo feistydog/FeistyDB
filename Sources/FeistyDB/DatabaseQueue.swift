@@ -9,6 +9,8 @@ import Dispatch
 import Foundation
 import CSQLite
 
+#if ENABLE_DATABASE_QUEUES
+
 /// A queue providing serialized execution of work items on a database.
 ///
 /// A database queue manages the execution of database operations to ensure they
@@ -48,6 +50,9 @@ public final class DatabaseQueue: @unchecked Sendable {
 	///
 	/// - Throws: An error if the database could not be created.
 	public init(label: String, qos: DispatchQoS = .default, target: DispatchQueue? = nil) throws {
+#if DEBUG
+		precondition(sqlite3_threadsafe() != 0)
+#endif
 		self.database = try Database()
 		self.queue = DispatchQueue(label: label, qos: qos, target: target)
 	}
@@ -61,6 +66,9 @@ public final class DatabaseQueue: @unchecked Sendable {
 	///
 	/// - Throws: An error if the database could not be opened.
 	public init(url: URL, label: String, qos: DispatchQoS = .default, target: DispatchQueue? = nil) throws {
+#if DEBUG
+		precondition(sqlite3_threadsafe() != 0)
+#endif
 		self.database = try Database(url: url)
 		self.queue = DispatchQueue(label: label, qos: qos, target: target)
 	}
@@ -74,6 +82,9 @@ public final class DatabaseQueue: @unchecked Sendable {
 	/// - Parameter qos: The quality of service class for the work performed by the database queue.
 	/// - Parameter target: The target dispatch queue on which to execute blocks.
 	public init(database: sending Database, label: String, qos: DispatchQoS = .default, target: DispatchQueue? = nil) {
+#if DEBUG
+		precondition(sqlite3_threadsafe() != 0)
+#endif
 		self.database = database
 		self.queue = DispatchQueue(label: label, qos: qos, target: target)
 	}
@@ -312,3 +323,5 @@ extension DatabaseQueue {
 		try await perform { try $0.savepoint(block) }
 	}
 }
+
+#endif
