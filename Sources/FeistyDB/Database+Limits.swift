@@ -38,6 +38,18 @@ extension Database {
 		case triggerDepth
 		/// The maximum number of auxiliary worker threads that a single prepared statement may start.
 		case workerThreads
+		/// The maximum depth of the LALR(1) parser stack used to analyze input SQL statements.
+		/// The parser always has room for a stack of at least 50 entries, so a limit smaller than that is not enforced and acts like a limit of 50.
+		case parserDepth
+		/// The maximum number of objects (tables, indexes, triggers, and views) defined by the database schema.
+		case schema
+		/// The maximum number of SQL statements that can be contained within a single trigger.
+		case triggerSteps
+		/// The maximum number of common table expressions (CTEs) allowed in a single SQL statements.
+		/// This limit is used to limit possible exponential growth in the number of required cursors required for nested joins of CTEs.
+		/// The limit is an absolute upper bound, and SQLite may refuse to compile a statement if the number of CTEs simply approaches this limit.
+		/// Set this limit to 0 to disable the restriction.
+		case ctes
 	}
 
 	/// Sets a new limit for `parameter` and returns the previous limit.
@@ -77,6 +89,14 @@ extension Database {
 			op = SQLITE_LIMIT_TRIGGER_DEPTH
 		case .workerThreads:
 			op = SQLITE_LIMIT_WORKER_THREADS
+		case .parserDepth:
+			op = SQLITE_LIMIT_PARSER_DEPTH
+		case .schema:
+			op = SQLITE_LIMIT_SCHEMA
+		case .triggerSteps:
+			op = SQLITE_LIMIT_TRIGGER_STEPS
+		case .ctes:
+			op = SQLITE_LIMIT_CTES
 		}
 
 		return Int(sqlite3_limit(db, op, Int32(clamping: value)))
