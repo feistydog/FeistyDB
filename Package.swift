@@ -1,4 +1,4 @@
-// swift-tools-version:6.1
+// swift-tools-version:6.2
 //
 // SPDX-FileCopyrightText: 2020 Feisty Dog, LLC <contact@feisty-dog.com>
 // SPDX-License-Identifier: MIT
@@ -41,7 +41,7 @@ let package = Package(
 	dependencies: [
 		.package(
 			url: "https://github.com/sbooth/CSQLite",
-			branch: "main",
+			from: "3.55.0",
 			traits: [
 				.defaults,
 				.trait(name: "THREADSAFE_MULTITHREAD", condition: .when(traits: ["ENABLE_DATABASE_QUEUES"])),

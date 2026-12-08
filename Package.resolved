@@ -1,13 +1,12 @@
 {
-  "originHash" : "871ab65b1e61a4ec7cdf02874e573d2ee4417341dd18234e8bd8c538c4969c72",
   "pins" : [
     {
       "identity" : "csqlite",
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/sbooth/CSQLite",
       "state" : {
-        "branch" : "main",
-        "revision" : "70f294fe91553c0930a396792d446e03ab9708ab"
+        "revision" : "c566aa7b309d649c4693fc5ba53ebd389add4fb8",
+        "version" : "3.55.0"
       }
     }
   ],

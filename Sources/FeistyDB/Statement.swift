@@ -88,18 +88,28 @@ public final class Statement {
 	///
 	/// - SeeAlso: [Read-only statements in SQLite](https://sqlite.org/c3ref/stmt_readonly.html).
 	public lazy var isReadOnly: Bool = {
-		return sqlite3_stmt_readonly(self.stmt) != 0
+		return sqlite3_stmt_readonly(stmt) != 0
 	}()
 
 	/// The number of SQL parameters in this statement.
 	public lazy var parameterCount: Int = {
-		return Int(sqlite3_bind_parameter_count(self.stmt))
+		return Int(sqlite3_bind_parameter_count(stmt))
 	}()
 
 	/// The original SQL text of the statement.
 	public lazy var sql: String = {
-		return String(cString: sqlite3_sql(self.stmt))
+		return String(cString: sqlite3_sql(stmt))
 	}()
+
+#if SQLITE_ENABLE_NORMALIZE
+	/// The normalized SQL text of the statement.
+	public var normalizedSQL: String {
+		guard let str = sqlite3_normalized_sql(stmt) else {
+			return ""
+		}
+		return String(cString: str)
+	}
+#endif
 
 	/// The SQL text of the statement with bound parameters expanded.
 	public var expandedSQL: String {
@@ -114,20 +124,27 @@ public final class Statement {
 	}
 
 	/// The number of columns in the result set.
-	public lazy var columnCount: Int = {
-		return Int(sqlite3_column_count(self.stmt))
-	}()
+	public var columnCount: Int {
+		Int(sqlite3_column_count(stmt))
+	}
+
+	/// Cached mapping of column names to indexes, cleared when the result columns change.
+	var cachedColumnNamesAndIndexes: [String: Int]?
 
 	/// The mapping of column names to indexes.
-	lazy var columnNamesAndIndexes: [String: Int] = {
-		let columnCount = sqlite3_column_count(self.stmt)
+	var columnNamesAndIndexes: [String: Int] {
+		if let map = cachedColumnNamesAndIndexes {
+			return map
+		}
+		let columnCount = sqlite3_column_count(stmt)
 		var map = [String: Int](minimumCapacity: Int(columnCount))
 		for i in 0..<columnCount {
-			let name = String(cString: sqlite3_column_name(self.stmt, i))
+			let name = String(cString: sqlite3_column_name(stmt, i))
 			map[name] = Int(i)
 		}
+		cachedColumnNamesAndIndexes = map
 		return map
-	}()
+	}
 
 	/// Returns the name of the column at `index`.
 	///
@@ -139,10 +156,13 @@ public final class Statement {
 	/// - Parameter index: The index of the desired column.
 	///
 	/// - Throws: An error if `index` is out of bounds or an out-of-memory error occurs.
-	///	
+	///
 	/// - Returns: The name of the column for the specified index.
 	public func name(ofColumn index: Int) throws -> String {
-		guard let name = sqlite3_column_name(stmt, Int32(index)) else {
+		guard let idx = Int32(exactly: index) else {
+			throw DatabaseError("Column index \(index) out of range")
+		}
+		guard let name = sqlite3_column_name(stmt, idx) else {
 			throw DatabaseError("Column index \(index) out of bounds")
 		}
 		return String(cString: name)
@@ -279,50 +299,5 @@ extension Statement: IteratorProtocol {
 	/// - Returns: The next result row of returned data.
 	public func next() -> Row? {
 		return try? nextRow()
-	}
-}
-
-extension Statement {
-	/// Available statement counters.
-	///
-	/// - SeeAlso: [Status Parameters for prepared statements](https://www.sqlite.org/c3ref/c_stmtstatus_counter.html).
-	public enum Counter: Sendable {
-		/// The number of times that SQLite has stepped forward in a table as part of a full table scan.
-		case fullscanStep
-		/// The number of sort operations that have occurred.
-		case sort
-		/// The number of rows inserted into transient indices that were created automatically in order to help joins run faster.
-		case autoindex
-		/// The number of virtual machine operations executed by the prepared statement.
-		case vmStep
-		/// The number of times that the prepared statement has been automatically regenerated due to schema changes or changes to bound parameters that might affect the query plan.
-		case reprepare
-		/// The number of times that the prepared statement has been run.
-		case run
-		/// The approximate number of bytes of heap memory used to store the prepared statement.
-		case memused
-	}
-
-	/// Returns information on a statement counter.
-	///
-	/// - Parameter counter: The desired statement counter.
-	/// - Parameter reset: If `true` the counter is reset to zero.
-	///
-	/// - Returns: The current value of the counter.
-	///
-	/// - SeeAlso: [Prepared Statement Status](https://www.sqlite.org/c3ref/stmt_status.html).
-	public func count(of counter: Counter, reset: Bool = false) -> Int {
-		let op: Int32
-		switch counter {
-		case .fullscanStep: 	op = SQLITE_STMTSTATUS_FULLSCAN_STEP
-		case .sort:				op = SQLITE_STMTSTATUS_SORT
-		case .autoindex:		op = SQLITE_STMTSTATUS_AUTOINDEX
-		case .vmStep:			op = SQLITE_STMTSTATUS_VM_STEP
-		case .reprepare:		op = SQLITE_STMTSTATUS_REPREPARE
-		case .run:				op = SQLITE_STMTSTATUS_RUN
-		case .memused:			op = SQLITE_STMTSTATUS_MEMUSED
-		}
-
-		return Int(sqlite3_stmt_status(stmt, op, reset ? 1 : 0))
 	}
 }

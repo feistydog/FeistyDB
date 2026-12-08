@@ -19,7 +19,6 @@ import CSQLite
 ///
 /// - SeeAlso: [The Session Extension](https://www.sqlite.org/sessionintro.html).
 /// - SeeAlso: [Introduction](https://www.sqlite.org/session/intro.html).
-//public typealias SQLiteSession = UnsafeMutablePointer<sqlite3_session>
 public typealias SQLiteSession = OpaquePointer
 
 /// A mechanism for recording changes to some or all tables in a database.
@@ -86,7 +85,7 @@ public final class Session {
 	/// - Parameter table: The name of the table to attach.
 	///
 	/// - Throws: An error if the table could not be attached to the session.
-	/// 
+	///
 	/// - SeeAlso: [Attach A Table To A Session Object](https://www.sqlite.org/session/sqlite3session_attach.html).
 	func attach(_ table: String) throws {
 		let rc = sqlite3session_attach(session, table)
@@ -150,8 +149,11 @@ public struct Changeset: Sendable {
 			sqlite3_free(changeset)
 		}
 
+		guard let byteCount = Int32(exactly: data.count) else {
+			throw DatabaseError("Changeset of \(data.count) bytes exceeds the maximum supported size")
+		}
 		let rc = data.withUnsafeBytes { buf in
-			sqlite3changeset_invert(Int32(data.count), buf.baseAddress, &size, &changeset)
+			sqlite3changeset_invert(byteCount, buf.baseAddress, &size, &changeset)
 		}
 		guard rc == SQLITE_OK else {
 			throw SQLiteError("Error inverting changeset", code: rc)
@@ -175,11 +177,17 @@ public struct Changeset: Sendable {
 			sqlite3_free(changeset)
 		}
 
+		guard let byteCount = Int32(exactly: data.count) else {
+			throw DatabaseError("Changeset of \(data.count) bytes exceeds the maximum supported size")
+		}
+		guard let otherByteCount = Int32(exactly: other.data.count) else {
+			throw DatabaseError("Changeset of \(other.data.count) bytes exceeds the maximum supported size")
+		}
 		let rc = data.withUnsafeBytes { buf -> Int32 in
 			let ptr = UnsafeMutableRawPointer(mutating: buf.baseAddress)
 			return other.data.withUnsafeBytes { other_buf in
 				let other_ptr = UnsafeMutableRawPointer(mutating: other_buf.baseAddress)
-				return sqlite3changeset_concat(Int32(data.count), ptr, Int32(other.data.count), other_ptr, &size, &changeset)
+				return sqlite3changeset_concat(byteCount, ptr, otherByteCount, other_ptr, &size, &changeset)
 			}
 		}
 		guard rc == SQLITE_OK else {
@@ -207,7 +215,6 @@ public struct Changeset: Sendable {
 }
 
 /// A changeset iterator object.
-//public typealias SQLiteChangesetIterator = UnsafeMutablePointer<sqlite3_changeset_iter>
 public typealias SQLiteChangesetIterator = OpaquePointer
 
 /// An operation in a changeset.
@@ -229,7 +236,7 @@ public struct ChangesetOperation {
 
 		self.iterator = iterator
 		self.isConflict = isConflict
-		self.table = String(utf8String: table_name.unsafelyUnwrapped).unsafelyUnwrapped
+		self.table = String(cString: table_name.unsafelyUnwrapped)
 		self.columnCount = Int(cols)
 		self.operation = Database.RowChangeType(op)
 		self.indirect = indirect != 0
@@ -259,8 +266,11 @@ public struct ChangesetOperation {
 	///
 	/// - Throws: An error if `index` is out of bounds or another error occurs.
 	public func oldValue(at index: Int) throws -> DatabaseValue {
+		guard let idx = Int32(exactly: index) else {
+			throw DatabaseError("Column index \(index) out of range")
+		}
 		var value: SQLiteValue?
-		let rc = sqlite3changeset_old(iterator, Int32(index), &value)
+		let rc = sqlite3changeset_old(iterator, idx, &value)
 		guard rc == SQLITE_OK else {
 			throw SQLiteError("Unable to retrieve old value for change", code: rc)
 		}
@@ -282,8 +292,11 @@ public struct ChangesetOperation {
 	///
 	/// - Throws: An error if `index` is out of bounds or another error occurs.
 	public func newValue(at index: Int) throws -> DatabaseValue {
+		guard let idx = Int32(exactly: index) else {
+			throw DatabaseError("Column index \(index) out of range")
+		}
 		var value: SQLiteValue?
-		let rc = sqlite3changeset_new(iterator, Int32(index), &value)
+		let rc = sqlite3changeset_new(iterator, idx, &value)
 		guard rc == SQLITE_OK else {
 			throw SQLiteError("Unable to retrieve new value for change", code: rc)
 		}
@@ -309,8 +322,11 @@ public struct ChangesetOperation {
 			return nil
 		}
 
+		guard let idx = Int32(exactly: index) else {
+			throw DatabaseError("Column index \(index) out of range")
+		}
 		var value: SQLiteValue?
-		let rc = sqlite3changeset_conflict(iterator, Int32(index), &value)
+		let rc = sqlite3changeset_conflict(iterator, idx, &value)
 		guard rc == SQLITE_OK else {
 			throw SQLiteError("Unable to retrieve conflicting value for change", code: rc)
 		}
@@ -359,10 +375,13 @@ public final class ChangesetIterator {
 	var iterator: SQLiteChangesetIterator
 
 	init(_ changeset: Changeset, _ options: Options) throws {
+		guard let byteCount = Int32(exactly: changeset.data.count) else {
+			throw DatabaseError("Changeset of \(changeset.data.count) bytes exceeds the maximum supported size")
+		}
 		var iterator: OpaquePointer?
 		let rc = changeset.data.withUnsafeBytes { buf -> Int32 in
 			let ptr = UnsafeMutableRawPointer(mutating: buf.baseAddress)
-			return sqlite3changeset_start_v2(&iterator, Int32(changeset.data.count), ptr, options.rawValue)
+			return sqlite3changeset_start_v2(&iterator, byteCount, ptr, options.rawValue)
 		}
 		guard rc == SQLITE_OK else {
 			throw SQLiteError("Error starting changeset iteration", code: rc)
@@ -403,7 +422,6 @@ extension ChangesetIterator: IteratorProtocol {
 }
 
 /// A changegroup object.
-//public typealias SQLiteChangegroup = UnsafeMutablePointer<sqlite3_changegroup>
 public typealias SQLiteChangegroup = OpaquePointer
 
 /// A mechanism for grouping changesets.
@@ -437,10 +455,13 @@ public final class Changegroup {
 	/// - Throws: An error if the changeset could not be added.
 	///
 	/// - SeeAlso: [Add A Changeset To A Changegroup](https://www.sqlite.org/session/sqlite3changegroup_add.html).
-	public func add(_ changeset: Changeset) throws  {
+	public func add(_ changeset: Changeset) throws {
+		guard let byteCount = Int32(exactly: changeset.data.count) else {
+			throw DatabaseError("Changeset of \(changeset.data.count) bytes exceeds the maximum supported size")
+		}
 		let rc = changeset.data.withUnsafeBytes { buf -> Int32 in
 			let ptr = UnsafeMutableRawPointer(mutating: buf.baseAddress)
-			return sqlite3changegroup_add(changegroup, Int32(changeset.data.count), ptr)
+			return sqlite3changegroup_add(changegroup, byteCount, ptr)
 		}
 		guard rc == SQLITE_OK else {
 			throw SQLiteError("Error adding changeset to changegroup", code: rc)
@@ -562,18 +583,19 @@ extension Database {
 			context_ptr.deallocate()
 		}
 
+		guard let byteCount = Int32(exactly: changeset.data.count) else {
+			throw DatabaseError("Changeset of \(changeset.data.count) bytes exceeds the maximum supported size")
+		}
 		let rc = changeset.data.withUnsafeBytes { buf -> Int32 in
 			let ptr = UnsafeMutableRawPointer(mutating: buf.baseAddress)
-			return sqlite3changeset_apply_v2(db, Int32(changeset.data.count), ptr, { (context, table_name) -> Int32 in
+			return sqlite3changeset_apply_v2(db, byteCount, ptr, { (context, table_name) -> Int32 in
 				let context_ptr = context.unsafelyUnwrapped.assumingMemoryBound(to: ChangesetApplyContext.self)
 
 				guard let isIncluded = context_ptr.pointee.isIncluded else {
 					return 1
 				}
 
-				let ptr = UnsafeMutableRawPointer(mutating: table_name.unsafelyUnwrapped)
-				let table = String(bytesNoCopy: ptr, length: strlen(table_name.unsafelyUnwrapped), encoding: .utf8, freeWhenDone: false).unsafelyUnwrapped
-//				let table = String(utf8String: table_name.unsafelyUnwrapped).unsafelyUnwrapped
+				let table = String(cString: table_name.unsafelyUnwrapped)
 				return isIncluded(table) ? 1 : 0
 			}, { (context, raw_conflict, iter) -> Int32 in
 				let context_ptr = context.unsafelyUnwrapped.assumingMemoryBound(to: ChangesetApplyContext.self)
@@ -600,7 +622,7 @@ extension Database {
 						}
 						conflict = .foreignKey(Int(fk_conflicts))
 					default:
-						preconditionFailure("Unexpected conflict type")
+						preconditionFailure("Unknown conflict type \(raw_conflict)")
 					}
 				} catch let error {
 					os_log("Error processing changeset conflict: %{public}@", type: .info, (error as? SQLiteError)?.description ?? error.localizedDescription)

@@ -45,14 +45,13 @@ public final class Snapshot {
 	}
 }
 
+/// - Important: Snapshots may only be compared with other snapshots from the same database.
 extension Snapshot: Comparable {
 	public static func == (lhs: Snapshot, rhs: Snapshot) -> Bool {
-//		precondition(lhs.database == rhs.database, "Cannot compare snapshots across databases")
 		return sqlite3_snapshot_cmp(lhs.snapshot, rhs.snapshot) == 0
 	}
 
 	public static func < (lhs: Snapshot, rhs: Snapshot) -> Bool {
-//		precondition(lhs.database == rhs.database, "Cannot compare snapshots across databases")
 		return sqlite3_snapshot_cmp(lhs.snapshot, rhs.snapshot) < 0
 	}
 }
