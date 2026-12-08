@@ -156,7 +156,6 @@ public final class DatabaseReadQueue: @unchecked Sendable {
 	///
 	/// - Returns: The value returned by `block`.
 	///
-	/// - Important: The transaction is rolled back after `block` returns, so any changes made in `block` are discarded.
 	/// - Note: If `block` throws an error the transaction is rolled back and the error is re-thrown.
 	public func readTransaction<T>(_ block: ReadTransactionBlock<T>) throws -> sending T {
 		try queue.sync { try database.readTransaction(block) }

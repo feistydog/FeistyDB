@@ -264,7 +264,7 @@ public final class DatabaseQueue: @unchecked Sendable {
 	/// - Parameter block: A closure performing the database operation.
 	/// - Parameter completion: A closure called with the result of the transaction.
 	///
-	/// - Important: The transaction is always rolled back, so any changes made in `block` are discarded.
+	/// - Important: The transaction is rolled back after `block` returns, so any changes made in `block` are discarded.
 	/// - Note: If `block` throws an error the transaction is rolled back and the error is passed to `completion` as `.failure`.
 	public func asyncReadTransaction<T>(group: DispatchGroup? = nil, qos: DispatchQoS = .default, _ block: @escaping ReadTransactionBlock<T>, completion: @escaping CompletionHandler<T>) {
 		queue.async(group: group, qos: qos) {
@@ -374,7 +374,7 @@ extension DatabaseQueue {
 	///
 	/// - Returns: The value returned by `block`.
 	///
-	/// - Important: The transaction is always rolled back, so any changes made in `block` are discarded.
+	/// - Important: The transaction is rolled back after `block` returns, so any changes made in `block` are discarded.
 	/// - Note: If `block` throws an error the transaction is rolled back and the error is re-thrown.
 	public func performReadTransaction<T>(_ block: @escaping ReadTransactionBlock<T>) async throws -> sending T {
 		try await perform { try $0.readTransaction(block) }
