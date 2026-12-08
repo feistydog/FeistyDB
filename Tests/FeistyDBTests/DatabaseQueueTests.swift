@@ -349,6 +349,42 @@ final class DatabaseQueueTests: XCTestCase {
 		try dbQueue.sync { db in try db.prepare(sql: "select count(*) from t1;").front() }
 	}
 
+	func testQueueReadTransaction() async throws {
+		let (dbQueue, counts) = try makeQueueWithHooks()
+		try dbQueue.sync { db in try db.execute(sql: "insert into t1(a) values (1), (2), (3);") }
+		let baseline = counts.commits
+
+		// Returns a value computed from a consistent snapshot
+		let total: Int = try dbQueue.readTransaction { db in
+			try db.prepare(sql: "select sum(a) from t1;").front()
+		}
+		XCTAssertEqual(total, 6)
+
+		// Changes made in a read transaction are discarded
+		try dbQueue.readTransaction { db in
+			try db.execute(sql: "insert into t1(a) values (4);")
+		}
+		XCTAssertEqual(try rowCount(dbQueue), 3)
+		XCTAssertEqual(counts.commits, baseline)
+
+		// Async variants
+		let count = try await dbQueue.performReadTransaction { db -> Int in
+			try db.prepare(sql: "select count(*) from t1;").front()
+		}
+		XCTAssertEqual(count, 3)
+
+		let expectation = expectation(description: "completion called")
+		dbQueue.asyncReadTransaction({ db -> Int in
+			try db.prepare(sql: "select max(a) from t1;").front()
+		}, completion: { result in
+			XCTAssertEqual(try? result.get(), 3)
+			expectation.fulfill()
+		})
+		await fulfillment(of: [expectation], timeout: 5)
+
+		XCTAssertTrue(dbQueue.sync { $0.isInAutocommitMode })
+	}
+
 	func testQueueTransactionCommits() throws {
 		let (dbQueue, counts) = try makeQueueWithHooks()
 		try dbQueue.transaction { db, _ in
