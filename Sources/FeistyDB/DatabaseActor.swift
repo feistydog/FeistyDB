@@ -100,13 +100,33 @@ public actor DatabaseActor {
 	///
 	/// - Throws: Any error thrown in `block` or an error if the transaction could not be started, rolled back, or committed.
 	///
-	/// - Returns: The result of the transaction.
+	/// - Returns: The value returned by `block`.
 	///
 	/// - Important: The transaction commits unless `action` is set to `.rollback` or `block` throws an error.
 	///   If `block` throws an error the transaction is rolled back and the error is re-thrown.
 	/// - Note: If an error occurs committing the transaction a rollback is attempted and the error is re-thrown.
 	public func transaction<T>(type: Database.TransactionType = .deferred, _ block: TransactionBlock<T>) throws -> sending T {
 		try database.transaction(type: type, block)
+	}
+
+	/// A series of database reads grouped into a read transaction.
+	///
+	/// - Parameter database: A `Database` used for database access within the block.
+	///
+	/// - Returns: The value to return from the transaction.
+	public typealias ReadTransactionBlock<T> = @Sendable (_ database: Database) throws -> sending T
+
+	/// Performs a read transaction on the database.
+	///
+	/// - Parameter block: A closure performing the database operation.
+	///
+	/// - Throws: Any error thrown in `block` or an error if the transaction could not be started or rolled back.
+	///
+	/// - Returns: The value returned by `block`.
+	///
+	/// - Note: If `block` throws an error the transaction is rolled back and the error is re-thrown.
+	public func readTransaction<T>(_ block: ReadTransactionBlock<T>) throws -> sending T {
+		try database.readTransaction(block)
 	}
 
 	/// A series of database actions grouped into a savepoint.
@@ -123,7 +143,7 @@ public actor DatabaseActor {
 	///
 	/// - Throws: Any error thrown in `block` or an error if the savepoint could not be started, rolled back, or released.
 	///
-	/// - Returns: The result of the savepoint.
+	/// - Returns: The value returned by `block`.
 	///
 	/// - Important: The savepoint releases unless `action` is set to `.rollback` or `block` throws an error.
 	///   If `block` throws an error the savepoint's changes are rolled back and the error is re-thrown.
