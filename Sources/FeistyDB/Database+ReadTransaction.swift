@@ -52,8 +52,9 @@ extension Database {
 	///
 	/// - Throws: Any error thrown in `block` or an error if the transaction could not be started or rolled back.
 	///
-	/// - Returns: The result of the transaction.
+	/// - Returns: The value returned by `block`.
 	///
+	/// - Important: The transaction is rolled back after `block` returns, so any changes made in `block` are discarded.
 	/// - Note: If `block` throws an error the transaction is rolled back and the error is re-thrown.
 	public func readTransaction<T>(_ block: ReadTransactionBlock<T>) throws -> T {
 		try begin(type: .deferred)
