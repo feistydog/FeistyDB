@@ -14,6 +14,10 @@ A powerful and performant Swift interface to [SQLite](https://sqlite.org) featur
 
 FeistyDB allows fast, easy database access with robust error handling.  It is not a general-purpose object-relational mapper.
 
+## Requirements
+
+Swift 6.2 or later
+
 ## Installation
 
 ### Swift Package Manager
@@ -25,11 +29,46 @@ Add a package dependency to https://github.com/feistydog/FeistyDB in Xcode.
 1. Clone the [FeistyDB](https://github.com/feistydog/FeistyDB) repository.
 2. `swift build`.
 
-### CSQLite and SQLite Build Options
+### Package Traits
 
 FeistyDB is built atop [CSQLite](https://github.com/sbooth/CSQLite), a Swift package of the SQLite [amalgamation](https://sqlite.org/amalgamation.html) with the [carray](https://www.sqlite.org/carray.html), [decimal](https://sqlite.org/src/file/ext/misc/decimal.c), [ieee754](https://sqlite.org/src/file/ext/misc/ieee754.c), [series](https://sqlite.org/src/file/ext/misc/series.c), [sha3](https://sqlite.org/src/file/ext/misc/shathree.c), and [uuid](https://sqlite.org/src/file/ext/misc/uuid.c) extensions added.
 
-Unfortunately there is no way using Swift Package Manager to expose [package features](https://forums.swift.org/t/my-swiftpm-wishlist-aka-proposal-proposals/35292) or build options, in this case the SQLite [pre-update hook](https://sqlite.org/c3ref/preupdate_count.html) and the [session](https://sqlite.org/sessionintro.html) extension. For this reason SQLite build options must be customized by changing to a local CSQLite package dependency and editing [CSQLite/Package.swift](https://github.com/sbooth/CSQLite/blob/main/Package.swift).
+Features may be enabled or disabled using package traits.
+
+| Package Trait | Default | Enables | SQLite Option |
+| --- | :---: | --- | --- |
+| ENABLE_DATABASE_QUEUES | Y | `DatabaseQueue` and `DatabaseReadQueue` | [SQLITE_THREADSAFE=2](https://sqlite.org/threadsafe.html) |
+| ENABLE_COLUMN_METADATA | | `Statement.databaseName(ofColumn:)`, `tableName(ofColumn:)`, and `originName(ofColumn:)` | [SQLITE_ENABLE_COLUMN_METADATA](https://sqlite.org/compile.html#enable_column_metadata) |
+| ENABLE_NORMALIZE | | `Statement.normalizedSQL` | [SQLITE_ENABLE_NORMALIZE](https://sqlite.org/compile.html#enable_normalize) |
+| ENABLE_PREUPDATE_HOOK | | `Database.setPreUpdateHook(_:)` and `PreUpdateChange` | [SQLITE_ENABLE_PREUPDATE_HOOK](https://sqlite.org/c3ref/preupdate_blobwrite.html) |
+| ENABLE_SESSION | | `Session`, `Changeset`, `Changegroup`, and related types | [SQLITE_ENABLE_SESSION](https://sqlite.org/sessionintro.html) |
+
+`ENABLE_DATABASE_QUEUES` enables the CSQLite `THREADSAFE_MULTITHREAD` trait; the other traits enable the CSQLite trait of the same name.
+
+> [!NOTE]
+> The `ENABLE_SESSION` trait also enables the `ENABLE_PREUPDATE_HOOK` trait.
+
+To enable a trait, list it in the package dependency along with the default traits:
+
+```swift
+.package(url: "https://github.com/feistydog/FeistyDB", from: "…", traits: [.defaults, "ENABLE_SESSION"])
+```
+
+Listing traits without `.defaults` disables the default traits, including `ENABLE_DATABASE_QUEUES`.
+
+When building FeistyDB directly, use `swift build --traits ENABLE_SESSION`.
+
+#### SQLite Configuration
+
+FeistyDB uses CSQLite's default traits, which reflect the SQLite [recommended compile-time options](https://sqlite.org/compile.html#recommended_compile_time_options), with one addition: the `ENABLE_DATABASE_QUEUES` trait enables `THREADSAFE_MULTITHREAD` (`SQLITE_THREADSAFE=2`), which `DatabaseQueue` and `DatabaseReadQueue` require.
+
+Without `ENABLE_DATABASE_QUEUES`, SQLite is built in single-thread mode (`SQLITE_THREADSAFE=0`) unless another package requests a thread-safe mode. In single-thread mode SQLite must only be used from one thread at a time, including when using separate `Database` instances. To use single-thread mode, disable the default traits:
+
+```swift
+.package(url: "https://github.com/feistydog/FeistyDB", from: "…", traits: [])
+```
+
+To change other SQLite options, add CSQLite as a direct dependency and enable the [traits](https://github.com/sbooth/CSQLite#customization) you need. Traits are combined across all packages in the build, so enabling a CSQLite trait in your package enables it for FeistyDB too. If a package requests `THREADSAFE_SERIALIZED`, it takes precedence over FeistyDB's multi-thread mode.
 
 ## Quick Start
 

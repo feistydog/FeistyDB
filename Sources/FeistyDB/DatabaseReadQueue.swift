@@ -9,6 +9,8 @@ import Dispatch
 import Foundation
 import CSQLite
 
+#if ENABLE_DATABASE_QUEUES
+
 /// A queue providing serialized execution of read operations on a database.
 ///
 /// Normally read queues are used for concurrent read access to databases using WAL mode.
@@ -40,6 +42,9 @@ public final class DatabaseReadQueue: @unchecked Sendable {
 	///
 	/// - Throws: An error if the database could not be opened.
 	public init(url: URL, label: String, qos: DispatchQoS = .default, target: DispatchQueue? = nil) throws {
+#if DEBUG
+		precondition(sqlite3_threadsafe() != 0)
+#endif
 		self.database = try Database(readingFrom: url)
 		self.queue = DispatchQueue(label: label, qos: qos, target: target)
 	}
@@ -53,6 +58,9 @@ public final class DatabaseReadQueue: @unchecked Sendable {
 	/// - Parameter qos: The quality of service class for the work performed by the database queue.
 	/// - Parameter target: The target dispatch queue on which to execute blocks.
 	public init(database: sending Database, label: String, qos: DispatchQoS = .default, target: DispatchQueue? = nil) {
+#if DEBUG
+		precondition(sqlite3_threadsafe() != 0)
+#endif
 		self.database = database
 		self.queue = DispatchQueue(label: label, qos: qos, target: target)
 	}
@@ -242,3 +250,5 @@ extension DatabaseReadQueue {
 		try await perform { try $0.readTransaction(block) }
 	}
 }
+
+#endif

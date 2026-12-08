@@ -8,7 +8,7 @@
 import Foundation
 import CSQLite
 
-#if SQLITE_ENABLE_COLUMN_METADATA
+#if ENABLE_COLUMN_METADATA
 
 extension Statement {
 	/// Returns the name of the database that is the source of the result column at `index`.

@@ -1167,8 +1167,7 @@ class FeistyDBTests: XCTestCase {
 		XCTAssertEqual(results.sorted(), [1,2,3,4,5])
 	}
 
-	#if SQLITE_ENABLE_PREUPDATE_HOOK
-
+#if ENABLE_PREUPDATE_HOOK
 	func testPreUpdateHook() {
 		let db = try! Database()
 
@@ -1192,9 +1191,9 @@ class FeistyDBTests: XCTestCase {
 				return
 			}
 
-			do {
-				XCTAssertThrowsError(try change.oldValue(at: 0))
-			} catch {}
+			// Work around a compiler warning
+//			XCTAssertThrowsError(try change.oldValue(at: 0))
+			XCTAssertNil(try? change.oldValue(at: 0))
 		}
 		try! db.execute(sql: "insert into t1(a) values (?);", parameterValues: ["skeleton"])
 
@@ -1230,19 +1229,17 @@ class FeistyDBTests: XCTestCase {
 				return
 			}
 
-			do {
-				XCTAssertThrowsError(try change.newValue(at: 0))
-			} catch {}
+			// Work around a compiler warning
+//			XCTAssertThrowsError(try change.newValue(at: 0))
+			XCTAssertNil(try? change.newValue(at: 0))
 		}
 		try! db.execute(sql: "delete from t1 where a='beta';")
 
 
 	}
+#endif
 
-	#endif
-
-	#if SQLITE_ENABLE_PREUPDATE_HOOK && SQLITE_ENABLE_SESSION
-
+#if ENABLE_SESSION
 	func testSession() {
 		let db1 = try! Database()
 		let db2 = try! Database()
@@ -1281,9 +1278,45 @@ class FeistyDBTests: XCTestCase {
 		let count: Int = try! db2.prepare(sql: "select count(*) from birds;").front()
 		XCTAssert(count == 0)
 	}
+#endif
 
-	#endif
+#if ENABLE_COLUMN_METADATA
+	func testColumnMetadata() throws {
+		let db = try Database()
+		try db.execute(sql: "create table birds(id integer primary key, kind text);")
 
+		let statement = try db.prepare(sql: "select kind as k, id + 1 from birds;")
+
+		XCTAssertEqual(try statement.databaseName(ofColumn: 0), "main")
+		XCTAssertEqual(try statement.tableName(ofColumn: 0), "birds")
+		XCTAssertEqual(try statement.originName(ofColumn: 0), "kind")
+		XCTAssertEqual(try statement.name(ofColumn: 0), "k")
+
+		// An expression has no source table column
+		XCTAssertThrowsError(try statement.databaseName(ofColumn: 1))
+		XCTAssertThrowsError(try statement.tableName(ofColumn: 1))
+		XCTAssertThrowsError(try statement.originName(ofColumn: 1))
+
+		// Out of bounds
+		XCTAssertThrowsError(try statement.originName(ofColumn: 2))
+	}
+#endif
+
+#if ENABLE_NORMALIZE
+	func testNormalizedSQL() throws {
+		let db = try Database()
+		try db.execute(sql: "create table birds(id integer primary key, kind text);")
+
+		let statement = try db.prepare(sql: "select kind from birds where id = 5 and kind = 'robin';")
+		let normalized = statement.normalizedSQL
+
+		XCTAssertFalse(normalized.isEmpty)
+		// Literal values are replaced with ? in normalized SQL
+		XCTAssertFalse(normalized.contains("5"))
+		XCTAssertFalse(normalized.contains("robin"))
+		XCTAssertTrue(normalized.contains("?"))
+	}
+#endif
 }
 
 // MARK: -

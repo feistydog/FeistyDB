@@ -11,6 +11,8 @@ import XCTest
 /// Compile-time check that `T` conforms to `Sendable`
 private func requireSendable<T: Sendable>(_: T.Type) {}
 
+#if ENABLE_DATABASE_QUEUES
+
 @available(macOS 12.0, iOS 15.0, tvOS 15.0, watchOS 8.0, *)
 final class DatabaseQueueTests: XCTestCase {
 	/// Returns a URL for a unique database file that is removed (with its WAL and SHM files) after the test
@@ -393,3 +395,5 @@ final class DatabaseQueueTests: XCTestCase {
 		XCTAssertEqual(try rowCount(dbQueue), 0)
 	}
 }
+
+#endif
