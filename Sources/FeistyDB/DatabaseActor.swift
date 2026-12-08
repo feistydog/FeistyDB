@@ -8,7 +8,7 @@
 import Foundation
 import CSQLite
 
-#if ENABLE_DATABASE_QUEUES
+#if ENABLE_DATABASE_CONCURRENCY
 
 /// An actor providing serialized, asynchronous access to a database.
 ///

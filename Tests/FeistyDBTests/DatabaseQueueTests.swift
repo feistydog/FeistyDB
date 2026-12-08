@@ -11,7 +11,7 @@ import XCTest
 /// Compile-time check that `T` conforms to `Sendable`
 private func requireSendable<T: Sendable>(_: T.Type) {}
 
-#if ENABLE_DATABASE_QUEUES
+#if ENABLE_DATABASE_CONCURRENCY
 
 @available(macOS 12.0, iOS 15.0, tvOS 15.0, watchOS 8.0, *)
 final class DatabaseQueueTests: XCTestCase {

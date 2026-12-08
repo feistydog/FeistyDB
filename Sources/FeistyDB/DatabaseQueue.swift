@@ -9,7 +9,7 @@ import Dispatch
 import Foundation
 import CSQLite
 
-#if ENABLE_DATABASE_QUEUES
+#if ENABLE_DATABASE_CONCURRENCY
 
 /// A queue providing serialized execution of work items on a database.
 ///
