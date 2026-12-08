@@ -34,10 +34,12 @@ Features may be enabled or disabled using package traits, which require Swift 6.
 | Package Trait | Default | Enables | SQLite Option |
 | --- | :---: | --- | --- |
 | ENABLE_DATABASE_QUEUES | Y | `DatabaseQueue` and `DatabaseReadQueue` | [SQLITE_THREADSAFE=2](https://sqlite.org/threadsafe.html) |
+| ENABLE_COLUMN_METADATA | | `Statement.databaseName(ofColumn:)`, `tableName(ofColumn:)`, and `originName(ofColumn:)` | [SQLITE_ENABLE_COLUMN_METADATA](https://sqlite.org/compile.html#enable_column_metadata) |
+| ENABLE_NORMALIZE | | `Statement.normalizedSQL` | [SQLITE_ENABLE_NORMALIZE](https://sqlite.org/compile.html#enable_normalize) |
 | ENABLE_PREUPDATE_HOOK | | `Database.setPreUpdateHook(_:)` and `PreUpdateChange` | [SQLITE_ENABLE_PREUPDATE_HOOK](https://sqlite.org/c3ref/preupdate_blobwrite.html) |
 | ENABLE_SESSION | | `Session`, `Changeset`, `Changegroup`, and related types | [SQLITE_ENABLE_SESSION](https://sqlite.org/sessionintro.html) |
 
-`ENABLE_DATABASE_QUEUES` enables the CSQLite `THREADSAFE_MULTITHREAD` trait; `ENABLE_PREUPDATE_HOOK` and `ENABLE_SESSION` enable the CSQLite traits of the same name.
+`ENABLE_DATABASE_QUEUES` enables the CSQLite `THREADSAFE_MULTITHREAD` trait; the other traits enable the CSQLite trait of the same name.
 
 > [!NOTE]
 > The `ENABLE_SESSION` trait also enables the `ENABLE_PREUPDATE_HOOK` trait.

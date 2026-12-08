@@ -173,7 +173,7 @@ extension Database {
 	}
 
 
-#if SQLITE_ENABLE_STMT_SCANSTATUS
+#if ENABLE_STMT_SCANSTATUS
 	/// Enables or disables collection of `sqlite3_stmt_scanstatus_v2()` statistics for the database connection.
 	public var statementScanStatus: Bool {
 		get {

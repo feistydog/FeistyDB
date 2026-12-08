@@ -1279,6 +1279,44 @@ class FeistyDBTests: XCTestCase {
 		XCTAssert(count == 0)
 	}
 #endif
+
+#if ENABLE_COLUMN_METADATA
+	func testColumnMetadata() throws {
+		let db = try Database()
+		try db.execute(sql: "create table birds(id integer primary key, kind text);")
+
+		let statement = try db.prepare(sql: "select kind as k, id + 1 from birds;")
+
+		XCTAssertEqual(try statement.databaseName(ofColumn: 0), "main")
+		XCTAssertEqual(try statement.tableName(ofColumn: 0), "birds")
+		XCTAssertEqual(try statement.originName(ofColumn: 0), "kind")
+		XCTAssertEqual(try statement.name(ofColumn: 0), "k")
+
+		// An expression has no source table column
+		XCTAssertThrowsError(try statement.databaseName(ofColumn: 1))
+		XCTAssertThrowsError(try statement.tableName(ofColumn: 1))
+		XCTAssertThrowsError(try statement.originName(ofColumn: 1))
+
+		// Out of bounds
+		XCTAssertThrowsError(try statement.originName(ofColumn: 2))
+	}
+#endif
+
+#if ENABLE_NORMALIZE
+	func testNormalizedSQL() throws {
+		let db = try Database()
+		try db.execute(sql: "create table birds(id integer primary key, kind text);")
+
+		let statement = try db.prepare(sql: "select kind from birds where id = 5 and kind = 'robin';")
+		let normalized = statement.normalizedSQL
+
+		XCTAssertFalse(normalized.isEmpty)
+		// Literal values are replaced with ? in normalized SQL
+		XCTAssertFalse(normalized.contains("5"))
+		XCTAssertFalse(normalized.contains("robin"))
+		XCTAssertTrue(normalized.contains("?"))
+	}
+#endif
 }
 
 // MARK: -

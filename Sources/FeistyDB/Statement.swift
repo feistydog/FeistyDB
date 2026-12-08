@@ -101,7 +101,7 @@ public final class Statement {
 		return String(cString: sqlite3_sql(stmt))
 	}()
 
-#if SQLITE_ENABLE_NORMALIZE
+#if ENABLE_NORMALIZE
 	/// The normalized SQL text of the statement.
 	public var normalizedSQL: String {
 		guard let str = sqlite3_normalized_sql(stmt) else {

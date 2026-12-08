@@ -24,6 +24,14 @@ let package = Package(
 			description: "Includes DatabaseQueue and DatabaseReadQueue, and builds SQLite in multi-thread mode (SQLITE_THREADSAFE=2)"
 		),
 		.trait(
+			name: "ENABLE_COLUMN_METADATA",
+			description: "Enables column and table metadata methods on Statement"
+		),
+		.trait(
+			name: "ENABLE_NORMALIZE",
+			description: "Enables Statement.normalizedSQL"
+		),
+		.trait(
 			name: "ENABLE_PREUPDATE_HOOK",
 			description: "Enables the pre-update hook"
 		),
@@ -45,6 +53,8 @@ let package = Package(
 			traits: [
 				.defaults,
 				.trait(name: "THREADSAFE_MULTITHREAD", condition: .when(traits: ["ENABLE_DATABASE_QUEUES"])),
+				.trait(name: "ENABLE_COLUMN_METADATA", condition: .when(traits: ["ENABLE_COLUMN_METADATA"])),
+				.trait(name: "ENABLE_NORMALIZE", condition: .when(traits: ["ENABLE_NORMALIZE"])),
 				.trait(name: "ENABLE_PREUPDATE_HOOK", condition: .when(traits: ["ENABLE_PREUPDATE_HOOK"])),
 				.trait(name: "ENABLE_SESSION", condition: .when(traits: ["ENABLE_SESSION"])),
 			])
