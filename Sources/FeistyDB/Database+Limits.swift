@@ -45,8 +45,8 @@ extension Database {
 		case schema
 		/// The maximum number of SQL statements that can be contained within a single trigger.
 		case triggerSteps
-		/// The maximum number of common table expressions (CTEs) allowed in a single SQL statements.
-		/// This limit is used to limit possible exponential growth in the number of required cursors required for nested joins of CTEs.
+		/// The maximum number of common table expressions (CTEs) allowed in a single SQL statement.
+		/// This limit is used to limit possible exponential growth in the number of cursors required for nested joins of CTEs.
 		/// The limit is an absolute upper bound, and SQLite may refuse to compile a statement if the number of CTEs simply approaches this limit.
 		/// Set this limit to 0 to disable the restriction.
 		case ctes
