@@ -128,7 +128,7 @@ public actor DatabaseActor {
 	/// - Important: The savepoint releases unless `action` is set to `.rollback` or `block` throws an error.
 	///   If `block` throws an error the savepoint's changes are rolled back and the error is re-thrown.
 	/// - Note: If an error occurs releasing the savepoint a rollback is attempted and the error is re-thrown.
-	public func savepoint<T>(block: SavepointBlock<T>) throws -> sending T {
+	public func savepoint<T>(_ block: SavepointBlock<T>) throws -> sending T {
 		try database.savepoint(block)
 	}
 }
