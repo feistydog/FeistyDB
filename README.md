@@ -14,6 +14,10 @@ A powerful and performant Swift interface to [SQLite](https://sqlite.org) featur
 
 FeistyDB allows fast, easy database access with robust error handling.  It is not a general-purpose object-relational mapper.
 
+## Requirements
+
+Swift 6.2 or later
+
 ## Installation
 
 ### Swift Package Manager
@@ -29,7 +33,7 @@ Add a package dependency to https://github.com/feistydog/FeistyDB in Xcode.
 
 FeistyDB is built atop [CSQLite](https://github.com/sbooth/CSQLite), a Swift package of the SQLite [amalgamation](https://sqlite.org/amalgamation.html) with the [carray](https://www.sqlite.org/carray.html), [decimal](https://sqlite.org/src/file/ext/misc/decimal.c), [ieee754](https://sqlite.org/src/file/ext/misc/ieee754.c), [series](https://sqlite.org/src/file/ext/misc/series.c), [sha3](https://sqlite.org/src/file/ext/misc/shathree.c), and [uuid](https://sqlite.org/src/file/ext/misc/uuid.c) extensions added.
 
-Features may be enabled or disabled using package traits, which require Swift 6.1 or later.
+Features may be enabled or disabled using package traits.
 
 | Package Trait | Default | Enables | SQLite Option |
 | --- | :---: | --- | --- |
