@@ -92,6 +92,7 @@ extension Database {
 	/// - SeeAlso: [Configure an auto-checkpoint](https://www.sqlite.org/c3ref/wal_autocheckpoint.html).
 	public func setWALCommitHook(_ block: @escaping WALCommitHook) {
 		let context = HookContext(block)
+		// The returned context may belong to SQLite's automatic checkpointing
 		_ = sqlite3_wal_hook(db, { context, db, db_name, pageCount in
 			let context = Unmanaged<HookContext<WALCommitHook>>.fromOpaque(context.unsafelyUnwrapped).takeUnretainedValue()
 			return context.block(String(cString: db_name.unsafelyUnwrapped), Int(pageCount))
