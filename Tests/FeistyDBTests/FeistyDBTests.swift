@@ -352,11 +352,12 @@ class FeistyDBTests: XCTestCase {
 		XCTAssertEqual(commits.count, 1)
 
 		// Removing the hook leaves automatic checkpoints disabled
+		replacementCalled = false
 		db.removeWALCommitHook()
 		autocheckpoint = try db.prepare(sql: "pragma wal_autocheckpoint;").front()
 		XCTAssertEqual(autocheckpoint, 0)
 		try db.execute(sql: "insert into t1(a) values (3);")
-		XCTAssertEqual(commits.count, 1)
+		XCTAssertFalse(replacementCalled)
 
 		// Configuring automatic checkpoints replaces the hook
 		replacementCalled = false
