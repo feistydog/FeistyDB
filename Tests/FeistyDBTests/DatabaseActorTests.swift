@@ -21,7 +21,7 @@ extension DatabaseActor {
 
 @available(macOS 12.0, iOS 15.0, tvOS 15.0, watchOS 8.0, *)
 final class DatabaseActorTests: XCTestCase {
-	/// Counts commit and rollback hook invocations; hooks run on the database queue
+	/// Counts commit and rollback hook invocations; hooks run while the actor is isolated
 	final class HookCounts: @unchecked Sendable {
 		private let lock = NSLock()
 		private var _commits = 0
