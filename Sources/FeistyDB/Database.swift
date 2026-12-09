@@ -44,6 +44,9 @@ public final class Database {
 	/// The database's update hook.
 	var updateHook: HookContext<UpdateHook>?
 
+	/// The database's write-ahead log commit hook.
+	var walCommitHook: HookContext<WALCommitHook>?
+
 #if ENABLE_PREUPDATE_HOOK
 	/// The database's pre-update hook.
 	var preUpdateHook: HookContext<PreUpdateHook>?

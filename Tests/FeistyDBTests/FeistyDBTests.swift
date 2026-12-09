@@ -308,6 +308,75 @@ class FeistyDBTests: XCTestCase {
 		XCTAssertNil(installed)
 	}
 
+	func testWALCommitHook() throws {
+		let url = temporaryFileURL()
+		addTeardownBlock {
+			try? FileManager.default.removeItem(atPath: url.path + "-wal")
+			try? FileManager.default.removeItem(atPath: url.path + "-shm")
+		}
+
+		let db = try Database(url: url)
+		let mode: String = try db.prepare(sql: "pragma journal_mode=wal;").front()
+		XCTAssertEqual(mode, "wal")
+		try db.execute(sql: "create table t1(a);")
+
+		// SQLite installs its own hook for automatic checkpoints when a connection opens;
+		// setting a hook must not treat SQLite's context as FeistyDB's
+		var commits: [(String, Int)] = []
+		var checkpointed = false
+		db.setWALCommitHook { [unowned db] databaseName, pageCount in
+			commits.append((databaseName, pageCount))
+			// Checkpointing from inside the hook is permitted
+			checkpointed = (try? db.walCheckpoint(database: databaseName)) != nil
+			return SQLITE_OK
+		}
+
+		try db.execute(sql: "insert into t1(a) values (1);")
+		XCTAssertEqual(commits.count, 1)
+		XCTAssertEqual(commits.first?.0, "main")
+		XCTAssertGreaterThan(commits.first?.1 ?? 0, 0)
+		XCTAssertTrue(checkpointed)
+
+		// While a custom hook is installed SQLite reports automatic checkpoints as disabled
+		var autocheckpoint: Int = try db.prepare(sql: "pragma wal_autocheckpoint;").front()
+		XCTAssertEqual(autocheckpoint, 0)
+
+		// Replacing the hook releases the previous one
+		var replacementCalled = false
+		db.setWALCommitHook { _, _ in
+			replacementCalled = true
+			return SQLITE_OK
+		}
+		try db.execute(sql: "insert into t1(a) values (2);")
+		XCTAssertTrue(replacementCalled)
+		XCTAssertEqual(commits.count, 1)
+
+		// Removing the hook leaves automatic checkpoints disabled
+		db.removeWALCommitHook()
+		autocheckpoint = try db.prepare(sql: "pragma wal_autocheckpoint;").front()
+		XCTAssertEqual(autocheckpoint, 0)
+		try db.execute(sql: "insert into t1(a) values (3);")
+		XCTAssertEqual(commits.count, 1)
+
+		// Configuring automatic checkpoints replaces the hook
+		replacementCalled = false
+		db.setWALCommitHook { _, _ in
+			replacementCalled = true
+			return SQLITE_OK
+		}
+		try db.setWALAutocheckpoint(1000)
+		autocheckpoint = try db.prepare(sql: "pragma wal_autocheckpoint;").front()
+		XCTAssertEqual(autocheckpoint, 1000)
+		try db.execute(sql: "insert into t1(a) values (4);")
+		XCTAssertFalse(replacementCalled)
+
+		// Setting the pragma replaces the hook; removing it afterward must not crash
+		db.setWALCommitHook { _, _ in SQLITE_OK }
+		autocheckpoint = try db.prepare(sql: "pragma wal_autocheckpoint=200;").front()
+		XCTAssertEqual(autocheckpoint, 200)
+		db.removeWALCommitHook()
+	}
+
 	func testTransactionCommits() throws {
 		let db = try Database()
 		try db.execute(sql: "create table t1(a);")

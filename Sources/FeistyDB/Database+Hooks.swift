@@ -83,28 +83,29 @@ extension Database {
 
 	/// Sets the hook called when a database transaction is committed in write-ahead log mode.
 	///
-	/// - Parameter commitHook: A closure called when a transaction is committed.
+	/// - Parameter block: A closure called when a transaction is committed.
+	///
+	/// - Important: Setting a write-ahead log commit hook disables automatic checkpoints.
+	/// - Important: Calling ``setWALAutocheckpoint(_:)`` or setting `PRAGMA wal_autocheckpoint`
+	///   replaces this hook.
+	///
+	/// - SeeAlso: [Configure an auto-checkpoint](https://www.sqlite.org/c3ref/wal_autocheckpoint.html).
 	public func setWALCommitHook(_ block: @escaping WALCommitHook) {
-		let context = UnsafeMutablePointer<WALCommitHook>.allocate(capacity: 1)
-		context.initialize(to: block)
-
-		if let old = sqlite3_wal_hook(db, { context, db, db_name, pageCount in
-			let database = String(cString: db_name.unsafelyUnwrapped)
-			return context.unsafelyUnwrapped.assumingMemoryBound(to: WALCommitHook.self).pointee(database, Int(pageCount))
-		}, context) {
-			let oldContext = old.assumingMemoryBound(to: WALCommitHook.self)
-			oldContext.deinitialize(count: 1)
-			oldContext.deallocate()
-		}
+		let context = HookContext(block)
+		_ = sqlite3_wal_hook(db, { context, db, db_name, pageCount in
+			let context = Unmanaged<HookContext<WALCommitHook>>.fromOpaque(context.unsafelyUnwrapped).takeUnretainedValue()
+			return context.block(String(cString: db_name.unsafelyUnwrapped), Int(pageCount))
+		}, Unmanaged.passUnretained(context).toOpaque())
+		walCommitHook = context
 	}
 
 	/// Removes the write-ahead log commit hook.
+	///
+	/// - Important: Automatic checkpoints remain disabled after the hook is removed. Call
+	///   ``setWALAutocheckpoint(_:)`` to enable them again.
 	public func removeWALCommitHook() {
-		if let old = sqlite3_wal_hook(db, nil, nil) {
-			let oldContext = old.assumingMemoryBound(to: WALCommitHook.self)
-			oldContext.deinitialize(count: 1)
-			oldContext.deallocate()
-		}
+		_ = sqlite3_wal_hook(db, nil, nil)
+		walCommitHook = nil
 	}
 }
 
