@@ -17,9 +17,9 @@ extension Database {
 		case passive
 		/// Blocks until there is no writer and all readers are reading from the most recent database snapshot then checkpoints all frames.
 		case full
-		/// Same as ``WALCheckpointType.full`` except after checkpointing it blocks until all readers are reading from the database file.
+		/// Same as ``full`` except after checkpointing it blocks until all readers are reading from the database file.
 		case restart
-		/// Same as ``WALCheckpointType.restart`` except it also truncates the log file prior to a successful return.
+		/// Same as ``restart`` except it also truncates the log file prior to a successful return.
 		case truncate
 	}
 
