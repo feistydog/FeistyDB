@@ -33,7 +33,24 @@ public final class Database {
 	let db: SQLiteDatabaseConnection
 
 	/// The database's custom busy handler.
-	var busyHandler: UnsafeMutablePointer<BusyHandler>?
+	var busyHandler: HookContext<BusyHandler>?
+
+	/// The database's commit hook.
+	var commitHook: HookContext<CommitHook>?
+
+	/// The database's rollback hook.
+	var rollbackHook: HookContext<RollbackHook>?
+
+	/// The database's update hook.
+	var updateHook: HookContext<UpdateHook>?
+
+	/// The database's write-ahead log commit hook.
+	var walCommitHook: HookContext<WALCommitHook>?
+
+#if ENABLE_PREUPDATE_HOOK
+	/// The database's pre-update hook.
+	var preUpdateHook: HookContext<PreUpdateHook>?
+#endif
 
 	/// Prepared statements.
 	var preparedStatements = [AnyHashable: Statement]()
@@ -129,8 +146,7 @@ public final class Database {
 	deinit {
 		preparedStatements.removeAll()
 		sqlite3_close(db)
-		busyHandler?.deinitialize(count: 1)
-		busyHandler?.deallocate()
+		// Hook contexts stored in properties are released after the connection is closed
 	}
 
 	/// `true` if this database is read only, `false` otherwise.

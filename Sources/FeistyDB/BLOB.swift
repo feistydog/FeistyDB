@@ -128,7 +128,7 @@ extension Database {
 	/// - Parameter table: The name of the desired table in `schema`.
 	/// - Parameter column: The name of the desired column in `table`.
 	/// - Parameter row: The desired rowid.
-	/// - Parameter readOnly: Whetherif the BLOB should be opened read-only.
+	/// - Parameter readOnly: Whether the BLOB should be opened read-only.
 	///
 	/// - Throws: An error if the BLOB could not be created.
 	///

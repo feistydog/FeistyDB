@@ -103,9 +103,7 @@ public final class DatabaseQueue: @unchecked Sendable {
 	///
 	/// - Returns: The value returned by `block`.
 	public func sync<T>(_ block: DatabaseBlock<T>) rethrows -> sending T {
-		try queue.sync {
-			try block(self.database)
-		}
+		try queue.sync { try block(self.database) }
 	}
 
 	/// A block called with the result of an asynchronous database operation.
@@ -141,9 +139,7 @@ public final class DatabaseQueue: @unchecked Sendable {
 	/// - Returns: The value returned by `block`.
 	@available(macOS 10.14, iOS 12.0, tvOS 12.0, watchOS 5.0, *)
 	public func asyncAndWait<T>(_ block: DatabaseBlock<T>) rethrows -> sending T {
-		try queue.asyncAndWait {
-			try block(self.database)
-		}
+		try queue.asyncAndWait { try block(self.database) }
 	}
 
 	/// A series of database actions grouped into a transaction.
@@ -161,13 +157,13 @@ public final class DatabaseQueue: @unchecked Sendable {
 	///
 	/// - Throws: Any error thrown in `block` or an error if the transaction could not be started, rolled back, or committed.
 	///
-	/// - Returns: The result of the transaction.
+	/// - Returns: The value returned by `block`.
 	///
 	/// - Important: The transaction commits unless `action` is set to `.rollback` or `block` throws an error.
 	///   If `block` throws an error the transaction is rolled back and the error is re-thrown.
 	/// - Note: If an error occurs committing the transaction a rollback is attempted and the error is re-thrown.
 	public func transaction<T>(type: Database.TransactionType = .deferred, _ block: TransactionBlock<T>) throws -> sending T {
-		try queue.sync { try database.transaction(type: type, block) }
+		try sync { try $0.transaction(type: type, block) }
 	}
 
 	/// Submits an asynchronous transaction to the database queue.
@@ -206,13 +202,13 @@ public final class DatabaseQueue: @unchecked Sendable {
 	///
 	/// - Throws: Any error thrown in `block` or an error if the savepoint could not be started, rolled back, or released.
 	///
-	/// - Returns: The result of the savepoint.
+	/// - Returns: The value returned by `block`.
 	///
 	/// - Important: The savepoint releases unless `action` is set to `.rollback` or `block` throws an error.
 	///   If `block` throws an error the savepoint's changes are rolled back and the error is re-thrown.
 	/// - Note: If an error occurs releasing the savepoint a rollback is attempted and the error is re-thrown.
 	public func savepoint<T>(_ block: SavepointBlock<T>) throws -> sending T {
-		try queue.sync { try database.savepoint(block) }
+		try sync { try $0.savepoint(block) }
 	}
 
 	/// Submits an asynchronous savepoint to the database queue.
@@ -229,6 +225,51 @@ public final class DatabaseQueue: @unchecked Sendable {
 		queue.async(group: group, qos: qos) {
 			do {
 				let result = try self.database.savepoint(block)
+				completion(.success(result))
+			} catch let error {
+				completion(.failure(error))
+			}
+		}
+	}
+
+	/// A series of database read actions grouped into a read transaction.
+	///
+	/// - Parameter database: A `Database` used for database access within the block.
+	///
+	/// - Returns: The value to return from the transaction.
+	public typealias ReadTransactionBlock<T> = @Sendable (_ database: Database) throws -> sending T
+
+	/// Performs a synchronous read transaction on the database.
+	///
+	/// All reads in `block` see the same consistent state of the database.
+	///
+	/// - Parameter block: A closure performing the database operation.
+	///
+	/// - Throws: Any error thrown in `block` or an error if the transaction could not be started or rolled back.
+	///
+	/// - Returns: The value returned by `block`.
+	///
+	/// - Important: The transaction is rolled back after `block` returns, so any changes made in `block` are discarded.
+	/// - Note: If `block` throws an error the transaction is rolled back and the error is re-thrown.
+	public func readTransaction<T>(_ block: ReadTransactionBlock<T>) throws -> sending T {
+		try sync { try $0.readTransaction(block) }
+	}
+
+	/// Submits an asynchronous read transaction to the database queue.
+	///
+	/// All reads in `block` see the same consistent state of the database.
+	///
+	/// - Parameter group: An optional `DispatchGroup` with which to associate `block`.
+	/// - Parameter qos: The quality of service for `block`.
+	/// - Parameter block: A closure performing the database operation.
+	/// - Parameter completion: A closure called with the result of the transaction.
+	///
+	/// - Important: The transaction is rolled back after `block` returns, so any changes made in `block` are discarded.
+	/// - Note: If `block` throws an error the transaction is rolled back and the error is passed to `completion` as `.failure`.
+	public func asyncReadTransaction<T>(group: DispatchGroup? = nil, qos: DispatchQoS = .default, _ block: @escaping ReadTransactionBlock<T>, completion: @escaping CompletionHandler<T>) {
+		queue.async(group: group, qos: qos) {
+			do {
+				let result = try self.database.readTransaction(block)
 				completion(.success(result))
 			} catch let error {
 				completion(.failure(error))
@@ -299,7 +340,7 @@ extension DatabaseQueue {
 	///
 	/// - Throws: Any error thrown in `block` or an error if the transaction could not be started, rolled back, or committed.
 	///
-	/// - Returns: The result of the transaction.
+	/// - Returns: The value returned by `block`.
 	///
 	/// - Important: The transaction commits unless `action` is set to `.rollback` or `block` throws an error.
 	///   If `block` throws an error the transaction is rolled back and the error is re-thrown.
@@ -314,13 +355,29 @@ extension DatabaseQueue {
 	///
 	/// - Throws: Any error thrown in `block` or an error if the savepoint could not be started, rolled back, or released.
 	///
-	/// - Returns: The result of the savepoint.
+	/// - Returns: The value returned by `block`.
 	///
 	/// - Important: The savepoint releases unless `action` is set to `.rollback` or `block` throws an error.
 	///   If `block` throws an error the savepoint's changes are rolled back and the error is re-thrown.
 	/// - Note: If an error occurs releasing the savepoint a rollback is attempted and the error is re-thrown.
 	public func performSavepoint<T>(_ block: @escaping SavepointBlock<T>) async throws -> sending T {
 		try await perform { try $0.savepoint(block) }
+	}
+
+	/// Performs an asynchronous read transaction on the database.
+	///
+	/// All reads in `block` see the same consistent state of the database.
+	///
+	/// - Parameter block: A closure performing the database operation.
+	///
+	/// - Throws: Any error thrown in `block` or an error if the transaction could not be started or rolled back.
+	///
+	/// - Returns: The value returned by `block`.
+	///
+	/// - Important: The transaction is rolled back after `block` returns, so any changes made in `block` are discarded.
+	/// - Note: If `block` throws an error the transaction is rolled back and the error is re-thrown.
+	public func performReadTransaction<T>(_ block: @escaping ReadTransactionBlock<T>) async throws -> sending T {
+		try await perform { try $0.readTransaction(block) }
 	}
 }
 
