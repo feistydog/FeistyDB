@@ -83,9 +83,19 @@ extension Database {
 
 	/// Sets the hook called when a database transaction is committed in write-ahead log mode.
 	///
+	/// Setting a write-ahead log commit hook disables SQLite's automatic checkpoints. To preserve the default behavior,
+	/// call ``walCheckpoint(type:database:)`` from the hook directly:
+	/// ```swift
+	/// db.setWALCommitHook { [unowned db] name, pageCount in
+	/// 	if pageCount >= 1_000 {
+	/// 		try? db.walCheckpoint(database: name)
+	/// 	}
+	/// 	return SQLITE_OK
+	/// }
+	/// ```
+	///
 	/// - Parameter block: A closure called when a transaction is committed.
 	///
-	/// - Important: Setting a write-ahead log commit hook disables automatic checkpoints.
 	/// - Important: Calling ``setWALAutocheckpoint(_:)`` or setting `PRAGMA wal_autocheckpoint`
 	///   replaces this hook.
 	///
