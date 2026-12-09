@@ -8,6 +8,20 @@
 import Foundation
 import CSQLite
 
+/// Holds a hook closure for use as the context of a C callback.
+///
+/// `Database` keeps a strong reference to each installed hook's context and passes
+/// SQLite an unretained pointer to it, so a context is released when its hook is
+/// replaced or removed, or when the database is deallocated.
+final class HookContext<Hook> {
+	/// The hook.
+	let block: Hook
+
+	init(_ block: Hook) {
+		self.block = block
+	}
+}
+
 extension Database {
 	/// A hook called when a database transaction is committed.
 	///
@@ -20,25 +34,17 @@ extension Database {
 	///
 	/// - Parameter commitHook: A closure called when a transaction is committed.
 	public func setCommitHook(_ block: @escaping CommitHook) {
-		let context = UnsafeMutablePointer<CommitHook>.allocate(capacity: 1)
-		context.initialize(to: block)
-
-		if let old = sqlite3_commit_hook(db, { context in
-			return context.unsafelyUnwrapped.assumingMemoryBound(to: CommitHook.self).pointee() ? 0 : 1
-		}, context) {
-			let oldContext = old.assumingMemoryBound(to: CommitHook.self)
-			oldContext.deinitialize(count: 1)
-			oldContext.deallocate()
-		}
+		let context = HookContext(block)
+		_ = sqlite3_commit_hook(db, { context in
+			Unmanaged<HookContext<CommitHook>>.fromOpaque(context.unsafelyUnwrapped).takeUnretainedValue().block() ? 0 : 1
+		}, Unmanaged.passUnretained(context).toOpaque())
+		commitHook = context
 	}
 
 	/// Removes the commit hook.
 	public func removeCommitHook() {
-		if let old = sqlite3_commit_hook(db, nil, nil) {
-			let oldContext = old.assumingMemoryBound(to: CommitHook.self)
-			oldContext.deinitialize(count: 1)
-			oldContext.deallocate()
-		}
+		_ = sqlite3_commit_hook(db, nil, nil)
+		commitHook = nil
 	}
 
 	/// A hook called when a database transaction is rolled back.
@@ -50,25 +56,17 @@ extension Database {
 	///
 	/// - Parameter rollbackHook: A closure called when a transaction is rolled back.
 	public func setRollbackHook(_ block: @escaping RollbackHook) {
-		let context = UnsafeMutablePointer<RollbackHook>.allocate(capacity: 1)
-		context.initialize(to: block)
-
-		if let old = sqlite3_rollback_hook(db, { context in
-			context.unsafelyUnwrapped.assumingMemoryBound(to: RollbackHook.self).pointee()
-		}, context) {
-			let oldContext = old.assumingMemoryBound(to: RollbackHook.self)
-			oldContext.deinitialize(count: 1)
-			oldContext.deallocate()
-		}
+		let context = HookContext(block)
+		_ = sqlite3_rollback_hook(db, { context in
+			Unmanaged<HookContext<RollbackHook>>.fromOpaque(context.unsafelyUnwrapped).takeUnretainedValue().block()
+		}, Unmanaged.passUnretained(context).toOpaque())
+		rollbackHook = context
 	}
 
 	/// Removes the rollback hook.
 	public func removeRollbackHook() {
-		if let old = sqlite3_rollback_hook(db, nil, nil) {
-			let oldContext = old.assumingMemoryBound(to: RollbackHook.self)
-			oldContext.deinitialize(count: 1)
-			oldContext.deallocate()
-		}
+		_ = sqlite3_rollback_hook(db, nil, nil)
+		rollbackHook = nil
 	}
 }
 
@@ -136,31 +134,23 @@ extension Database {
 	///
 	/// - Parameter updateHook: A closure called when a row is inserted, deleted, or updated.
 	public func setUpdateHook(_ block: @escaping UpdateHook) {
-		let context = UnsafeMutablePointer<UpdateHook>.allocate(capacity: 1)
-		context.initialize(to: block)
-
-		if let old = sqlite3_update_hook(db, { context, op, db_name, table_name, rowid in
-			let function_ptr = context.unsafelyUnwrapped.assumingMemoryBound(to: UpdateHook.self)
+		let context = HookContext(block)
+		_ = sqlite3_update_hook(db, { context, op, db_name, table_name, rowid in
+			let context = Unmanaged<HookContext<UpdateHook>>.fromOpaque(context.unsafelyUnwrapped).takeUnretainedValue()
 
 			let changeType = RowChangeType(op)
 			let database = String(cString: db_name.unsafelyUnwrapped)
 			let table = String(cString: table_name.unsafelyUnwrapped)
 
-			function_ptr.pointee(changeType, database, table, rowid)
-		}, context) {
-			let oldContext = old.assumingMemoryBound(to: UpdateHook.self)
-			oldContext.deinitialize(count: 1)
-			oldContext.deallocate()
-		}
+			context.block(changeType, database, table, rowid)
+		}, Unmanaged.passUnretained(context).toOpaque())
+		updateHook = context
 	}
 
 	/// Removes the update hook.
 	public func removeUpdateHook() {
-		if let old = sqlite3_update_hook(db, nil, nil) {
-			let oldContext = old.assumingMemoryBound(to: UpdateHook.self)
-			oldContext.deinitialize(count: 1)
-			oldContext.deallocate()
-		}
+		_ = sqlite3_update_hook(db, nil, nil)
+		updateHook = nil
 	}
 }
 
@@ -194,37 +184,23 @@ extension Database {
 	///
 	/// - Throws: An error if the busy handler could not be set.
 	public func setBusyHandler(_ block: @escaping BusyHandler) throws {
-		if busyHandler == nil {
-			busyHandler = UnsafeMutablePointer<BusyHandler>.allocate(capacity: 1)
-		} else {
-			busyHandler?.deinitialize(count: 1)
-		}
-
-		busyHandler?.initialize(to: block)
-
+		let context = HookContext(block)
 		guard sqlite3_busy_handler(db, { context, count in
-			return context.unsafelyUnwrapped.assumingMemoryBound(to: BusyHandler.self).pointee(Int(count)) ? 0 : 1
-		}, busyHandler) == SQLITE_OK else {
-			busyHandler?.deinitialize(count: 1)
-			busyHandler?.deallocate()
-			busyHandler = nil
+			Unmanaged<HookContext<BusyHandler>>.fromOpaque(context.unsafelyUnwrapped).takeUnretainedValue().block(Int(count)) ? 0 : 1
+		}, Unmanaged.passUnretained(context).toOpaque()) == SQLITE_OK else {
 			throw DatabaseError("Error setting busy handler")
 		}
+		busyHandler = context
 	}
 
 	/// Removes the busy handler.
 	///
 	/// - Throws: An error if the busy handler could not be removed.
 	public func removeBusyHandler() throws {
-		defer {
-			busyHandler?.deinitialize(count: 1)
-			busyHandler?.deallocate()
-			busyHandler = nil
-		}
-
 		guard sqlite3_busy_handler(db, nil, nil) == SQLITE_OK else {
-			throw SQLiteError("Error removing busy handler", takingDescriptionFromDatabase: db)
+			throw DatabaseError("Error removing busy handler")
 		}
+		busyHandler = nil
 	}
 
 	/// Sets a busy handler that sleeps when an attempt is made to access a locked database table.
@@ -235,16 +211,12 @@ extension Database {
 	///
 	/// - SeeAlso: [Set A Busy Timeout](https://www.sqlite.org/c3ref/busy_timeout.html).
 	public func setBusyTimeout(_ ms: Int) throws {
-		defer {
-			busyHandler?.deinitialize(count: 1)
-			busyHandler?.deallocate()
-			busyHandler = nil
-		}
-
 		// Values beyond Int32.max ms (about 24.8 days) mean "as long as possible"
 		guard sqlite3_busy_timeout(db, Int32(clamping: ms)) == SQLITE_OK else {
 			throw DatabaseError("Error setting busy timeout")
 		}
+		// sqlite3_busy_timeout() replaces any custom busy handler
+		busyHandler = nil
 	}
 }
 
@@ -357,32 +329,24 @@ extension Database {
 	///
 	/// - SeeAlso: [The pre-update hook](https://sqlite.org/c3ref/preupdate_count.html).
 	public func setPreUpdateHook(_ block: @escaping PreUpdateHook) {
-		let context = UnsafeMutablePointer<PreUpdateHook>.allocate(capacity: 1)
-		context.initialize(to: block)
-
-		if let old = sqlite3_preupdate_hook(db, { context, db, op, db_name, table_name, old_rowid, new_rowid in
-			let function_ptr = context.unsafelyUnwrapped.assumingMemoryBound(to: PreUpdateHook.self)
+		let context = HookContext(block)
+		_ = sqlite3_preupdate_hook(db, { context, db, op, db_name, table_name, old_rowid, new_rowid in
+			let context = Unmanaged<HookContext<PreUpdateHook>>.fromOpaque(context.unsafelyUnwrapped).takeUnretainedValue()
 
 			let changeType = Database.PreUpdateChange.ChangeType(op, old_rowid, new_rowid)
 			let database = String(cString: db_name.unsafelyUnwrapped)
 			let table = String(cString: table_name.unsafelyUnwrapped)
 
 			let update = PreUpdateChange(db: db.unsafelyUnwrapped, changeType: changeType, database: database, table: table)
-			function_ptr.pointee(update)
-		}, context) {
-			let oldContext = old.assumingMemoryBound(to: PreUpdateHook.self)
-			oldContext.deinitialize(count: 1)
-			oldContext.deallocate()
-		}
+			context.block(update)
+		}, Unmanaged.passUnretained(context).toOpaque())
+		preUpdateHook = context
 	}
 
 	/// Removes the pre-update hook.
 	public func removePreUpdateHook() {
-		if let old = sqlite3_preupdate_hook(db, nil, nil) {
-			let oldContext = old.assumingMemoryBound(to: PreUpdateHook.self)
-			oldContext.deinitialize(count: 1)
-			oldContext.deallocate()
-		}
+		_ = sqlite3_preupdate_hook(db, nil, nil)
+		preUpdateHook = nil
 	}
 }
 

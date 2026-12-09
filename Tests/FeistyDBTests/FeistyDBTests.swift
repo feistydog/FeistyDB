@@ -263,6 +263,51 @@ class FeistyDBTests: XCTestCase {
 		XCTAssertEqual(count, rowCount)
 	}
 
+	func testHookContextsAreReleased() throws {
+		final class Token {}
+
+		weak var replaced: Token?
+		weak var installed: Token?
+		do {
+			let db = try Database()
+			try db.execute(sql: "create table t1(a);")
+
+			do {
+				let token = Token()
+				replaced = token
+				db.setCommitHook { _ = token; return true }
+				db.setRollbackHook { _ = token }
+				db.setUpdateHook { _, _, _, _ in _ = token }
+				try db.setBusyHandler { _ in _ = token; return false }
+			}
+			XCTAssertNotNil(replaced)
+
+			// Replacing a hook releases the previous one
+			var commits = 0
+			var updates = 0
+			db.setCommitHook { commits += 1; return true }
+			db.setUpdateHook { _, _, _, _ in updates += 1 }
+			try db.setBusyTimeout(10)
+			XCTAssertNotNil(replaced)   // still held by the rollback hook
+			db.removeRollbackHook()
+			XCTAssertNil(replaced)
+
+			// The replacement hooks are called
+			try db.execute(sql: "insert into t1(a) values (1);")
+			XCTAssertEqual(commits, 1)
+			XCTAssertEqual(updates, 1)
+
+			// Installed hooks are released with the database
+			do {
+				let token = Token()
+				installed = token
+				db.setRollbackHook { _ = token }
+				try db.setBusyHandler { _ in _ = token; return false }
+			}
+		}
+		XCTAssertNil(installed)
+	}
+
 	func testTransactionCommits() throws {
 		let db = try Database()
 		try db.execute(sql: "create table t1(a);")
