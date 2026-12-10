@@ -145,27 +145,6 @@ extension VirtualTableModule where Self: EponymousVirtualTableModule {
 }
 
 extension Database {
-	/// Glue for creating a generic Swift type in a C callback.
-	final class VirtualTableModuleClientData {
-		/// The constructor closure.
-		let construct: (_ arguments: [String], _ create: Bool) throws -> VirtualTableModule
-
-		/// Persistent sqlite3_module instance.
-		let module: UnsafeMutablePointer<sqlite3_module>
-
-		/// Creates client data for a module.
-		init(module: inout sqlite3_module, _ construct: @escaping (_ arguments: [String], _ create: Bool) throws -> VirtualTableModule) {
-			let module_ptr = UnsafeMutablePointer<sqlite3_module>.allocate(capacity: 1)
-			module_ptr.update(from: &module, count: 1)
-			self.module = module_ptr
-			self.construct = construct
-		}
-
-		deinit {
-			module.deallocate()
-		}
-	}
-
 	/// Virtual table module options.
 	///
 	/// - SeeAlso: [Virtual Table Configuration Options](https://sqlite.org/c3ref/c_vtab_constraint_support.html).
@@ -195,22 +174,10 @@ extension Database {
 	/// - SeeAlso: [The Virtual Table Mechanism Of SQLite](https://sqlite.org/vtab.html).
 	public func addModule<T: VirtualTableModule>(_ name: String, type: T.Type) throws {
 		// Flesh out the struct containing the virtual table functions used by SQLite
-		var module_struct = sqlite3_module(iVersion: 0, xCreate: xCreate, xConnect: xConnect, xBestIndex: xBestIndex, xDisconnect: xDisconnect, xDestroy: xDestroy, xOpen: xOpen, xClose: xClose, xFilter: xFilter, xNext: xNext, xEof: xEof, xColumn: xColumn, xRowid: xRowid, xUpdate: nil, xBegin: nil, xSync: nil, xCommit: nil, xRollback: nil, xFindFunction: nil, xRename: nil, xSavepoint: nil, xRelease: nil, xRollbackTo: nil, xShadowName: nil, xIntegrity: nil)
+		let module_struct = sqlite3_module(iVersion: 0, xCreate: xCreate, xConnect: xConnect, xBestIndex: xBestIndex, xDisconnect: xDisconnect, xDestroy: xDestroy, xOpen: xOpen, xClose: xClose, xFilter: xFilter, xNext: xNext, xEof: xEof, xColumn: xColumn, xRowid: xRowid, xUpdate: nil, xBegin: nil, xSync: nil, xCommit: nil, xRollback: nil, xFindFunction: nil, xRename: nil, xSavepoint: nil, xRelease: nil, xRollbackTo: nil, xShadowName: nil, xIntegrity: nil)
 
-		// client_data must live until the xDestroy function is invoked; store it as a +1 object
-		let client_data = VirtualTableModuleClientData(module: &module_struct) { [weak self] args, create -> VirtualTableModule in
-			guard let database = self else {
-				throw DatabaseError("Database instance missing (weak reference was set to nil)")
-			}
-			return try T(database: database, arguments: args, create: create)
-		}
-		let client_data_ptr = Unmanaged.passRetained(client_data).toOpaque()
-
-		guard sqlite3_create_module_v2(db, name, client_data.module, client_data_ptr, { client_data in
-			// Balance the +1 retain above
-			Unmanaged<VirtualTableModuleClientData>.fromOpaque(UnsafeRawPointer(client_data.unsafelyUnwrapped)).release()
-		}) == SQLITE_OK else {
-			throw SQLiteError("Error adding module \"\(name)\"", takingDescriptionFromDatabase: db)
+		try registerModule(name, module_struct) { database, arguments, create in
+			try T(database: database, arguments: arguments, create: create)
 		}
 	}
 
@@ -277,20 +244,34 @@ extension Database {
 	/// - SeeAlso: [The Virtual Table Mechanism Of SQLite](https://sqlite.org/vtab.html).
 	public func addModule<T: EponymousVirtualTableModule>(_ name: String, type: T.Type) throws {
 		// Flesh out the struct containing the virtual table functions used by SQLite
-		var module_struct = sqlite3_module(iVersion: 0, xCreate: nil, xConnect: xConnect, xBestIndex: xBestIndex, xDisconnect: xDisconnect, xDestroy: nil, xOpen: xOpen, xClose: xClose, xFilter: xFilter, xNext: xNext, xEof: xEof, xColumn: xColumn, xRowid: xRowid, xUpdate: nil, xBegin: nil, xSync: nil, xCommit: nil, xRollback: nil, xFindFunction: nil, xRename: nil, xSavepoint: nil, xRelease: nil, xRollbackTo: nil, xShadowName: nil, xIntegrity: nil)
+		let module_struct = sqlite3_module(iVersion: 0, xCreate: nil, xConnect: xConnect, xBestIndex: xBestIndex, xDisconnect: xDisconnect, xDestroy: nil, xOpen: xOpen, xClose: xClose, xFilter: xFilter, xNext: xNext, xEof: xEof, xColumn: xColumn, xRowid: xRowid, xUpdate: nil, xBegin: nil, xSync: nil, xCommit: nil, xRollback: nil, xFindFunction: nil, xRename: nil, xSavepoint: nil, xRelease: nil, xRollbackTo: nil, xShadowName: nil, xIntegrity: nil)
 
-		// client_data must live until the xDestroy function is invoked; store it as a +1 object
-		let client_data = VirtualTableModuleClientData(module: &module_struct) { [weak self] args, create -> VirtualTableModule in
+		try registerModule(name, module_struct) { database, arguments, create in
+			try T(database: database, arguments: arguments, create: create)
+		}
+	}
+
+	/// Registers a virtual table module with SQLite.
+	///
+	/// - Parameter name: The name of the virtual table module.
+	/// - Parameter module: The SQLite functions implementing the module.
+	/// - Parameter construct: A closure that creates a module instance.
+	///
+	/// - Throws: An error if the virtual table module could not be registered.
+	private func registerModule(_ name: String, _ module: sqlite3_module, _ construct: @escaping (_ database: Database, _ arguments: [String], _ create: Bool) throws -> VirtualTableModule) throws {
+		// The factory must live until SQLite invokes its destructor; store it as a +1 object
+		let factory = VirtualTableModuleFactory(module: module) { [weak self] arguments, create -> VirtualTableModule in
 			guard let database = self else {
 				throw DatabaseError("Database instance missing (weak reference was set to nil)")
 			}
-			return try T(database: database, arguments: args, create: create)
+			return try construct(database, arguments, create)
 		}
-		let client_data_ptr = Unmanaged.passRetained(client_data).toOpaque()
+		let factory_ptr = Unmanaged.passRetained(factory).toOpaque()
 
-		guard sqlite3_create_module_v2(db, name, client_data.module, client_data_ptr, { client_data in
+		// sqlite3_create_module_v2() invokes the destructor even if it fails
+		guard sqlite3_create_module_v2(db, name, factory.module, factory_ptr, { factory in
 			// Balance the +1 retain above
-			Unmanaged<VirtualTableModuleClientData>.fromOpaque(UnsafeRawPointer(client_data.unsafelyUnwrapped)).release()
+			Unmanaged<VirtualTableModuleFactory>.fromOpaque(UnsafeRawPointer(factory.unsafelyUnwrapped)).release()
 		}) == SQLITE_OK else {
 			throw SQLiteError("Error adding module \"\(name)\"", takingDescriptionFromDatabase: db)
 		}
@@ -339,6 +320,33 @@ extension Database {
 }
 
 // MARK: - Implementations
+
+/// Creates instances of a registered virtual table module type in SQLite's C callbacks.
+///
+/// SQLite holds the factory as the module's client data until the module is unregistered.
+/// The factory also owns the `sqlite3_module`, which SQLite uses by reference.
+private final class VirtualTableModuleFactory {
+	/// The closure that creates a module instance.
+	let construct: (_ arguments: [String], _ create: Bool) throws -> VirtualTableModule
+
+	/// The SQLite functions implementing the module.
+	let module: UnsafeMutablePointer<sqlite3_module>
+
+	/// Creates a factory.
+	///
+	/// - Parameter module: The SQLite functions implementing the module.
+	/// - Parameter construct: A closure that creates a module instance.
+	init(module: sqlite3_module, _ construct: @escaping (_ arguments: [String], _ create: Bool) throws -> VirtualTableModule) {
+		self.module = UnsafeMutablePointer<sqlite3_module>.allocate(capacity: 1)
+		self.module.initialize(to: module)
+		self.construct = construct
+	}
+
+	deinit {
+		module.deinitialize(count: 1)
+		module.deallocate()
+	}
+}
 
 /// Holds a virtual table module for the lifetime of the SQLite virtual table.
 private final class VirtualTableModuleBox {
@@ -391,8 +399,8 @@ private func init_vtab(_ db: OpaquePointer?, _ pAux: UnsafeMutableRawPointer?, _
 
 	let virtualTable: VirtualTableModule
 	do {
-		let clientData = Unmanaged<Database.VirtualTableModuleClientData>.fromOpaque(UnsafeRawPointer(pAux.unsafelyUnwrapped)).takeUnretainedValue()
-		virtualTable = try clientData.construct(arguments, create)
+		let factory = Unmanaged<VirtualTableModuleFactory>.fromOpaque(UnsafeRawPointer(pAux.unsafelyUnwrapped)).takeUnretainedValue()
+		virtualTable = try factory.construct(arguments, create)
 	} catch {
 		pzErr.unsafelyUnwrapped.pointee = csqlite_sqlite3_strdup(virtualTableErrorMessage(error))
 		return virtualTableResultCode(error)
