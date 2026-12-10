@@ -71,7 +71,7 @@ public struct SQLite {
 	public static let keywords: Set<String> = {
 		var keywords = Set<String>()
 		for i in 0 ..< sqlite3_keyword_count() {
-			var chars: UnsafePointer<Int8>?
+			var chars: UnsafePointer<CChar>?
 			var count = Int32(0)
 			guard sqlite3_keyword_name(i, &chars, &count) == SQLITE_OK, chars != nil else {
 				continue

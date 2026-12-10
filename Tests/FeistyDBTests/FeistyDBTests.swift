@@ -62,6 +62,42 @@ class FeistyDBTests: XCTestCase {
 		_ = v
 	}
 
+	func testDatabaseValueEquality() {
+		XCTAssertEqual(DatabaseValue.null, .null)
+		XCTAssertEqual(DatabaseValue.integer(1), .integer(1))
+		XCTAssertEqual(DatabaseValue.float(1.5), .float(1.5))
+		XCTAssertEqual(DatabaseValue.text("a"), .text("a"))
+		XCTAssertEqual(DatabaseValue.blob(Data([1, 2])), .blob(Data([1, 2])))
+
+		XCTAssertNotEqual(DatabaseValue.null, .integer(0))
+		XCTAssertNotEqual(DatabaseValue.integer(1), .float(1))
+		XCTAssertNotEqual(DatabaseValue.text("1"), .integer(1))
+		XCTAssertNotEqual(DatabaseValue.text(""), .blob(Data()))
+		XCTAssertNotEqual(DatabaseValue.float(.nan), .float(.nan))
+
+		// Equality must not depend on whether collections share storage
+		let a: [DatabaseValue] = [.integer(1), .null]
+		XCTAssertEqual(a, a)
+		XCTAssertEqual(a, [.integer(1), .null])
+		XCTAssertTrue(a.contains(.null))
+		XCTAssertEqual(a.firstIndex(of: .null), 1)
+
+		let row: [String: DatabaseValue] = ["a": .integer(1), "b": .null]
+		XCTAssertEqual(row, ["a": .integer(1), "b": .null])
+
+		let set: Set<DatabaseValue> = [.null, .null, .integer(1), .float(1), .text("1")]
+		XCTAssertEqual(set.count, 4)
+	}
+
+	func testNullRoundTrip() throws {
+		let db = try Database()
+		XCTAssertEqual(try db.prepare(sql: "SELECT NULL;").firstRow()?.value(at: 0), DatabaseValue.null)
+
+		let statement = try db.prepare(sql: "SELECT ?;")
+		try statement.bind(value: DatabaseValue.null, toParameter: 1)
+		XCTAssertEqual(try statement.firstRow()?.value(at: 0), DatabaseValue.null)
+	}
+
 	func testDatabase() {
 		let db = try! Database()
 
@@ -236,8 +272,32 @@ class FeistyDBTests: XCTestCase {
 		try! db.execute(sql: "insert into t1(a) values (?);", parameterValues: [UUID()])
 		try! db.execute(sql: "insert into t1(a) values (?);", parameterValues: [Date()])
 
-		try! db.execute(sql: "insert into t1(a) values (?);", parameterValues: [NSNull()])
+		try! db.execute(sql: "insert into t1(a) values (?);", parameterValues: [DatabaseValue.null])
 	}
+
+#if canImport(ObjectiveC)
+	func testNSNumberAndNSNull() throws {
+		XCTAssertEqual(NSNumber(value: Int8(-8)).serialized(), .integer(-8))
+		XCTAssertEqual(NSNumber(value: Int64.max).serialized(), .integer(.max))
+		XCTAssertEqual(NSNumber(value: UInt32.max).serialized(), .integer(Int64(UInt32.max)))
+		XCTAssertEqual(NSNumber(value: true).serialized(), .integer(1))
+		XCTAssertEqual(NSNumber(value: Float(1.5)).serialized(), .float(1.5))
+		XCTAssertEqual(NSNumber(value: 2.25).serialized(), .float(2.25))
+
+		XCTAssertEqual(try NSNumber.deserialize(from: .integer(42)), NSNumber(value: 42))
+		XCTAssertEqual(try NSNumber.deserialize(from: .float(0.5)), NSNumber(value: 0.5))
+		XCTAssertThrowsError(try NSNumber.deserialize(from: .text("42")))
+
+		XCTAssertEqual(NSNull().serialized(), .null)
+		XCTAssertNoThrow(try NSNull.deserialize(from: .null))
+		XCTAssertThrowsError(try NSNull.deserialize(from: .integer(0)))
+
+		let db = try Database()
+		try db.execute(sql: "create table t1(a);")
+		try db.execute(sql: "insert into t1(a) values (?);", parameterValues: [NSNull()])
+		XCTAssertEqual(try db.prepare(sql: "select a from t1;").firstRow()?.value(at: 0), DatabaseValue.null)
+	}
+#endif
 
 	func testIteration() {
 		let db = try! Database()
@@ -761,47 +821,6 @@ class FeistyDBTests: XCTestCase {
 	}
 
 	func testCustomTokenizer() {
-
-		/// A word tokenizer using CFStringTokenizer
-		class WordTokenizer: FTS5Tokenizer {
-			var tokenizer: CFStringTokenizer!
-			var text: CFString!
-
-			required init(arguments: [String]) {
-			}
-
-			func setText(_ text: String, reason: Database.FTS5TokenizationReason) {
-				self.text = text as CFString
-				tokenizer = CFStringTokenizerCreate(kCFAllocatorDefault, self.text, CFRangeMake(0, CFStringGetLength(self.text)), kCFStringTokenizerUnitWord, nil)
-			}
-
-			func advance() -> Bool {
-				let nextToken = CFStringTokenizerAdvanceToNextToken(tokenizer)
-				guard nextToken != CFStringTokenizerTokenType(rawValue: 0) else {
-					return false
-				}
-				return true
-			}
-
-			func currentToken() -> String? {
-				let tokenRange = CFStringTokenizerGetCurrentTokenRange(tokenizer)
-				guard tokenRange.location != kCFNotFound /*|| tokenRange.length != 0*/ else {
-					return nil
-				}
-				return CFStringCreateWithSubstring(kCFAllocatorDefault, text, tokenRange) as String
-			}
-
-			func copyCurrentToken(to buffer: UnsafeMutablePointer<UInt8>, capacity: Int) throws -> Int {
-				let tokenRange = CFStringTokenizerGetCurrentTokenRange(tokenizer)
-				var bytesConverted = 0
-				let charsConverted = CFStringGetBytes(text, tokenRange, CFStringBuiltInEncodings.UTF8.rawValue, 0, false, buffer, capacity, &bytesConverted)
-				guard charsConverted > 0 else {
-					throw DatabaseError("Insufficient buffer size")
-				}
-				return bytesConverted
-			}
-		}
-
 		let db = try! Database()
 
 		try! db.addTokenizer("word", type: WordTokenizer.self)
@@ -829,6 +848,76 @@ class FeistyDBTests: XCTestCase {
 			let s: String = try row.value(at: 0)
 			XCTAssert(s.starts(with: "jumps over"))
 		}
+	}
+
+	func testCustomTokenizerOffsets() throws {
+		let db = try Database()
+		try db.addTokenizer("word", type: WordTokenizer.self)
+		try db.execute(sql: "create virtual table t1 USING fts5(a, tokenize = 'word');")
+		try db.execute(sql: "insert into t1(a) values ('Hello World'), ('Grüße an die Welt');")
+
+		// highlight() uses the token offsets, so it marks the wrong text if they are incorrect
+		let english: String = try db.prepare(sql: "select highlight(t1, 0, '[', ']') from t1 where t1 match 'world';").front()
+		XCTAssertEqual(english, "Hello [World]")
+
+		// Offsets are byte offsets into UTF-8, so non-ASCII text before the token matters
+		let german: String = try db.prepare(sql: "select highlight(t1, 0, '[', ']') from t1 where t1 match 'welt';").front()
+		XCTAssertEqual(german, "Grüße an die [Welt]")
+		let umlaut: String = try db.prepare(sql: "select highlight(t1, 0, '[', ']') from t1 where t1 match 'grüße';").front()
+		XCTAssertEqual(umlaut, "[Grüße] an die Welt")
+	}
+
+	func testCustomTokenizerOffsetsWithMalformedUTF8() throws {
+		let db = try Database()
+		try db.addTokenizer("word", type: WordTokenizer.self)
+		try db.execute(sql: "create virtual table t1 USING fts5(a, tokenize = 'word');")
+
+		// 0xff is a malformed one-byte sequence and 0xe2 0x82 a truncated three-byte sequence.
+		// Decoding replaces each with the three-byte U+FFFD, so offsets in the decoded text differ from SQLite's.
+		try db.execute(sql: "insert into t1(a) values (cast(x'ff20776f726c64' as text)), (cast(x'e28220776f726c64' as text));")
+
+		let highlighted: [String] = try db.prepare(sql: "select highlight(t1, 0, '[', ']') from t1 where t1 match 'world' order by rowid;").column(0)
+		XCTAssertEqual(highlighted, ["\u{FFFD} [world]", "\u{FFFD} [world]"])
+
+		// The opening marker follows the original bytes: 0xff 0x20, and 0xe2 0x82 0x20
+		let markerPositions: [Int] = try db.prepare(sql: "select instr(cast(highlight(t1, 0, '[', ']') as blob), cast('[' as blob)) from t1 where t1 match 'world' order by rowid;").column(0)
+		XCTAssertEqual(markerPositions, [3, 4])
+	}
+
+	func testCustomTokenizerLocale() throws {
+		let db = try Database()
+		try db.addTokenizer("recording", type: LocaleRecordingTokenizer.self)
+		try db.execute(sql: "create virtual table t1 USING fts5(a, tokenize = 'recording', locale = 1);")
+
+		// Documents
+		LocaleRecordingTokenizer.requests.removeAll()
+		try db.execute(sql: "insert into t1(a) values (fts5_locale('de_DE', 'Grüße'));")
+		try db.execute(sql: "insert into t1(a) values ('Hello');")
+		let documentLocales = LocaleRecordingTokenizer.requests.filter { $0.reason == .document }.map(\.locale)
+		XCTAssertEqual(documentLocales, ["de_DE", nil])
+
+		// Queries
+		LocaleRecordingTokenizer.requests.removeAll()
+		let _: Int = try db.prepare(sql: "select count(*) from t1(fts5_locale('en_US', 'hello'));").front()
+		let queryLocales = LocaleRecordingTokenizer.requests.filter { $0.reason == .query }.map(\.locale)
+		XCTAssertEqual(queryLocales, ["en_US"])
+	}
+
+	func testCustomTokenizerColocatedTokens() throws {
+		let db = try Database()
+		try db.addTokenizer("synonym", type: SynonymTokenizer.self)
+		try db.execute(sql: "create virtual table t1 USING fts5(a, tokenize = 'synonym');")
+		try db.execute(sql: "insert into t1(a) values ('Favorite color');")
+
+		let highlighted: String = try db.prepare(sql: "select highlight(t1, 0, '[', ']') from t1 where t1 match 'colour';").front()
+		XCTAssertEqual(highlighted, "Favorite [color]")
+	}
+
+	func testCustomTokenizerError() throws {
+		let db = try Database()
+		try db.addTokenizer("failing", type: FailingTokenizer.self)
+		try db.execute(sql: "create virtual table t1 USING fts5(a, tokenize = 'failing');")
+		XCTAssertThrowsError(try db.execute(sql: "insert into t1(a) values ('text');"))
 	}
 
 	func testCustomTokenizerWithInvalidUTF8() throws {
@@ -1205,7 +1294,7 @@ class FeistyDBTests: XCTestCase {
 						argumentNumber += 1
 					}
 
-					if arguments.contains(where: { return $0 == .null ? true : false }) {
+					if arguments.contains(.null) {
 						_min = 1
 						_max = 0
 					}
@@ -1338,6 +1427,11 @@ class FeistyDBTests: XCTestCase {
 		statement = try! db.prepare(sql: "SELECT value FROM generate_series(11,22,2) LIMIT 5;")
 		results = try! statement.column(0)
 		XCTAssertEqual(results, [11,13,15,17,19])
+
+		// A NULL constraint produces no rows, as in SQLite's series.c
+		statement = try! db.prepare(sql: "SELECT value FROM generate_series(1,NULL);")
+		results = try! statement.column(0)
+		XCTAssertEqual(results, [])
 	}
 
 	func testVirtualTable3() {
@@ -1616,12 +1710,67 @@ private struct DecodablePayload: Codable, ColumnConvertible {
 }
 
 /// An FTS5 tokenizer that records the text it is given and produces no tokens
-private final class RecordingTokenizer: FTS5Tokenizer {
+private struct RecordingTokenizer: FTS5Tokenizer {
 	nonisolated(unsafe) static var texts = [String]()
 
-	required init(arguments: [String]) {}
-	func setText(_ text: String, reason: Database.FTS5TokenizationReason) { Self.texts.append(text) }
-	func advance() -> Bool { false }
-	func currentToken() -> String? { nil }
-	func copyCurrentToken(to buffer: UnsafeMutablePointer<UInt8>, capacity: Int) throws -> Int { 0 }
+	init(arguments: [String]) {}
+
+	func tokenize(_ text: String, reason: FTS5TokenizationReason, locale: String?, _ emit: (FTS5Token) throws -> Void) throws {
+		Self.texts.append(text)
+	}
+}
+
+/// An FTS5 tokenizer producing lowercase sequences of letters and digits
+private struct WordTokenizer: FTS5Tokenizer {
+	init(arguments: [String]) {}
+
+	func tokenize(_ text: String, reason: FTS5TokenizationReason, locale: String?, _ emit: (FTS5Token) throws -> Void) throws {
+		var index = text.startIndex
+		while index < text.endIndex {
+			guard text[index].isLetter || text[index].isNumber else {
+				index = text.index(after: index)
+				continue
+			}
+			let start = index
+			while index < text.endIndex, text[index].isLetter || text[index].isNumber {
+				index = text.index(after: index)
+			}
+			try emit(FTS5Token(text[start..<index].lowercased(), range: start..<index))
+		}
+	}
+}
+
+/// An FTS5 tokenizer that adds "colour" as a synonym for "color"
+private struct SynonymTokenizer: FTS5Tokenizer {
+	init(arguments: [String]) {}
+
+	func tokenize(_ text: String, reason: FTS5TokenizationReason, locale: String?, _ emit: (FTS5Token) throws -> Void) throws {
+		let words = WordTokenizer(arguments: [])
+		try words.tokenize(text, reason: reason, locale: locale) { token in
+			try emit(token)
+			if token.text == "color" && reason == .document {
+				try emit(FTS5Token("colour", range: token.range, isColocated: true))
+			}
+		}
+	}
+}
+
+/// An FTS5 tokenizer that fails
+private struct FailingTokenizer: FTS5Tokenizer {
+	init(arguments: [String]) {}
+
+	func tokenize(_ text: String, reason: FTS5TokenizationReason, locale: String?, _ emit: (FTS5Token) throws -> Void) throws {
+		throw DatabaseError("Tokenizer failed")
+	}
+}
+
+/// An FTS5 tokenizer that records the locale of each request and produces no tokens
+private struct LocaleRecordingTokenizer: FTS5Tokenizer {
+	nonisolated(unsafe) static var requests = [(reason: FTS5TokenizationReason, locale: String?)]()
+
+	init(arguments: [String]) {}
+
+	func tokenize(_ text: String, reason: FTS5TokenizationReason, locale: String?, _ emit: (FTS5Token) throws -> Void) throws {
+		Self.requests.append((reason, locale))
+	}
 }

@@ -128,6 +128,7 @@ public final class DatabaseReadQueue: @unchecked Sendable {
 		}
 	}
 
+#if canImport(Darwin)
 	/// Performs a synchronous read operation on the database.
 	///
 	/// - Parameter block: A closure performing the database operation.
@@ -140,6 +141,7 @@ public final class DatabaseReadQueue: @unchecked Sendable {
 	public func asyncAndWait<T>(_ block: DatabaseBlock<T>) rethrows -> sending T {
 		try queue.asyncAndWait { try block(self.database) }
 	}
+#endif
 
 	/// A series of database read actions grouped into a read transaction.
 	///

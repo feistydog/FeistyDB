@@ -11,7 +11,7 @@ import CSQLite
 /// A native data type that may be stored in an SQLite database.
 ///
 /// - SeeAlso: [Datatypes In SQLite Version 3](https://sqlite.org/datatype3.html).
-public enum DatabaseValue: Sendable {
+public enum DatabaseValue: Hashable, Sendable {
 	/// An integer value.
 	case integer(Int64)
 	/// A floating-point value.
@@ -22,43 +22,6 @@ public enum DatabaseValue: Sendable {
 	case blob(Data)
 	/// A null value.
 	case null
-}
-
-extension DatabaseValue: Equatable {
-	public static func ==(lhs: DatabaseValue, rhs: DatabaseValue) -> Bool {
-		switch(lhs) {
-		case .integer(let i1):
-			switch(rhs) {
-			case .integer(let i2):
-				return i1 == i2
-			default:
-				return false
-			}
-		case .float(let f1):
-			switch(rhs) {
-			case .float(let f2):
-				return f1 == f2
-			default:
-				return false
-			}
-		case .text(let t1):
-			switch(rhs) {
-			case .text(let t2):
-				return t1 == t2
-			default:
-				return false
-			}
-		case .blob(let b1):
-			switch(rhs) {
-			case .blob(let b2):
-				return b1 == b2
-			default:
-				return false
-			}
-		case .null:
-			return false
-		}
-	}
 }
 
 extension DatabaseValue: ExpressibleByNilLiteral {

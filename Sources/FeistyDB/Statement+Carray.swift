@@ -232,13 +232,13 @@ extension Statement {
 		let utf8_offsets = [ 0 ] + scan(utf8_character_counts, 0, +)
 		let utf8_buf_size = utf8_offsets.last!
 
-		let ptr_size = MemoryLayout<UnsafePointer<Int8>>.stride * count
+		let ptr_size = MemoryLayout<UnsafePointer<CChar>>.stride * count
 		let alloc_size = ptr_size + utf8_buf_size
 
-		let mem = UnsafeMutableRawPointer.allocate(byteCount: alloc_size, alignment: MemoryLayout<UnsafePointer<Int8>>.alignment)
+		let mem = UnsafeMutableRawPointer.allocate(byteCount: alloc_size, alignment: MemoryLayout<UnsafePointer<CChar>>.alignment)
 
-		let ptrs = mem.bindMemory(to: UnsafeMutablePointer<Int8>.self, capacity: count)
-		let utf8 = (mem + ptr_size).bindMemory(to: Int8.self, capacity: utf8_buf_size)
+		let ptrs = mem.bindMemory(to: UnsafeMutablePointer<CChar>.self, capacity: count)
+		let utf8 = (mem + ptr_size).bindMemory(to: CChar.self, capacity: utf8_buf_size)
 
 		for (i, s) in array.enumerated() {
 			let pos = utf8 + utf8_offsets[i]
