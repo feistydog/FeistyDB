@@ -272,8 +272,32 @@ class FeistyDBTests: XCTestCase {
 		try! db.execute(sql: "insert into t1(a) values (?);", parameterValues: [UUID()])
 		try! db.execute(sql: "insert into t1(a) values (?);", parameterValues: [Date()])
 
-		try! db.execute(sql: "insert into t1(a) values (?);", parameterValues: [NSNull()])
+		try! db.execute(sql: "insert into t1(a) values (?);", parameterValues: [DatabaseValue.null])
 	}
+
+#if canImport(ObjectiveC)
+	func testNSNumberAndNSNull() throws {
+		XCTAssertEqual(NSNumber(value: Int8(-8)).serialized(), .integer(-8))
+		XCTAssertEqual(NSNumber(value: Int64.max).serialized(), .integer(.max))
+		XCTAssertEqual(NSNumber(value: UInt32.max).serialized(), .integer(Int64(UInt32.max)))
+		XCTAssertEqual(NSNumber(value: true).serialized(), .integer(1))
+		XCTAssertEqual(NSNumber(value: Float(1.5)).serialized(), .float(1.5))
+		XCTAssertEqual(NSNumber(value: 2.25).serialized(), .float(2.25))
+
+		XCTAssertEqual(try NSNumber.deserialize(from: .integer(42)), NSNumber(value: 42))
+		XCTAssertEqual(try NSNumber.deserialize(from: .float(0.5)), NSNumber(value: 0.5))
+		XCTAssertThrowsError(try NSNumber.deserialize(from: .text("42")))
+
+		XCTAssertEqual(NSNull().serialized(), .null)
+		XCTAssertNoThrow(try NSNull.deserialize(from: .null))
+		XCTAssertThrowsError(try NSNull.deserialize(from: .integer(0)))
+
+		let db = try Database()
+		try db.execute(sql: "create table t1(a);")
+		try db.execute(sql: "insert into t1(a) values (?);", parameterValues: [NSNull()])
+		XCTAssertEqual(try db.prepare(sql: "select a from t1;").firstRow()?.value(at: 0), DatabaseValue.null)
+	}
+#endif
 
 	func testIteration() {
 		let db = try! Database()
