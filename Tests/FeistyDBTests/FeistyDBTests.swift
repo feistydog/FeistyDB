@@ -275,6 +275,7 @@ class FeistyDBTests: XCTestCase {
 		try! db.execute(sql: "insert into t1(a) values (?);", parameterValues: [DatabaseValue.null])
 	}
 
+#if canImport(ObjectiveC)
 	func testSecureCodingSerialization() throws {
 		let db = try Database()
 		try db.execute(sql: "create table t1(a);")
@@ -319,7 +320,6 @@ class FeistyDBTests: XCTestCase {
 		XCTAssertThrowsError(try SecureCodingSegment.deserialize(from: .blob(data)))
 	}
 
-#if canImport(ObjectiveC)
 	func testNSNumberAndNSNull() throws {
 		XCTAssertEqual(NSNumber(value: Int8(-8)).serialized(), .integer(-8))
 		XCTAssertEqual(NSNumber(value: Int64.max).serialized(), .integer(.max))
@@ -1819,6 +1819,7 @@ private struct LocaleRecordingTokenizer: FTS5Tokenizer {
 	}
 }
 
+#if canImport(ObjectiveC)
 /// A class serialized using the default `NSSecureCoding` keyed archive
 ///
 /// Not `private`, so its archived class name is stable
@@ -1872,3 +1873,4 @@ final class SecureCodingSegment: NSObject, NSSecureCoding, DatabaseSerializable 
 		coder.encode(end, forKey: "end")
 	}
 }
+#endif

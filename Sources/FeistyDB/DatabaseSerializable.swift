@@ -187,6 +187,11 @@ extension Statement {
 	}
 }
 
+#if canImport(ObjectiveC)
+// These conformances exist for Objective-C interoperability.
+// They rely on initializers that are unavailable with swift-corelibs-foundation,
+// and keyed archiving of Swift classes is unreliable there.
+
 /// Default serialization for classes adopting `NSSecureCoding`, stored as a keyed archive blob.
 ///
 /// Decoding only accepts archives whose root object is `Self`. Objects of other classes nested within
@@ -215,10 +220,6 @@ extension DatabaseSerializable where Self: NSObject & NSSecureCoding {
 		}
 	}
 }
-
-#if canImport(ObjectiveC)
-// These conformances exist for Objective-C interoperability.
-// They rely on initializers that are unavailable with swift-corelibs-foundation.
 
 extension NSNumber: DatabaseSerializable {
 	public func serialized() -> DatabaseValue {
