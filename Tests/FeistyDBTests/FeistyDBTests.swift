@@ -1019,6 +1019,55 @@ class FeistyDBTests: XCTestCase {
 		XCTAssertEqual(results, [1,2,3,4,5])
 	}
 
+	func testVirtualTableErrorsReachCaller() throws {
+		struct SensorError: CustomNSError {
+			var errorUserInfo: [String: Any] {
+				[NSLocalizedDescriptionKey: "Sensor offline"]
+			}
+		}
+
+		final class FailingModule: EponymousVirtualTableModule {
+			final class Cursor: VirtualTableCursor {
+				func column(_ index: Int32) -> DatabaseValue { .null }
+				func next() {}
+				func rowid() -> Int64 { 0 }
+				func filter(_ arguments: [DatabaseValue], indexNumber: Int32, indexName: String?) throws {
+					throw SensorError()
+				}
+				var eof: Bool { true }
+			}
+
+			required init(database: Database, arguments: [String]) {}
+			var declaration: String { "CREATE TABLE x(value)" }
+			func bestIndex(_ indexInfo: inout sqlite3_index_info) -> VirtualTableModuleBestIndexResult { .ok }
+			func openCursor() -> VirtualTableCursor { Cursor() }
+		}
+
+		final class UnavailableModule: EponymousVirtualTableModule {
+			required init(database: Database, arguments: [String]) throws {
+				throw DatabaseError("Module unavailable")
+			}
+			var declaration: String { "CREATE TABLE x(value)" }
+			func bestIndex(_ indexInfo: inout sqlite3_index_info) -> VirtualTableModuleBestIndexResult { .ok }
+			func openCursor() -> VirtualTableCursor { fatalError() }
+		}
+
+		let db = try Database()
+
+		// A `CustomNSError` from a cursor method is reported through zErrMsg using its user info
+		try db.addModule("failing", type: FailingModule.self)
+		let statement = try db.prepare(sql: "SELECT value FROM failing;")
+		XCTAssertThrowsError(try statement.column(0) as [Int]) { error in
+			XCTAssertTrue(String(describing: error).contains("Sensor offline"), String(describing: error))
+		}
+
+		// A `DatabaseError` from the module initializer is reported through pzErr
+		try db.addModule("unavailable", type: UnavailableModule.self)
+		XCTAssertThrowsError(try db.prepare(sql: "SELECT value FROM unavailable;")) { error in
+			XCTAssertTrue(String(describing: error).contains("Module unavailable"), String(describing: error))
+		}
+	}
+
 	func testVirtualTable2() {
 		/// A port of the `generate_series` sqlite3 module
 		/// - seealso: https://www.sqlite.org/src/file/ext/misc/series.c
