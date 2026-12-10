@@ -189,9 +189,13 @@ extension Statement {
 
 /// Default serialization for classes adopting `NSSecureCoding`, stored as a keyed archive blob.
 ///
-/// Decoding only accepts archives whose root object is `Self`. If the archive contains objects of
-/// other classes, for example a collection, implement `deserialize(from:)` and use
-/// `NSKeyedUnarchiver.unarchivedObject(ofClasses:from:)` with the allowed classes.
+/// Decoding only accepts archives whose root object is `Self`. Objects of other classes nested within
+/// the archive are permitted when `init(coder:)` decodes them using class-restricted methods such as
+/// `decodeObject(of:forKey:)`, so no additional configuration is required for them.
+///
+/// Implement `deserialize(from:)` only if the archive's root object may be of a different class,
+/// for example a collection, and use `NSKeyedUnarchiver.unarchivedObject(ofClasses:from:)`
+/// with the allowed classes.
 extension DatabaseSerializable where Self: NSObject & NSSecureCoding {
 	public func serialized() -> DatabaseValue {
 		let archiver = NSKeyedArchiver(requiringSecureCoding: true)

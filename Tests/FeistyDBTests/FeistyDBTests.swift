@@ -297,6 +297,28 @@ class FeistyDBTests: XCTestCase {
 		XCTAssertThrowsError(try SecureCodingPoint.deserialize(from: .text("3,-4")))
 	}
 
+	func testSecureCodingSerializationWithNestedObject() throws {
+		let segment = SecureCodingSegment(start: SecureCodingPoint(x: 1, y: 2), end: SecureCodingPoint(x: -3, y: 4))
+
+		let db = try Database()
+		try db.execute(sql: "create table t1(a);")
+		try db.execute(sql: "insert into t1(a) values (?);", parameterValues: [segment])
+
+		// Only the root class is passed to the unarchiver; the nested points are
+		// permitted by `decodeObject(of:forKey:)` in `init(coder:)`
+		let result: SecureCodingSegment = try db.prepare(sql: "select a from t1;").front()
+		XCTAssertEqual(result.start.x, 1)
+		XCTAssertEqual(result.start.y, 2)
+		XCTAssertEqual(result.end.x, -3)
+		XCTAssertEqual(result.end.y, 4)
+
+		// The nested class is not accepted as the root
+		guard case let .blob(data) = segment.start.serialized() else {
+			return XCTFail("Expected a blob")
+		}
+		XCTAssertThrowsError(try SecureCodingSegment.deserialize(from: .blob(data)))
+	}
+
 #if canImport(ObjectiveC)
 	func testNSNumberAndNSNull() throws {
 		XCTAssertEqual(NSNumber(value: Int8(-8)).serialized(), .integer(-8))
@@ -1819,5 +1841,34 @@ final class SecureCodingPoint: NSObject, NSSecureCoding, DatabaseSerializable {
 	func encode(with coder: NSCoder) {
 		coder.encode(x, forKey: "x")
 		coder.encode(y, forKey: "y")
+	}
+}
+
+/// A class serialized using the default `NSSecureCoding` keyed archive that contains objects of another class
+///
+/// Not `private`, so its archived class name is stable
+final class SecureCodingSegment: NSObject, NSSecureCoding, DatabaseSerializable {
+	static var supportsSecureCoding: Bool { true }
+
+	let start: SecureCodingPoint
+	let end: SecureCodingPoint
+
+	init(start: SecureCodingPoint, end: SecureCodingPoint) {
+		self.start = start
+		self.end = end
+	}
+
+	required init?(coder: NSCoder) {
+		guard let start = coder.decodeObject(of: SecureCodingPoint.self, forKey: "start"),
+		      let end = coder.decodeObject(of: SecureCodingPoint.self, forKey: "end") else {
+			return nil
+		}
+		self.start = start
+		self.end = end
+	}
+
+	func encode(with coder: NSCoder) {
+		coder.encode(start, forKey: "start")
+		coder.encode(end, forKey: "end")
 	}
 }
