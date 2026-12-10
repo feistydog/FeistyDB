@@ -20,8 +20,8 @@ let package = Package(
 	],
 	traits: [
 		.trait(
-			name: "ENABLE_DATABASE_QUEUES",
-			description: "Includes DatabaseQueue and DatabaseReadQueue, and builds SQLite in multi-thread mode (SQLITE_THREADSAFE=2)"
+			name: "ENABLE_DATABASE_CONCURRENCY",
+			description: "Includes DatabaseQueue, DatabaseReadQueue, and DatabaseActor, and builds SQLite in multi-thread mode (SQLITE_THREADSAFE=2)"
 		),
 		.trait(
 			name: "ENABLE_COLUMN_METADATA",
@@ -43,7 +43,7 @@ let package = Package(
 			]
 		),
 		.default(enabledTraits: [
-			"ENABLE_DATABASE_QUEUES",
+			"ENABLE_DATABASE_CONCURRENCY",
 		]),
 	],
 	dependencies: [
@@ -52,7 +52,7 @@ let package = Package(
 			from: "3.55.0",
 			traits: [
 				.defaults,
-				.trait(name: "THREADSAFE_MULTITHREAD", condition: .when(traits: ["ENABLE_DATABASE_QUEUES"])),
+				.trait(name: "THREADSAFE_MULTITHREAD", condition: .when(traits: ["ENABLE_DATABASE_CONCURRENCY"])),
 				.trait(name: "ENABLE_COLUMN_METADATA", condition: .when(traits: ["ENABLE_COLUMN_METADATA"])),
 				.trait(name: "ENABLE_NORMALIZE", condition: .when(traits: ["ENABLE_NORMALIZE"])),
 				.trait(name: "ENABLE_PREUPDATE_HOOK", condition: .when(traits: ["ENABLE_PREUPDATE_HOOK"])),
