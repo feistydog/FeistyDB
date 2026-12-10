@@ -1564,7 +1564,7 @@ private struct RecordingTokenizer: FTS5Tokenizer {
 	}
 }
 
-/// An FTS5 tokenizer producing lowercase words of letters and digits
+/// An FTS5 tokenizer producing lowercase sequences of letters and digits
 private struct WordTokenizer: FTS5Tokenizer {
 	init(arguments: [String]) {}
 
