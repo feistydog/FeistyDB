@@ -62,6 +62,42 @@ class FeistyDBTests: XCTestCase {
 		_ = v
 	}
 
+	func testDatabaseValueEquality() {
+		XCTAssertEqual(DatabaseValue.null, .null)
+		XCTAssertEqual(DatabaseValue.integer(1), .integer(1))
+		XCTAssertEqual(DatabaseValue.float(1.5), .float(1.5))
+		XCTAssertEqual(DatabaseValue.text("a"), .text("a"))
+		XCTAssertEqual(DatabaseValue.blob(Data([1, 2])), .blob(Data([1, 2])))
+
+		XCTAssertNotEqual(DatabaseValue.null, .integer(0))
+		XCTAssertNotEqual(DatabaseValue.integer(1), .float(1))
+		XCTAssertNotEqual(DatabaseValue.text("1"), .integer(1))
+		XCTAssertNotEqual(DatabaseValue.text(""), .blob(Data()))
+		XCTAssertNotEqual(DatabaseValue.float(.nan), .float(.nan))
+
+		// Equality must not depend on whether collections share storage
+		let a: [DatabaseValue] = [.integer(1), .null]
+		XCTAssertEqual(a, a)
+		XCTAssertEqual(a, [.integer(1), .null])
+		XCTAssertTrue(a.contains(.null))
+		XCTAssertEqual(a.firstIndex(of: .null), 1)
+
+		let row: [String: DatabaseValue] = ["a": .integer(1), "b": .null]
+		XCTAssertEqual(row, ["a": .integer(1), "b": .null])
+
+		let set: Set<DatabaseValue> = [.null, .null, .integer(1), .float(1), .text("1")]
+		XCTAssertEqual(set.count, 4)
+	}
+
+	func testNullRoundTrip() throws {
+		let db = try Database()
+		XCTAssertEqual(try db.prepare(sql: "SELECT NULL;").firstRow()?.value(at: 0), DatabaseValue.null)
+
+		let statement = try db.prepare(sql: "SELECT ?;")
+		try statement.bind(value: DatabaseValue.null, toParameter: 1)
+		XCTAssertEqual(try statement.firstRow()?.value(at: 0), DatabaseValue.null)
+	}
+
 	func testDatabase() {
 		let db = try! Database()
 
@@ -1234,7 +1270,7 @@ class FeistyDBTests: XCTestCase {
 						argumentNumber += 1
 					}
 
-					if arguments.contains(where: { return $0 == .null ? true : false }) {
+					if arguments.contains(.null) {
 						_min = 1
 						_max = 0
 					}
@@ -1367,6 +1403,11 @@ class FeistyDBTests: XCTestCase {
 		statement = try! db.prepare(sql: "SELECT value FROM generate_series(11,22,2) LIMIT 5;")
 		results = try! statement.column(0)
 		XCTAssertEqual(results, [11,13,15,17,19])
+
+		// A NULL constraint produces no rows, as in SQLite's series.c
+		statement = try! db.prepare(sql: "SELECT value FROM generate_series(1,NULL);")
+		results = try! statement.column(0)
+		XCTAssertEqual(results, [])
 	}
 
 	func testVirtualTable3() {
