@@ -371,7 +371,7 @@ extension Database {
 			let result = try block(statement)
 			try statement.reset()
 			return result
-		} catch let error {
+		} catch {
 			try? statement.reset()
 			throw error
 		}
