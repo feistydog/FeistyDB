@@ -807,6 +807,23 @@ class FeistyDBTests: XCTestCase {
 		XCTAssertEqual(umlaut, "[Grüße] an die Welt")
 	}
 
+	func testCustomTokenizerOffsetsWithMalformedUTF8() throws {
+		let db = try Database()
+		try db.addTokenizer("word", type: WordTokenizer.self)
+		try db.execute(sql: "create virtual table t1 USING fts5(a, tokenize = 'word');")
+
+		// 0xff is a malformed one-byte sequence and 0xe2 0x82 a truncated three-byte sequence.
+		// Decoding replaces each with the three-byte U+FFFD, so offsets in the decoded text differ from SQLite's.
+		try db.execute(sql: "insert into t1(a) values (cast(x'ff20776f726c64' as text)), (cast(x'e28220776f726c64' as text));")
+
+		let highlighted: [String] = try db.prepare(sql: "select highlight(t1, 0, '[', ']') from t1 where t1 match 'world' order by rowid;").column(0)
+		XCTAssertEqual(highlighted, ["\u{FFFD} [world]", "\u{FFFD} [world]"])
+
+		// The opening marker follows the original bytes: 0xff 0x20, and 0xe2 0x82 0x20
+		let markerPositions: [Int] = try db.prepare(sql: "select instr(cast(highlight(t1, 0, '[', ']') as blob), cast('[' as blob)) from t1 where t1 match 'world' order by rowid;").column(0)
+		XCTAssertEqual(markerPositions, [3, 4])
+	}
+
 	func testCustomTokenizerColocatedTokens() throws {
 		let db = try Database()
 		try db.addTokenizer("synonym", type: SynonymTokenizer.self)

@@ -94,6 +94,95 @@ private struct FTS5TokenizationStopped: Error {
 	let code: Int32
 }
 
+/// Text passed to an FTS5 tokenizer, with a way to convert positions in it back to SQLite's bytes.
+///
+/// SQLite does not validate UTF-8, and decoding replaces each malformed sequence with U+FFFD.
+/// The replacement is three bytes long, which can differ from the length of the sequence it replaces,
+/// so offsets after the replacement no longer match offsets in the bytes FTS5 passed in.
+private struct FTS5TokenizerInput {
+	/// A malformed sequence that decoding replaced with U+FFFD.
+	private struct Repair {
+		/// The offset of the replacement in the decoded text.
+		let decodedOffset: Int
+		/// The offset of the malformed sequence in SQLite's bytes.
+		let originalOffset: Int
+		/// The length of the malformed sequence.
+		let length: Int
+	}
+
+	/// The length of U+FFFD in UTF-8.
+	private static let replacementLength = 3
+
+	/// The decoded text.
+	let text: String
+
+	/// The repairs that moved offsets, in order. Empty if offsets in `text` match SQLite's bytes.
+	private let repairs: [Repair]
+
+	/// Decodes `bytes`, recording where decoding repaired malformed UTF-8 if that moved any offsets.
+	init(_ bytes: UnsafeRawBufferPointer) {
+		text = String(decoding: bytes, as: UTF8.self)
+
+		// A malformed sequence is at most three bytes, so a repair never shortens the text.
+		// The lengths match only if every repair kept its length, in which case no offsets moved.
+		guard text.utf8.count != bytes.count else {
+			repairs = []
+			return
+		}
+
+		var repairs = [Repair]()
+		var iterator = bytes.makeIterator()
+		var parser = Unicode.UTF8.ForwardParser()
+		var decodedOffset = 0
+		var originalOffset = 0
+		parsing: while true {
+			switch parser.parseScalar(from: &iterator) {
+			case .valid(let encoded):
+				decodedOffset += encoded.count
+				originalOffset += encoded.count
+			case .error(let length):
+				repairs.append(Repair(decodedOffset: decodedOffset, originalOffset: originalOffset, length: length))
+				decodedOffset += Self.replacementLength
+				originalOffset += length
+			case .emptyInput:
+				break parsing
+			}
+		}
+#if DEBUG
+		precondition(decodedOffset == text.utf8.count, "UTF-8 repairs do not match String(decoding:as:)")
+#endif
+		self.repairs = repairs
+	}
+
+	/// Returns the offset in SQLite's bytes corresponding to `index` in `text`.
+	func originalOffset(of index: String.Index) -> Int {
+		let offset = text.utf8.distance(from: text.startIndex, to: index)
+
+		// Find the last repair at or before offset
+		var low = 0
+		var high = repairs.count
+		while low < high {
+			let mid = (low + high) / 2
+			if repairs[mid].decodedOffset <= offset {
+				low = mid + 1
+			} else {
+				high = mid
+			}
+		}
+		guard low > 0 else {
+			return offset
+		}
+
+		let repair = repairs[low - 1]
+		let replacementEnd = repair.decodedOffset + Self.replacementLength
+		// A position within the replacement maps to the start of the malformed sequence
+		guard offset >= replacementEnd else {
+			return repair.originalOffset
+		}
+		return repair.originalOffset + repair.length + (offset - replacementEnd)
+	}
+}
+
 /// Holds an FTS5 tokenizer for the lifetime of the SQLite tokenizer instance.
 private final class FTS5TokenizerBox {
 	let tokenizer: any FTS5Tokenizer
@@ -158,7 +247,9 @@ extension Database {
 			// Tokenize the text and invoke xToken for each token found
 			let tokenizer = Unmanaged<FTS5TokenizerBox>.fromOpaque(UnsafeRawPointer(tokenizer_ptr.unsafelyUnwrapped)).takeUnretainedValue().tokenizer
 
-			let text = String(sqliteText: text_utf8, count: text_len)
+			let input_buf = UnsafeRawBufferPointer(start: text_utf8, count: Int(text_len))
+			let input = FTS5TokenizerInput(input_buf)
+			let text = input.text
 			let reason = FTS5TokenizationReason(flags)
 
 			do {
@@ -168,8 +259,8 @@ extension Database {
 					}
 
 					// FTS5 expects byte offsets into the UTF-8 text
-					let start = text.utf8.distance(from: text.startIndex, to: token.range.lowerBound)
-					let end = text.utf8.distance(from: text.startIndex, to: token.range.upperBound)
+					let start = input.originalOffset(of: token.range.lowerBound)
+					let end = input.originalOffset(of: token.range.upperBound)
 					guard let iStart = Int32(exactly: start), let iEnd = Int32(exactly: end) else {
 						throw FTS5TokenizationStopped(code: SQLITE_TOOBIG)
 					}
