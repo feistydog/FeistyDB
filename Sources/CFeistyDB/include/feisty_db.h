@@ -5,6 +5,9 @@
 // Part of https://github.com/feistydog/FeistyDB
 //
 
+#ifndef FEISTY_DB_H
+#define FEISTY_DB_H
+
 #include "sqlite3.h"
 
 // Structures used in both C and Swift are defined here to ensure the correct memory layout
@@ -25,3 +28,5 @@ struct feisty_db_sqlite3_vtab_cursor {
 	void *virtual_table_cursor_ptr;
 };
 typedef struct feisty_db_sqlite3_vtab_cursor feisty_db_sqlite3_vtab_cursor;
+
+#endif /* !FEISTY_DB_H */
