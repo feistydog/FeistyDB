@@ -91,20 +91,22 @@ private final class FTS5TokenizerBox {
 	}
 }
 
-extension Database {
-	/// Glue for creating a generic Swift type in a C callback.
-	final class FTS5TokenizerCreator {
-		/// The constructor closure.
-		let construct: (_ arguments: [String]) throws -> FTS5Tokenizer
+/// Creates instances of a registered FTS5 tokenizer type in SQLite's C callbacks.
+///
+/// SQLite holds the factory as the tokenizer's user data until the tokenizer is unregistered.
+private final class FTS5TokenizerFactory {
+	/// The closure that creates a tokenizer.
+	let construct: (_ arguments: [String]) throws -> FTS5Tokenizer
 
-		/// Creates a new FTS5TokenizerCreator.
-		///
-		/// - Parameter construct: A closure that creates the tokenizer.
-		init(_ construct: @escaping (_ arguments: [String]) throws -> FTS5Tokenizer) {
-			self.construct = construct
-		}
+	/// Creates a factory.
+	///
+	/// - Parameter construct: A closure that creates a tokenizer.
+	init(_ construct: @escaping (_ arguments: [String]) throws -> FTS5Tokenizer) {
+		self.construct = construct
 	}
+}
 
+extension Database {
 	/// The reasons FTS5 will request tokenization.
 	public enum FTS5TokenizationReason: Sendable {
 		/// A document is being inserted into or removed from the FTS table.
@@ -131,14 +133,14 @@ extension Database {
 
 		// Flesh out the struct containing the xCreate, xDelete, and xTokenize functions used by SQLite
 		var tokenizer_struct = fts5_tokenizer(xCreate: { (user_data, argv, argc, out) -> Int32 in
-			// Create the tokenizer instance using the creation function passed to fts5_api.xCreateTokenizer()
+			// Create the tokenizer instance using the factory passed to fts5_api.xCreateTokenizer()
 			let args = UnsafeBufferPointer(start: argv, count: Int(argc))
 			let arguments = args.map { String(cString: $0.unsafelyUnwrapped) }
 
 			let tokenizer: any FTS5Tokenizer
 			do {
-				let creator = Unmanaged<FTS5TokenizerCreator>.fromOpaque(UnsafeRawPointer(user_data.unsafelyUnwrapped)).takeUnretainedValue()
-				tokenizer = try creator.construct(arguments)
+				let factory = Unmanaged<FTS5TokenizerFactory>.fromOpaque(UnsafeRawPointer(user_data.unsafelyUnwrapped)).takeUnretainedValue()
+				tokenizer = try factory.construct(arguments)
 			} catch {
 				// fts5_tokenizer.xCreate() has no way to report an error message
 				return SQLITE_ERROR
@@ -202,17 +204,17 @@ extension Database {
 		})
 
 		// user_data must live until the xDestroy function is invoked; store it as a +1 object
-		let user_data = FTS5TokenizerCreator { (args) -> FTS5Tokenizer in
+		let user_data = FTS5TokenizerFactory { (args) -> FTS5Tokenizer in
 			try T(arguments: args)
 		}
 		let user_data_ptr = Unmanaged.passRetained(user_data).toOpaque()
 
 		guard api_ptr.pointee.xCreateTokenizer(UnsafeMutablePointer(mutating: api_ptr), name, user_data_ptr, &tokenizer_struct, { user_data in
 			// Balance the +1 retain above
-			Unmanaged<FTS5TokenizerCreator>.fromOpaque(UnsafeRawPointer(user_data.unsafelyUnwrapped)).release()
+			Unmanaged<FTS5TokenizerFactory>.fromOpaque(UnsafeRawPointer(user_data.unsafelyUnwrapped)).release()
 		}) == SQLITE_OK else {
 			// xDestroy is not called if fts5_api.xCreateTokenizer() fails
-			Unmanaged<FTS5TokenizerCreator>.fromOpaque(user_data_ptr).release()
+			Unmanaged<FTS5TokenizerFactory>.fromOpaque(user_data_ptr).release()
 			throw SQLiteError("Error creating FTS5 tokenizer", takingDescriptionFromDatabase: db)
 		}
 	}
