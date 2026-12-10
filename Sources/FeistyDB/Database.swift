@@ -121,26 +121,6 @@ public final class Database {
 	/// - Parameter db: An `sqlite3 *` database connection handle.
 	public init(rawSQLiteDatabase db: SQLiteDatabaseConnection) {
 		self.db = db
-
-		#if false
-			sqlite3_trace_v2(db, UInt32(SQLITE_TRACE_PROFILE), { (T, C, P, X) -> Int32 in
-				if T == UInt32(SQLITE_TRACE_PROFILE) {
-					// P = sqlite3_stmt
-					// X = int64_t*
-
-					let stmt = SQLitePreparedStatement(P)
-					let sql = String(cString: sqlite3_sql(stmt))
-
-					if let nanos = X?.assumingMemoryBound(to: Int64.self).pointee {
-						let seconds = Double(nanos) / Double(NSEC_PER_SEC)
-						print("\"\(sql)\" took \(seconds) sec")
-					}
-
-				}
-
-				return 0
-			}, nil)
-		#endif
 	}
 
 	deinit {
