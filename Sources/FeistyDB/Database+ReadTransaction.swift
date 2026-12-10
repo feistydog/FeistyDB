@@ -62,7 +62,7 @@ extension Database {
 			let result = try block(self)
 			try rollback()
 			return result
-		} catch let error {
+		} catch {
 			if !isInAutocommitMode {
 				try? rollback()
 			}

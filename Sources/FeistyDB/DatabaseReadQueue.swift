@@ -122,7 +122,7 @@ public final class DatabaseReadQueue: @unchecked Sendable {
 			do {
 				let result = try block(self.database)
 				completion(.success(result))
-			} catch let error {
+			} catch {
 				completion(.failure(error))
 			}
 		}
@@ -172,7 +172,7 @@ public final class DatabaseReadQueue: @unchecked Sendable {
 			do {
 				let result = try self.database.readTransaction(block)
 				completion(.success(result))
-			} catch let error {
+			} catch {
 				completion(.failure(error))
 			}
 		}
