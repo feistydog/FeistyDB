@@ -824,6 +824,25 @@ class FeistyDBTests: XCTestCase {
 		XCTAssertEqual(markerPositions, [3, 4])
 	}
 
+	func testCustomTokenizerLocale() throws {
+		let db = try Database()
+		try db.addTokenizer("recording", type: LocaleRecordingTokenizer.self)
+		try db.execute(sql: "create virtual table t1 USING fts5(a, tokenize = 'recording', locale = 1);")
+
+		// Documents
+		LocaleRecordingTokenizer.requests.removeAll()
+		try db.execute(sql: "insert into t1(a) values (fts5_locale('de_DE', 'Grüße'));")
+		try db.execute(sql: "insert into t1(a) values ('Hello');")
+		let documentLocales = LocaleRecordingTokenizer.requests.filter { $0.reason == .document }.map(\.locale)
+		XCTAssertEqual(documentLocales, ["de_DE", nil])
+
+		// Queries
+		LocaleRecordingTokenizer.requests.removeAll()
+		let _: Int = try db.prepare(sql: "select count(*) from t1(fts5_locale('en_US', 'hello'));").front()
+		let queryLocales = LocaleRecordingTokenizer.requests.filter { $0.reason == .query }.map(\.locale)
+		XCTAssertEqual(queryLocales, ["en_US"])
+	}
+
 	func testCustomTokenizerColocatedTokens() throws {
 		let db = try Database()
 		try db.addTokenizer("synonym", type: SynonymTokenizer.self)
@@ -1576,7 +1595,7 @@ private struct RecordingTokenizer: FTS5Tokenizer {
 
 	init(arguments: [String]) {}
 
-	func tokenize(_ text: String, reason: FTS5TokenizationReason, _ emit: (FTS5Token) throws -> Void) throws {
+	func tokenize(_ text: String, reason: FTS5TokenizationReason, locale: String?, _ emit: (FTS5Token) throws -> Void) throws {
 		Self.texts.append(text)
 	}
 }
@@ -1585,7 +1604,7 @@ private struct RecordingTokenizer: FTS5Tokenizer {
 private struct WordTokenizer: FTS5Tokenizer {
 	init(arguments: [String]) {}
 
-	func tokenize(_ text: String, reason: FTS5TokenizationReason, _ emit: (FTS5Token) throws -> Void) throws {
+	func tokenize(_ text: String, reason: FTS5TokenizationReason, locale: String?, _ emit: (FTS5Token) throws -> Void) throws {
 		var index = text.startIndex
 		while index < text.endIndex {
 			guard text[index].isLetter || text[index].isNumber else {
@@ -1605,9 +1624,9 @@ private struct WordTokenizer: FTS5Tokenizer {
 private struct SynonymTokenizer: FTS5Tokenizer {
 	init(arguments: [String]) {}
 
-	func tokenize(_ text: String, reason: FTS5TokenizationReason, _ emit: (FTS5Token) throws -> Void) throws {
+	func tokenize(_ text: String, reason: FTS5TokenizationReason, locale: String?, _ emit: (FTS5Token) throws -> Void) throws {
 		let words = WordTokenizer(arguments: [])
-		try words.tokenize(text, reason: reason) { token in
+		try words.tokenize(text, reason: reason, locale: locale) { token in
 			try emit(token)
 			if token.text == "color" && reason == .document {
 				try emit(FTS5Token("colour", range: token.range, isColocated: true))
@@ -1620,7 +1639,18 @@ private struct SynonymTokenizer: FTS5Tokenizer {
 private struct FailingTokenizer: FTS5Tokenizer {
 	init(arguments: [String]) {}
 
-	func tokenize(_ text: String, reason: FTS5TokenizationReason, _ emit: (FTS5Token) throws -> Void) throws {
+	func tokenize(_ text: String, reason: FTS5TokenizationReason, locale: String?, _ emit: (FTS5Token) throws -> Void) throws {
 		throw DatabaseError("Tokenizer failed")
+	}
+}
+
+/// An FTS5 tokenizer that records the locale of each request and produces no tokens
+private struct LocaleRecordingTokenizer: FTS5Tokenizer {
+	nonisolated(unsafe) static var requests = [(reason: FTS5TokenizationReason, locale: String?)]()
+
+	init(arguments: [String]) {}
+
+	func tokenize(_ text: String, reason: FTS5TokenizationReason, locale: String?, _ emit: (FTS5Token) throws -> Void) throws {
+		Self.requests.append((reason, locale))
 	}
 }

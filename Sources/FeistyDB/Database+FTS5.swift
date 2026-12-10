@@ -17,7 +17,7 @@ import CSQLite
 /// 		// Arguments not used
 /// 	}
 ///
-/// 	func tokenize(_ text: String, reason: FTS5TokenizationReason, _ emit: (FTS5Token) throws -> Void) throws {
+/// 	func tokenize(_ text: String, reason: FTS5TokenizationReason, locale: String?, _ emit: (FTS5Token) throws -> Void) throws {
 /// 		var index = text.startIndex
 /// 		while index < text.endIndex {
 /// 			guard text[index].isLetter || text[index].isNumber else {
@@ -47,13 +47,17 @@ public protocol FTS5Tokenizer {
 	///
 	/// Call `emit` once for each token, in order. Each token's `range` must lie within `text`;
 	/// FTS5 uses the ranges for auxiliary functions such as `highlight()` and `snippet()`.
+	/// Compute ranges on `text` itself, not on a transformed copy such as `text.lowercased()`.
 	///
 	/// - Parameter text: The text to tokenize.
 	/// - Parameter reason: The reason tokenization is being requested.
+	/// - Parameter locale: The locale of `text`, such as `en_US`, or `nil` to use the tokenizer's default.
 	/// - Parameter emit: A closure to call for each token. Rethrow any error it throws.
 	///
 	/// - Throws: An error if tokenization fails.
-	func tokenize(_ text: String, reason: FTS5TokenizationReason, _ emit: (FTS5Token) throws -> Void) throws
+	///
+	/// - SeeAlso: [The Locale Option](https://www.sqlite.org/fts5.html#the_locale_option).
+	func tokenize(_ text: String, reason: FTS5TokenizationReason, locale: String?, _ emit: (FTS5Token) throws -> Void) throws
 }
 
 /// The reasons FTS5 will request tokenization.
@@ -220,9 +224,14 @@ extension Database {
 		// Fail early if FTS5 is not available
 		let api_ptr = try get_fts5_api(for: db)
 
+		// fts5_tokenizer_v2 requires fts5_api version 3 (SQLite 3.47.0)
+		guard api_ptr.pointee.iVersion >= 3 else {
+			throw DatabaseError("FTS5 tokenizer API version 2 is not available")
+		}
+
 		// Flesh out the struct containing the xCreate, xDelete, and xTokenize functions used by SQLite
-		var tokenizer_struct = fts5_tokenizer(xCreate: { (user_data, argv, argc, out) -> Int32 in
-			// Create the tokenizer instance using the factory passed to fts5_api.xCreateTokenizer()
+		var tokenizer_struct = fts5_tokenizer_v2(iVersion: 2, xCreate: { (user_data, argv, argc, out) -> Int32 in
+			// Create the tokenizer instance using the factory passed to fts5_api.xCreateTokenizer_v2()
 			let args = UnsafeBufferPointer(start: argv, count: Int(argc))
 			let arguments = args.map { String(cString: $0.unsafelyUnwrapped) }
 
@@ -231,7 +240,7 @@ extension Database {
 				let factory = Unmanaged<FTS5TokenizerFactory>.fromOpaque(UnsafeRawPointer(user_data.unsafelyUnwrapped)).takeUnretainedValue()
 				tokenizer = try factory.construct(arguments)
 			} catch {
-				// fts5_tokenizer.xCreate() has no way to report an error message
+				// fts5_tokenizer_v2.xCreate() has no way to report an error message
 				return SQLITE_ERROR
 			}
 
@@ -243,17 +252,26 @@ extension Database {
 		}, xDelete: { p in
 			// Balance the +1 retain above
 			Unmanaged<FTS5TokenizerBox>.fromOpaque(UnsafeRawPointer(p.unsafelyUnwrapped)).release()
-		}, xTokenize: { (tokenizer_ptr, context, flags, text_utf8, text_len, xToken) -> Int32 in
+		}, xTokenize: { (tokenizer_ptr, context, flags, text_utf8, text_len, locale_utf8, locale_len, xToken) -> Int32 in
 			// Tokenize the text and invoke xToken for each token found
 			let tokenizer = Unmanaged<FTS5TokenizerBox>.fromOpaque(UnsafeRawPointer(tokenizer_ptr.unsafelyUnwrapped)).takeUnretainedValue().tokenizer
+
+			let reason = FTS5TokenizationReason(flags)
 
 			let input_buf = UnsafeRawBufferPointer(start: text_utf8, count: Int(text_len))
 			let input = FTS5TokenizerInput(input_buf)
 			let text = input.text
-			let reason = FTS5TokenizationReason(flags)
+
+			let locale: String?
+			if let locale_utf8 {
+				let locale_buf = UnsafeRawBufferPointer(start: locale_utf8, count: Int(locale_len))
+				locale = String(decoding: locale_buf, as: UTF8.self)
+			} else {
+				locale = nil
+			}
 
 			do {
-				try tokenizer.tokenize(text, reason: reason) { token in
+				try tokenizer.tokenize(text, reason: reason, locale: locale) { token in
 					guard token.range.lowerBound >= text.startIndex, token.range.upperBound <= text.endIndex else {
 						throw DatabaseError("FTS5 token range out of bounds")
 					}
@@ -287,7 +305,7 @@ extension Database {
 			} catch let error as FTS5TokenizationStopped {
 				return error.code
 			} catch {
-				// fts5_tokenizer.xTokenize() has no way to report an error message
+				// fts5_tokenizer_v2.xTokenize() has no way to report an error message
 				return SQLITE_ERROR
 			}
 
@@ -300,11 +318,11 @@ extension Database {
 		}
 		let user_data_ptr = Unmanaged.passRetained(user_data).toOpaque()
 
-		guard api_ptr.pointee.xCreateTokenizer(UnsafeMutablePointer(mutating: api_ptr), name, user_data_ptr, &tokenizer_struct, { user_data in
+		guard api_ptr.pointee.xCreateTokenizer_v2(UnsafeMutablePointer(mutating: api_ptr), name, user_data_ptr, &tokenizer_struct, { user_data in
 			// Balance the +1 retain above
 			Unmanaged<FTS5TokenizerFactory>.fromOpaque(UnsafeRawPointer(user_data.unsafelyUnwrapped)).release()
 		}) == SQLITE_OK else {
-			// xDestroy is not called if fts5_api.xCreateTokenizer() fails
+			// xDestroy is not called if fts5_api.xCreateTokenizer_v2() fails
 			Unmanaged<FTS5TokenizerFactory>.fromOpaque(user_data_ptr).release()
 			throw SQLiteError("Error creating FTS5 tokenizer", takingDescriptionFromDatabase: db)
 		}
@@ -314,7 +332,7 @@ extension Database {
 extension FTS5TokenizationReason {
 	/// Convenience initializer for conversion of `FTS5_TOKENIZE_` values.
 	///
-	/// - Parameter flags: The flags passed as the second argument of `fts5_tokenizer.xTokenize()`.
+	/// - Parameter flags: The `flags` argument passed to `fts5_tokenizer_v2.xTokenize()`.
 	init(_ flags: Int32) {
 		switch flags {
 		case FTS5_TOKENIZE_DOCUMENT: 						self = .document
