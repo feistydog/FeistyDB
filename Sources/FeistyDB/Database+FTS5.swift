@@ -17,7 +17,7 @@ import CSQLite
 /// 		// Arguments not used
 /// 	}
 ///
-/// 	func tokenize(_ text: String, reason: Database.FTS5TokenizationReason, _ emit: (FTS5Token) throws -> Void) throws {
+/// 	func tokenize(_ text: String, reason: FTS5TokenizationReason, _ emit: (FTS5Token) throws -> Void) throws {
 /// 		var index = text.startIndex
 /// 		while index < text.endIndex {
 /// 			guard text[index].isLetter || text[index].isNumber else {
@@ -53,7 +53,19 @@ public protocol FTS5Tokenizer {
 	/// - Parameter emit: A closure to call for each token. Rethrow any error it throws.
 	///
 	/// - Throws: An error if tokenization fails.
-	func tokenize(_ text: String, reason: Database.FTS5TokenizationReason, _ emit: (FTS5Token) throws -> Void) throws
+	func tokenize(_ text: String, reason: FTS5TokenizationReason, _ emit: (FTS5Token) throws -> Void) throws
+}
+
+/// The reasons FTS5 will request tokenization.
+public enum FTS5TokenizationReason: Sendable {
+	/// A document is being inserted into or removed from the FTS table.
+	case document
+	/// A `MATCH` query is being executed against the FTS index.
+	case query
+	/// Same as `query`, except that the bareword or quoted string is followed by a `*` character.
+	case prefix
+	/// The tokenizer is being invoked to satisfy an `fts5_api.xTokenize()` request made by an auxiliary function.
+	case aux
 }
 
 /// A token produced by an ``FTS5Tokenizer``.
@@ -107,22 +119,10 @@ private final class FTS5TokenizerFactory {
 }
 
 extension Database {
-	/// The reasons FTS5 will request tokenization.
-	public enum FTS5TokenizationReason: Sendable {
-		/// A document is being inserted into or removed from the FTS table.
-		case document
-		/// A `MATCH` query is being executed against the FTS index.
-		case query
-		/// Same as `query`, except that the bareword or quoted string is followed by a `*` character.
-		case prefix
-		/// The tokenizer is being invoked to satisfy an `fts5_api.xTokenize()` request made by an auxiliary function.
-		case aux
-	}
-
 	/// Adds a custom FTS5 tokenizer.
 	///
 	/// - Parameter name: The name of the tokenizer.
-	/// - Parameter type: The class implementing the tokenizer.
+	/// - Parameter type: The type implementing the tokenizer.
 	///
 	/// - Throws: An error if the tokenizer cannot be added.
 	///
@@ -220,7 +220,7 @@ extension Database {
 	}
 }
 
-extension Database.FTS5TokenizationReason {
+extension FTS5TokenizationReason {
 	/// Convenience initializer for conversion of `FTS5_TOKENIZE_` values.
 	///
 	/// - Parameter flags: The flags passed as the second argument of `fts5_tokenizer.xTokenize()`.

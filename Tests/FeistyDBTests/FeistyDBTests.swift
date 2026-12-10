@@ -1559,7 +1559,7 @@ private struct RecordingTokenizer: FTS5Tokenizer {
 
 	init(arguments: [String]) {}
 
-	func tokenize(_ text: String, reason: Database.FTS5TokenizationReason, _ emit: (FTS5Token) throws -> Void) throws {
+	func tokenize(_ text: String, reason: FTS5TokenizationReason, _ emit: (FTS5Token) throws -> Void) throws {
 		Self.texts.append(text)
 	}
 }
@@ -1568,7 +1568,7 @@ private struct RecordingTokenizer: FTS5Tokenizer {
 private struct WordTokenizer: FTS5Tokenizer {
 	init(arguments: [String]) {}
 
-	func tokenize(_ text: String, reason: Database.FTS5TokenizationReason, _ emit: (FTS5Token) throws -> Void) throws {
+	func tokenize(_ text: String, reason: FTS5TokenizationReason, _ emit: (FTS5Token) throws -> Void) throws {
 		var index = text.startIndex
 		while index < text.endIndex {
 			guard text[index].isLetter || text[index].isNumber else {
@@ -1588,7 +1588,7 @@ private struct WordTokenizer: FTS5Tokenizer {
 private struct SynonymTokenizer: FTS5Tokenizer {
 	init(arguments: [String]) {}
 
-	func tokenize(_ text: String, reason: Database.FTS5TokenizationReason, _ emit: (FTS5Token) throws -> Void) throws {
+	func tokenize(_ text: String, reason: FTS5TokenizationReason, _ emit: (FTS5Token) throws -> Void) throws {
 		let words = WordTokenizer(arguments: [])
 		try words.tokenize(text, reason: reason) { token in
 			try emit(token)
@@ -1603,7 +1603,7 @@ private struct SynonymTokenizer: FTS5Tokenizer {
 private struct FailingTokenizer: FTS5Tokenizer {
 	init(arguments: [String]) {}
 
-	func tokenize(_ text: String, reason: Database.FTS5TokenizationReason, _ emit: (FTS5Token) throws -> Void) throws {
+	func tokenize(_ text: String, reason: FTS5TokenizationReason, _ emit: (FTS5Token) throws -> Void) throws {
 		throw DatabaseError("Tokenizer failed")
 	}
 }
