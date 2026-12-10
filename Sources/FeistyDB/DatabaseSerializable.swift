@@ -192,7 +192,7 @@ extension Statement {
 // They rely on initializers that are unavailable with swift-corelibs-foundation,
 // and keyed archiving of Swift classes is unreliable there.
 
-/// Default serialization for classes adopting `NSSecureCoding`, stored as a keyed archive blob.
+/// Default serialization for classes adopting `NSSecureCoding`, stored as a keyed archive BLOB.
 ///
 /// Decoding only accepts archives whose root object is `Self`. Objects of other classes nested within
 /// the archive are permitted when `init(coder:)` decodes them using class-restricted methods such as
@@ -216,7 +216,7 @@ extension DatabaseSerializable where Self: NSObject & NSSecureCoding {
 			}
 			return result
 		default:
-			throw DatabaseError("Value is not a blob")
+			throw DatabaseError("Value is not a BLOB")
 		}
 	}
 }
