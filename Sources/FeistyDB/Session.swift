@@ -224,7 +224,7 @@ public struct ChangesetOperation {
 	let isConflict: Bool
 
 	init(_ iterator: SQLiteChangesetIterator, _ isConflict: Bool = false) throws {
-		var table_name: UnsafePointer<Int8>? = nil
+		var table_name: UnsafePointer<CChar>? = nil
 		var cols: Int32 = 0
 		var op: Int32 = 0
 		var indirect: Int32 = 0
