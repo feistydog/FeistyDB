@@ -123,7 +123,7 @@ public final class DatabaseQueue: @unchecked Sendable {
 			do {
 				let result = try block(self.database)
 				completion(.success(result))
-			} catch let error {
+			} catch {
 				completion(.failure(error))
 			}
 		}
@@ -182,7 +182,7 @@ public final class DatabaseQueue: @unchecked Sendable {
 			do {
 				let result = try self.database.transaction(type: type, block)
 				completion(.success(result))
-			} catch let error {
+			} catch {
 				completion(.failure(error))
 			}
 		}
@@ -226,7 +226,7 @@ public final class DatabaseQueue: @unchecked Sendable {
 			do {
 				let result = try self.database.savepoint(block)
 				completion(.success(result))
-			} catch let error {
+			} catch {
 				completion(.failure(error))
 			}
 		}
@@ -271,7 +271,7 @@ public final class DatabaseQueue: @unchecked Sendable {
 			do {
 				let result = try self.database.readTransaction(block)
 				completion(.success(result))
-			} catch let error {
+			} catch {
 				completion(.failure(error))
 			}
 		}

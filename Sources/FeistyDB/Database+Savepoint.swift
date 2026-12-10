@@ -89,7 +89,7 @@ extension Database {
 				try rollbackSavepoint(savepointUUID, startedTransaction: startedTransaction)
 			}
 			return result
-		} catch let error {
+		} catch {
 			try? rollbackSavepoint(savepointUUID, startedTransaction: startedTransaction)
 			throw error
 		}

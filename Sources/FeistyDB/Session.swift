@@ -623,7 +623,7 @@ extension Database {
 					default:
 						preconditionFailure("Unknown conflict type \(raw_conflict)")
 					}
-				} catch let error {
+				} catch {
 					return SQLITE_CHANGESET_ABORT
 				}
 

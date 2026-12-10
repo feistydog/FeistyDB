@@ -140,7 +140,7 @@ extension Database {
 				try rollback()
 			}
 			return result
-		} catch let error {
+		} catch {
 			if !isInAutocommitMode {
 				try? rollback()
 			}
