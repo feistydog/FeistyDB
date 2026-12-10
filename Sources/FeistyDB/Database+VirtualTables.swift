@@ -545,6 +545,8 @@ private func virtualTableErrorMessage(_ error: Error) -> String {
 		return error.description
 	} else if let error = error as? LocalizedError, let errorDescription = error.errorDescription {
 		return errorDescription
+	} else if error is CustomNSError || type(of: error) is NSError.Type {
+		return error.localizedDescription
 	}
 	return String(describing: error)
 }

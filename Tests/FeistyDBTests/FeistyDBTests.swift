@@ -1020,13 +1020,19 @@ class FeistyDBTests: XCTestCase {
 	}
 
 	func testVirtualTableErrorsReachCaller() throws {
+		struct SensorError: CustomNSError {
+			var errorUserInfo: [String: Any] {
+				[NSLocalizedDescriptionKey: "Sensor offline"]
+			}
+		}
+
 		final class FailingModule: EponymousVirtualTableModule {
 			final class Cursor: VirtualTableCursor {
 				func column(_ index: Int32) -> DatabaseValue { .null }
 				func next() {}
 				func rowid() -> Int64 { 0 }
 				func filter(_ arguments: [DatabaseValue], indexNumber: Int32, indexName: String?) throws {
-					throw DatabaseError("Sensor offline")
+					throw SensorError()
 				}
 				var eof: Bool { true }
 			}
@@ -1048,14 +1054,14 @@ class FeistyDBTests: XCTestCase {
 
 		let db = try Database()
 
-		// An error from a cursor method is reported through zErrMsg
+		// A `CustomNSError` from a cursor method is reported through zErrMsg using its user info
 		try db.addModule("failing", type: FailingModule.self)
 		let statement = try db.prepare(sql: "SELECT value FROM failing;")
 		XCTAssertThrowsError(try statement.column(0) as [Int]) { error in
 			XCTAssertTrue(String(describing: error).contains("Sensor offline"), String(describing: error))
 		}
 
-		// An error from the module initializer is reported through pzErr
+		// A `DatabaseError` from the module initializer is reported through pzErr
 		try db.addModule("unavailable", type: UnavailableModule.self)
 		XCTAssertThrowsError(try db.prepare(sql: "SELECT value FROM unavailable;")) { error in
 			XCTAssertTrue(String(describing: error).contains("Module unavailable"), String(describing: error))
