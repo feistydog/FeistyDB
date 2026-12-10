@@ -275,6 +275,28 @@ class FeistyDBTests: XCTestCase {
 		try! db.execute(sql: "insert into t1(a) values (?);", parameterValues: [DatabaseValue.null])
 	}
 
+	func testSecureCodingSerialization() throws {
+		let db = try Database()
+		try db.execute(sql: "create table t1(a);")
+		try db.execute(sql: "insert into t1(a) values (?);", parameterValues: [SecureCodingPoint(x: 3, y: -4)])
+
+		let value = try db.prepare(sql: "select a from t1;").firstRow()?.value(at: 0)
+		guard case .blob = value else {
+			return XCTFail("Expected a blob, got \(String(describing: value))")
+		}
+
+		let point: SecureCodingPoint = try db.prepare(sql: "select a from t1;").front()
+		XCTAssertEqual(point.x, 3)
+		XCTAssertEqual(point.y, -4)
+
+		// Archives with a root object of another class are rejected
+		let other = try NSKeyedArchiver.archivedData(withRootObject: NSString(string: "not a point"), requiringSecureCoding: true)
+		XCTAssertThrowsError(try SecureCodingPoint.deserialize(from: .blob(other)))
+
+		XCTAssertThrowsError(try SecureCodingPoint.deserialize(from: .blob(Data([1, 2, 3]))))
+		XCTAssertThrowsError(try SecureCodingPoint.deserialize(from: .text("3,-4")))
+	}
+
 #if canImport(ObjectiveC)
 	func testNSNumberAndNSNull() throws {
 		XCTAssertEqual(NSNumber(value: Int8(-8)).serialized(), .integer(-8))
@@ -1772,5 +1794,30 @@ private struct LocaleRecordingTokenizer: FTS5Tokenizer {
 
 	func tokenize(_ text: String, reason: FTS5TokenizationReason, locale: String?, _ emit: (FTS5Token) throws -> Void) throws {
 		Self.requests.append((reason, locale))
+	}
+}
+
+/// A class serialized using the default `NSSecureCoding` keyed archive
+///
+/// Not `private`, so its archived class name is stable
+final class SecureCodingPoint: NSObject, NSSecureCoding, DatabaseSerializable {
+	static var supportsSecureCoding: Bool { true }
+
+	let x: Int
+	let y: Int
+
+	init(x: Int, y: Int) {
+		self.x = x
+		self.y = y
+	}
+
+	required init?(coder: NSCoder) {
+		x = coder.decodeInteger(forKey: "x")
+		y = coder.decodeInteger(forKey: "y")
+	}
+
+	func encode(with coder: NSCoder) {
+		coder.encode(x, forKey: "x")
+		coder.encode(y, forKey: "y")
 	}
 }
