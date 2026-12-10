@@ -18,7 +18,7 @@ public enum DatabaseValue: Hashable, Sendable {
 	case float(Double)
 	/// A text value.
 	case text(String)
-	/// A blob (untyped bytes) value.
+	/// A BLOB (untyped bytes) value.
 	case blob(Data)
 	/// A null value.
 	case null

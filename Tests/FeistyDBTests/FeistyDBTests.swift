@@ -283,7 +283,7 @@ class FeistyDBTests: XCTestCase {
 
 		let value = try db.prepare(sql: "select a from t1;").firstRow()?.value(at: 0)
 		guard case .blob = value else {
-			return XCTFail("Expected a blob, got \(String(describing: value))")
+			return XCTFail("Expected a BLOB, got \(String(describing: value))")
 		}
 
 		let point: SecureCodingPoint = try db.prepare(sql: "select a from t1;").front()
@@ -315,7 +315,7 @@ class FeistyDBTests: XCTestCase {
 
 		// The nested class is not accepted as the root
 		guard case let .blob(data) = segment.start.serialized() else {
-			return XCTFail("Expected a blob")
+			return XCTFail("Expected a BLOB")
 		}
 		XCTAssertThrowsError(try SecureCodingSegment.deserialize(from: .blob(data)))
 	}
