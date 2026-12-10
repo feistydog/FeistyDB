@@ -41,7 +41,7 @@ import CSQLite
 ///         case .float(let f):
 ///             return self.init(value: f)
 ///         default:
-///             throw DatabaseError("\(value) is not a number")
+///             throw DatabaseError("Value is not a number")
 ///         }
 ///     }
 /// }
@@ -212,11 +212,11 @@ extension DatabaseSerializable where Self: NSObject & NSSecureCoding {
 		switch value {
 		case .blob(let b):
 			guard let result = try NSKeyedUnarchiver.unarchivedObject(ofClass: Self.self, from: b) else {
-				throw DatabaseError("\(value) is not a valid instance of \(Self.self)")
+				throw DatabaseError("BLOB is not a valid instance of \(Self.self)")
 			}
 			return result
 		default:
-			throw DatabaseError("\(value) is not a blob")
+			throw DatabaseError("Value is not a blob")
 		}
 	}
 }
@@ -241,7 +241,7 @@ extension NSNumber: DatabaseSerializable {
 		case .float(let f):
 			return self.init(value: f)
 		default:
-			throw DatabaseError("\(value) is not a number")
+			throw DatabaseError("Value is not a number")
 		}
 	}
 }
@@ -256,7 +256,7 @@ extension NSNull: DatabaseSerializable {
 		case .null:
 			return self.init()
 		default:
-			throw DatabaseError("\(value) is not null")
+			throw DatabaseError("Value is not null")
 		}
 	}
 }

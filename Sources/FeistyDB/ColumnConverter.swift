@@ -81,7 +81,7 @@ extension ColumnConverter where T == Date {
 	public static var iso8601: Self {
 		Self { (string: String) in
 			guard let date = try? Date(string, strategy: .iso8601) else {
-				throw DatabaseError("\"\(string)\" is not a valid ISO 8601 date")
+				throw DatabaseError("String is not a valid ISO 8601 date")
 			}
 			return date
 		}
@@ -108,7 +108,7 @@ extension ColumnConverter where T: RawRepresentable & SendableMetatype, T.RawVal
 	public static var rawValue: Self {
 		Self { (raw: T.RawValue) in
 			guard let value = T(rawValue: raw) else {
-				throw DatabaseError("Invalid raw value \(raw) for \(T.self)")
+				throw DatabaseError("Invalid raw value for \(T.self)")
 			}
 			return value
 		}
