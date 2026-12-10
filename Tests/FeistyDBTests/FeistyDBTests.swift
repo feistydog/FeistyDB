@@ -997,7 +997,7 @@ class FeistyDBTests: XCTestCase {
 				"CREATE TABLE x(value)"
 			}
 
-			var options: Database.VirtualTableModuleOptions {
+			var options: VirtualTableModuleOptions {
 				[.innocuous]
 			}
 
@@ -1066,6 +1066,61 @@ class FeistyDBTests: XCTestCase {
 		XCTAssertThrowsError(try db.prepare(sql: "SELECT value FROM unavailable;")) { error in
 			XCTAssertTrue(String(describing: error).contains("Module unavailable"), String(describing: error))
 		}
+	}
+
+	func testVirtualTableStructModule() throws {
+		struct PrimesModule: EponymousVirtualTableModule {
+			final class Cursor: VirtualTableCursor {
+				let values: [Int64]
+				var position = 0
+
+				init(_ values: [Int64]) {
+					self.values = values
+				}
+
+				func column(_ index: Int32) -> DatabaseValue {
+					.integer(values[position])
+				}
+
+				func next() {
+					position += 1
+				}
+
+				func rowid() -> Int64 {
+					Int64(position)
+				}
+
+				func filter(_ arguments: [DatabaseValue], indexNumber: Int32, indexName: String?) {
+					position = 0
+				}
+
+				var eof: Bool {
+					position >= values.count
+				}
+			}
+
+			let values: [Int64] = [2, 3, 5, 7]
+
+			init(database: Database, arguments: [String]) {
+			}
+
+			var declaration: String {
+				"CREATE TABLE x(value)"
+			}
+
+			func bestIndex(_ indexInfo: inout sqlite3_index_info) -> VirtualTableModuleBestIndexResult {
+				.ok
+			}
+
+			func openCursor() -> VirtualTableCursor {
+				Cursor(values)
+			}
+		}
+
+		let db = try Database()
+		try db.addModule("primes", type: PrimesModule.self)
+		let primes: [Int] = try db.prepare(sql: "SELECT value FROM primes;").column(0)
+		XCTAssertEqual(primes, [2, 3, 5, 7])
 	}
 
 	func testVirtualTable2() {
@@ -1178,7 +1233,7 @@ class FeistyDBTests: XCTestCase {
 				"CREATE TABLE x(value,start hidden,stop hidden,step hidden)"
 			}
 
-			var options: Database.VirtualTableModuleOptions {
+			var options: VirtualTableModuleOptions {
 				return [.innocuous]
 			}
 
@@ -1550,7 +1605,7 @@ final class ShuffledSequenceModule: VirtualTableModule {
 	}
 
 	var declaration: String { "CREATE TABLE x(value)" }
-	var options: Database.VirtualTableModuleOptions { [.innocuous] }
+	var options: VirtualTableModuleOptions { [.innocuous] }
 
 	func bestIndex(_ indexInfo: inout sqlite3_index_info) -> VirtualTableModuleBestIndexResult { .ok }
 	func openCursor() -> VirtualTableCursor { Cursor(self) }
