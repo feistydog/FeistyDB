@@ -5,7 +5,6 @@
 // Part of https://github.com/feistydog/FeistyDB
 //
 
-import os.log
 import Foundation
 import CSQLite
 
@@ -114,12 +113,9 @@ public final class Statement {
 	/// The SQL text of the statement with bound parameters expanded.
 	public var expandedSQL: String {
 		guard let s = sqlite3_expanded_sql(stmt) else {
-			os_log("sqlite3_expanded_sql() returned NULL", type: .info);
 			return ""
 		}
-		defer {
-			sqlite3_free(s)
-		}
+		defer { sqlite3_free(s) }
 		return String(cString: s)
 	}
 

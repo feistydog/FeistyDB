@@ -5,7 +5,6 @@
 // Part of https://github.com/feistydog/FeistyDB
 //
 
-import os.log
 import Foundation
 import CSQLite
 
@@ -138,8 +137,7 @@ extension Database {
 			do {
 				let creator = Unmanaged<FTS5TokenizerCreator>.fromOpaque(UnsafeRawPointer(user_data.unsafelyUnwrapped)).takeUnretainedValue()
 				tokenizer = try creator.construct(arguments)
-			} catch let error {
-				os_log("Error constructing FTS5 tokenizer: %{public}@", type: .info, error.localizedDescription)
+			} catch {
 				return SQLITE_ERROR
 			}
 

@@ -5,7 +5,6 @@
 // Part of https://github.com/feistydog/FeistyDB
 //
 
-import os.log
 import Foundation
 import CSQLite
 
@@ -126,8 +125,7 @@ extension DatabaseValue {
 			self = .null
 
 		default:
-			os_log("Unknown SQLite column type %d encountered", type: .info, type);
-			self = .null
+			preconditionFailure("Unknown SQLite column type \(type)")
 		}
 	}
 }
@@ -163,8 +161,7 @@ extension DatabaseValue {
 		case SQLITE_NULL:
 			self = .null
 		default:
-			os_log("Unknown SQLite value type %d encountered", type: .info, type);
-			self = .null
+			preconditionFailure("Unknown SQLite value type \(type)")
 		}
 	}
 }
