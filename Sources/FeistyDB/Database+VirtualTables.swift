@@ -110,11 +110,13 @@ public protocol VirtualTableModule {
 }
 
 extension VirtualTableModule {
-	var options: Database.VirtualTableModuleOptions {
+	/// No options by default.
+	public var options: Database.VirtualTableModuleOptions {
 		return []
 	}
 
-	func destroy() {
+	/// No persistent state to destroy by default.
+	public func destroy() {
 	}
 }
 
@@ -134,7 +136,8 @@ public protocol EponymousVirtualTableModule: VirtualTableModule {
 }
 
 extension VirtualTableModule where Self: EponymousVirtualTableModule {
-	init(database: Database, arguments: [String], create: Bool) throws {
+	/// Eponymous virtual tables are never created, so this forwards to ``EponymousVirtualTableModule/init(database:arguments:)``.
+	public init(database: Database, arguments: [String], create: Bool) throws {
 		precondition(create == false)
 		// Eponymous-only virtual tables have no state
 		try self.init(database: database, arguments: arguments)
@@ -184,13 +187,13 @@ extension Database {
 	/// Adds a virtual table module to the database.
 	///
 	/// - Parameter name: The name of the virtual table module.
-	/// - Parameter type: The class implementing the virtual table module.
+	/// - Parameter type: The type implementing the virtual table module.
 	///
 	/// - Throws: An error if the virtual table module cannot be registered.
 	///
 	/// - SeeAlso: [Register A Virtual Table Implementation](https://www.sqlite.org/c3ref/create_module.html).
 	/// - SeeAlso: [The Virtual Table Mechanism Of SQLite](https://sqlite.org/vtab.html).
-	public func addModule<T: VirtualTableModule>(_ name: String, type: T.Type) throws where T: AnyObject {
+	public func addModule<T: VirtualTableModule>(_ name: String, type: T.Type) throws {
 		// Flesh out the struct containing the virtual table functions used by SQLite
 		var module_struct = sqlite3_module(iVersion: 0, xCreate: xCreate, xConnect: xConnect, xBestIndex: xBestIndex, xDisconnect: xDisconnect, xDestroy: xDestroy, xOpen: xOpen, xClose: xClose, xFilter: xFilter, xNext: xNext, xEof: xEof, xColumn: xColumn, xRowid: xRowid, xUpdate: nil, xBegin: nil, xSync: nil, xCommit: nil, xRollback: nil, xFindFunction: nil, xRename: nil, xSavepoint: nil, xRelease: nil, xRollbackTo: nil, xShadowName: nil, xIntegrity: nil)
 
@@ -266,13 +269,13 @@ extension Database {
 	/// ```
 	///
 	/// - Parameter name: The name of the virtual table module.
-	/// - Parameter type: The class implementing the virtual table module.
+	/// - Parameter type: The type implementing the virtual table module.
 	///
 	/// - Throws: An error if the virtual table module cannot be registered.
 	///
 	/// - SeeAlso: [Register A Virtual Table Implementation](https://www.sqlite.org/c3ref/create_module.html).
 	/// - SeeAlso: [The Virtual Table Mechanism Of SQLite](https://sqlite.org/vtab.html).
-	public func addModule<T: EponymousVirtualTableModule>(_ name: String, type: T.Type) throws where T: AnyObject {
+	public func addModule<T: EponymousVirtualTableModule>(_ name: String, type: T.Type) throws {
 		// Flesh out the struct containing the virtual table functions used by SQLite
 		var module_struct = sqlite3_module(iVersion: 0, xCreate: nil, xConnect: xConnect, xBestIndex: xBestIndex, xDisconnect: xDisconnect, xDestroy: nil, xOpen: xOpen, xClose: xClose, xFilter: xFilter, xNext: xNext, xEof: xEof, xColumn: xColumn, xRowid: xRowid, xUpdate: nil, xBegin: nil, xSync: nil, xCommit: nil, xRollback: nil, xFindFunction: nil, xRename: nil, xSavepoint: nil, xRelease: nil, xRollbackTo: nil, xShadowName: nil, xIntegrity: nil)
 
@@ -337,13 +340,31 @@ extension Database {
 
 // MARK: - Implementations
 
-func xCreate(_ db: OpaquePointer?, _ pAux: UnsafeMutableRawPointer?, _ argc: Int32, _ argv: UnsafePointer<UnsafePointer<Int8>?>?, _ ppVTab:UnsafeMutablePointer<UnsafeMutablePointer<sqlite3_vtab>?>?, _ pzErr: UnsafeMutablePointer<UnsafeMutablePointer<Int8>?>?) -> Int32 {
+/// Holds a virtual table module for the lifetime of the SQLite virtual table.
+private final class VirtualTableModuleBox {
+	let module: any VirtualTableModule
+
+	init(_ module: any VirtualTableModule) {
+		self.module = module
+	}
+}
+
+/// Holds a virtual table cursor for the lifetime of the SQLite cursor.
+private final class VirtualTableCursorBox {
+	let cursor: any VirtualTableCursor
+
+	init(_ cursor: any VirtualTableCursor) {
+		self.cursor = cursor
+	}
+}
+
+private func xCreate(_ db: OpaquePointer?, _ pAux: UnsafeMutableRawPointer?, _ argc: Int32, _ argv: UnsafePointer<UnsafePointer<Int8>?>?, _ ppVTab:UnsafeMutablePointer<UnsafeMutablePointer<sqlite3_vtab>?>?, _ pzErr: UnsafeMutablePointer<UnsafeMutablePointer<Int8>?>?) -> Int32 {
 	return init_vtab(db, pAux, argc, argv, ppVTab, pzErr, true)
 }
 
-func xDestroy(_ pVTab: UnsafeMutablePointer<sqlite3_vtab>?) -> Int32 {
+private func xDestroy(_ pVTab: UnsafeMutablePointer<sqlite3_vtab>?) -> Int32 {
 	let rc = pVTab.unsafelyUnwrapped.withMemoryRebound(to: feisty_db_sqlite3_vtab.self, capacity: 1) { vtab -> Int32 in
-		let virtualTable = Unmanaged<AnyObject>.fromOpaque(UnsafeRawPointer(vtab.pointee.virtual_table_module_ptr.unsafelyUnwrapped)).takeUnretainedValue() as! VirtualTableModule
+		let virtualTable = Unmanaged<VirtualTableModuleBox>.fromOpaque(UnsafeRawPointer(vtab.pointee.virtual_table_module_ptr.unsafelyUnwrapped)).takeUnretainedValue().module
 		do {
 			try virtualTable.destroy()
 		} catch {
@@ -360,11 +381,11 @@ func xDestroy(_ pVTab: UnsafeMutablePointer<sqlite3_vtab>?) -> Int32 {
 	return xDisconnect(pVTab)
 }
 
-func xConnect(_ db: OpaquePointer?, _ pAux: UnsafeMutableRawPointer?, _ argc: Int32, _ argv: UnsafePointer<UnsafePointer<Int8>?>?, _ ppVTab: UnsafeMutablePointer<UnsafeMutablePointer<sqlite3_vtab>?>?, _ pzErr: UnsafeMutablePointer<UnsafeMutablePointer<Int8>?>?) -> Int32 {
+private func xConnect(_ db: OpaquePointer?, _ pAux: UnsafeMutableRawPointer?, _ argc: Int32, _ argv: UnsafePointer<UnsafePointer<Int8>?>?, _ ppVTab: UnsafeMutablePointer<UnsafeMutablePointer<sqlite3_vtab>?>?, _ pzErr: UnsafeMutablePointer<UnsafeMutablePointer<Int8>?>?) -> Int32 {
 	return init_vtab(db, pAux, argc, argv, ppVTab, pzErr, false)
 }
 
-func init_vtab(_ db: OpaquePointer?, _ pAux: UnsafeMutableRawPointer?, _ argc: Int32, _ argv: UnsafePointer<UnsafePointer<Int8>?>?, _ ppVTab: UnsafeMutablePointer<UnsafeMutablePointer<sqlite3_vtab>?>?, _ pzErr: UnsafeMutablePointer<UnsafeMutablePointer<Int8>?>?, _ create: Bool) -> Int32 {
+private func init_vtab(_ db: OpaquePointer?, _ pAux: UnsafeMutableRawPointer?, _ argc: Int32, _ argv: UnsafePointer<UnsafePointer<Int8>?>?, _ ppVTab: UnsafeMutablePointer<UnsafeMutablePointer<sqlite3_vtab>?>?, _ pzErr: UnsafeMutablePointer<UnsafeMutablePointer<Int8>?>?, _ create: Bool) -> Int32 {
 	let args = UnsafeBufferPointer(start: argv, count: Int(argc))
 	let arguments = args.map { String(cString: $0.unsafelyUnwrapped) }
 
@@ -396,8 +417,8 @@ func init_vtab(_ db: OpaquePointer?, _ pAux: UnsafeMutableRawPointer?, _ argc: I
 		return SQLITE_NOMEM
 	}
 
-	// virtualTable must live until the xDisconnect function is invoked; store it as a +1 object in ptr
-	let ptr = Unmanaged.passRetained(virtualTable as AnyObject).toOpaque()
+	// virtualTable must live until the xDisconnect function is invoked; store it in a box as a +1 object in ptr
+	let ptr = Unmanaged.passRetained(VirtualTableModuleBox(virtualTable)).toOpaque()
 
 	let vtab_ptr = vtab.unsafelyUnwrapped.bindMemory(to: feisty_db_sqlite3_vtab.self, capacity: 1)
 	vtab_ptr.pointee.virtual_table_module_ptr = ptr
@@ -408,18 +429,18 @@ func init_vtab(_ db: OpaquePointer?, _ pAux: UnsafeMutableRawPointer?, _ argc: I
 	return SQLITE_OK
 }
 
-func xDisconnect(_ pVTab: UnsafeMutablePointer<sqlite3_vtab>?) -> Int32 {
+private func xDisconnect(_ pVTab: UnsafeMutablePointer<sqlite3_vtab>?) -> Int32 {
 	pVTab.unsafelyUnwrapped.withMemoryRebound(to: feisty_db_sqlite3_vtab.self, capacity: 1) { vtab in
 		// Balance the +1 retain in xConnect()
-		Unmanaged<AnyObject>.fromOpaque(UnsafeRawPointer(vtab.pointee.virtual_table_module_ptr)).release()
+		Unmanaged<VirtualTableModuleBox>.fromOpaque(UnsafeRawPointer(vtab.pointee.virtual_table_module_ptr)).release()
 	}
 	sqlite3_free(pVTab)
 	return SQLITE_OK
 }
 
-func xBestIndex(_ pVTab: UnsafeMutablePointer<sqlite3_vtab>?, _ pIdxInfo: UnsafeMutablePointer<sqlite3_index_info>?) -> Int32 {
+private func xBestIndex(_ pVTab: UnsafeMutablePointer<sqlite3_vtab>?, _ pIdxInfo: UnsafeMutablePointer<sqlite3_index_info>?) -> Int32 {
 	return pVTab.unsafelyUnwrapped.withMemoryRebound(to: feisty_db_sqlite3_vtab.self, capacity: 1) { vtab -> Int32 in
-		let virtualTable = Unmanaged<AnyObject>.fromOpaque(UnsafeRawPointer(vtab.pointee.virtual_table_module_ptr.unsafelyUnwrapped)).takeUnretainedValue() as! VirtualTableModule
+		let virtualTable = Unmanaged<VirtualTableModuleBox>.fromOpaque(UnsafeRawPointer(vtab.pointee.virtual_table_module_ptr.unsafelyUnwrapped)).takeUnretainedValue().module
 		do {
 			let result = try virtualTable.bestIndex(&pIdxInfo.unsafelyUnwrapped.pointee)
 			switch result {
@@ -432,9 +453,9 @@ func xBestIndex(_ pVTab: UnsafeMutablePointer<sqlite3_vtab>?, _ pIdxInfo: Unsafe
 	}
 }
 
-func xOpen(_ pVTab: UnsafeMutablePointer<sqlite3_vtab>?, _ ppCursor: UnsafeMutablePointer<UnsafeMutablePointer<sqlite3_vtab_cursor>?>?) -> Int32 {
+private func xOpen(_ pVTab: UnsafeMutablePointer<sqlite3_vtab>?, _ ppCursor: UnsafeMutablePointer<UnsafeMutablePointer<sqlite3_vtab_cursor>?>?) -> Int32 {
 	return pVTab.unsafelyUnwrapped.withMemoryRebound(to: feisty_db_sqlite3_vtab.self, capacity: 1) { vtab -> Int32 in
-		let virtualTable = Unmanaged<AnyObject>.fromOpaque(UnsafeRawPointer(vtab.pointee.virtual_table_module_ptr.unsafelyUnwrapped)).takeUnretainedValue() as! VirtualTableModule
+		let virtualTable = Unmanaged<VirtualTableModuleBox>.fromOpaque(UnsafeRawPointer(vtab.pointee.virtual_table_module_ptr.unsafelyUnwrapped)).takeUnretainedValue().module
 
 		let cursor: VirtualTableCursor
 		do {
@@ -448,8 +469,8 @@ func xOpen(_ pVTab: UnsafeMutablePointer<sqlite3_vtab>?, _ ppCursor: UnsafeMutab
 			return SQLITE_NOMEM
 		}
 
-		// cursor must live until the xClose function is invoked; store it as a +1 object in ptr
-		let ptr = Unmanaged.passRetained(cursor as AnyObject).toOpaque()
+		// cursor must live until the xClose function is invoked; store it in a box as a +1 object in ptr
+		let ptr = Unmanaged.passRetained(VirtualTableCursorBox(cursor)).toOpaque()
 
 		let curs_ptr = curs.unsafelyUnwrapped.bindMemory(to: feisty_db_sqlite3_vtab_cursor.self, capacity: 1)
 		curs_ptr.pointee.virtual_table_cursor_ptr = ptr
@@ -461,21 +482,21 @@ func xOpen(_ pVTab: UnsafeMutablePointer<sqlite3_vtab>?, _ ppCursor: UnsafeMutab
 	}
 }
 
-func xClose(_ pCursor: UnsafeMutablePointer<sqlite3_vtab_cursor>?) -> Int32 {
+private func xClose(_ pCursor: UnsafeMutablePointer<sqlite3_vtab_cursor>?) -> Int32 {
 	pCursor.unsafelyUnwrapped.withMemoryRebound(to: feisty_db_sqlite3_vtab_cursor.self, capacity: 1) { curs in
 		// Balance the +1 retain above
-		Unmanaged<AnyObject>.fromOpaque(UnsafeRawPointer(curs.pointee.virtual_table_cursor_ptr)).release()
+		Unmanaged<VirtualTableCursorBox>.fromOpaque(UnsafeRawPointer(curs.pointee.virtual_table_cursor_ptr)).release()
 	}
 	sqlite3_free(pCursor)
 	return SQLITE_OK
 }
 
-func xFilter(_ pCursor: UnsafeMutablePointer<sqlite3_vtab_cursor>?, _ idxNum: Int32, _ idxStr: UnsafePointer<Int8>?, _ argc: Int32, _ argv: UnsafeMutablePointer<OpaquePointer?>?) -> Int32 {
+private func xFilter(_ pCursor: UnsafeMutablePointer<sqlite3_vtab_cursor>?, _ idxNum: Int32, _ idxStr: UnsafePointer<Int8>?, _ argc: Int32, _ argv: UnsafeMutablePointer<OpaquePointer?>?) -> Int32 {
 	let args = UnsafeBufferPointer(start: argv, count: Int(argc))
 	let arguments = args.map { DatabaseValue($0.unsafelyUnwrapped) }
 
 	return pCursor.unsafelyUnwrapped.withMemoryRebound(to: feisty_db_sqlite3_vtab_cursor.self, capacity: 1) { curs -> Int32 in
-		let cursor = Unmanaged<AnyObject>.fromOpaque(UnsafeRawPointer(curs.pointee.virtual_table_cursor_ptr.unsafelyUnwrapped)).takeUnretainedValue() as! VirtualTableCursor
+		let cursor = Unmanaged<VirtualTableCursorBox>.fromOpaque(UnsafeRawPointer(curs.pointee.virtual_table_cursor_ptr.unsafelyUnwrapped)).takeUnretainedValue().cursor
 		var name: String? = nil
 		if idxStr != nil {
 			name = String(cString: idxStr.unsafelyUnwrapped)
@@ -490,9 +511,9 @@ func xFilter(_ pCursor: UnsafeMutablePointer<sqlite3_vtab_cursor>?, _ idxNum: In
 	}
 }
 
-func xNext(_ pCursor: UnsafeMutablePointer<sqlite3_vtab_cursor>?) -> Int32 {
+private func xNext(_ pCursor: UnsafeMutablePointer<sqlite3_vtab_cursor>?) -> Int32 {
 	return pCursor.unsafelyUnwrapped.withMemoryRebound(to: feisty_db_sqlite3_vtab_cursor.self, capacity: 1) { curs -> Int32 in
-		let cursor = Unmanaged<AnyObject>.fromOpaque(UnsafeRawPointer(curs.pointee.virtual_table_cursor_ptr.unsafelyUnwrapped)).takeUnretainedValue() as! VirtualTableCursor
+		let cursor = Unmanaged<VirtualTableCursorBox>.fromOpaque(UnsafeRawPointer(curs.pointee.virtual_table_cursor_ptr.unsafelyUnwrapped)).takeUnretainedValue().cursor
 		do {
 			try cursor.next()
 			return SQLITE_OK
@@ -502,16 +523,16 @@ func xNext(_ pCursor: UnsafeMutablePointer<sqlite3_vtab_cursor>?) -> Int32 {
 	}
 }
 
-func xEof(_ pCursor: UnsafeMutablePointer<sqlite3_vtab_cursor>?) -> Int32 {
+private func xEof(_ pCursor: UnsafeMutablePointer<sqlite3_vtab_cursor>?) -> Int32 {
 	return pCursor.unsafelyUnwrapped.withMemoryRebound(to: feisty_db_sqlite3_vtab_cursor.self, capacity: 1) { curs -> Int32 in
-		let cursor = Unmanaged<AnyObject>.fromOpaque(UnsafeRawPointer(curs.pointee.virtual_table_cursor_ptr.unsafelyUnwrapped)).takeUnretainedValue() as! VirtualTableCursor
+		let cursor = Unmanaged<VirtualTableCursorBox>.fromOpaque(UnsafeRawPointer(curs.pointee.virtual_table_cursor_ptr.unsafelyUnwrapped)).takeUnretainedValue().cursor
 		return cursor.eof ? 1 : 0
 	}
 }
 
-func xColumn(_ pCursor: UnsafeMutablePointer<sqlite3_vtab_cursor>?, _ pCtx: OpaquePointer?, _ i: Int32) -> Int32 {
+private func xColumn(_ pCursor: UnsafeMutablePointer<sqlite3_vtab_cursor>?, _ pCtx: OpaquePointer?, _ i: Int32) -> Int32 {
 	return pCursor.unsafelyUnwrapped.withMemoryRebound(to: feisty_db_sqlite3_vtab_cursor.self, capacity: 1) { curs -> Int32 in
-		let cursor = Unmanaged<AnyObject>.fromOpaque(UnsafeRawPointer(curs.pointee.virtual_table_cursor_ptr.unsafelyUnwrapped)).takeUnretainedValue() as! VirtualTableCursor
+		let cursor = Unmanaged<VirtualTableCursorBox>.fromOpaque(UnsafeRawPointer(curs.pointee.virtual_table_cursor_ptr.unsafelyUnwrapped)).takeUnretainedValue().cursor
 		do {
 			let value = try cursor.column(i)
 			set_sqlite3_result(pCtx, value: value)
@@ -522,9 +543,9 @@ func xColumn(_ pCursor: UnsafeMutablePointer<sqlite3_vtab_cursor>?, _ pCtx: Opaq
 	}
 }
 
-func xRowid(_ pCursor: UnsafeMutablePointer<sqlite3_vtab_cursor>?, _ pRowid: UnsafeMutablePointer<sqlite3_int64>?) -> Int32 {
+private func xRowid(_ pCursor: UnsafeMutablePointer<sqlite3_vtab_cursor>?, _ pRowid: UnsafeMutablePointer<sqlite3_int64>?) -> Int32 {
 	return pCursor.unsafelyUnwrapped.withMemoryRebound(to: feisty_db_sqlite3_vtab_cursor.self, capacity: 1) { curs -> Int32 in
-		let cursor = Unmanaged<AnyObject>.fromOpaque(UnsafeRawPointer(curs.pointee.virtual_table_cursor_ptr.unsafelyUnwrapped)).takeUnretainedValue() as! VirtualTableCursor
+		let cursor = Unmanaged<VirtualTableCursorBox>.fromOpaque(UnsafeRawPointer(curs.pointee.virtual_table_cursor_ptr.unsafelyUnwrapped)).takeUnretainedValue().cursor
 		do {
 			let rowid = try cursor.rowid()
 			pRowid.unsafelyUnwrapped.pointee = rowid
