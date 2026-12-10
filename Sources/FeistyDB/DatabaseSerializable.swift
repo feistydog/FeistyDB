@@ -205,17 +205,20 @@ extension DatabaseSerializable where Self: NSCoding {
 	}
 }
 
+#if canImport(ObjectiveC)
+// These conformances exist for Objective-C interoperability.
+// They rely on initializers that are unavailable with swift-corelibs-foundation.
+
 extension NSNumber: DatabaseSerializable {
 	public func serialized() -> DatabaseValue {
 		switch CFNumberGetType(self as CFNumber) {
 		case .sInt8Type, .sInt16Type, .sInt32Type, .charType, .shortType, .intType,
 		     .sInt64Type, .longType, .longLongType, .cfIndexType, .nsIntegerType:
-			return DatabaseValue.integer(self.int64Value)
-
+			return .integer(self.int64Value)
 		case .float32Type, .float64Type, .floatType, .doubleType, .cgFloatType:
-			return DatabaseValue.float(self.doubleValue)
+			return .float(self.doubleValue)
 		@unknown default:
-			return DatabaseValue.null
+			return .null
 		}
 	}
 
@@ -245,3 +248,4 @@ extension NSNull: DatabaseSerializable {
 		}
 	}
 }
+#endif

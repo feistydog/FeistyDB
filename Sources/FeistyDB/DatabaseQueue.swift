@@ -129,6 +129,7 @@ public final class DatabaseQueue: @unchecked Sendable {
 		}
 	}
 
+#if canImport(Darwin)
 	/// Performs a synchronous operation on the database.
 	///
 	/// - Parameter block: A closure performing the database operation.
@@ -141,6 +142,7 @@ public final class DatabaseQueue: @unchecked Sendable {
 	public func asyncAndWait<T>(_ block: DatabaseBlock<T>) rethrows -> sending T {
 		try queue.asyncAndWait { try block(self.database) }
 	}
+#endif
 
 	/// A series of database actions grouped into a transaction.
 	///
