@@ -55,6 +55,24 @@ public enum VirtualTableModuleBestIndexResult: Sendable {
 	case constraint
 }
 
+/// Virtual table module options.
+///
+/// - SeeAlso: [Virtual Table Configuration Options](https://sqlite.org/c3ref/c_vtab_constraint_support.html).
+public struct VirtualTableModuleOptions: OptionSet, Sendable {
+	public let rawValue: Int
+
+	public init(rawValue: Int) {
+		self.rawValue = rawValue
+	}
+
+	/// Indicates whether the virtual table module supports constraints.
+	public static let constraintSupport = VirtualTableModuleOptions(rawValue: 1 << 0)
+	/// The virtual table module is unlikely to cause problems even if misused.
+	public static let innocuous = VirtualTableModuleOptions(rawValue: 1 << 2)
+	/// The virtual table module is prohibited from use in triggers or views.
+	public static let directOnly = VirtualTableModuleOptions(rawValue: 1 << 3)
+}
+
 /// An SQLite virtual table module.
 ///
 /// In the context of SQLite modules, `init(arguments:create:)` is conceptually equivalent
@@ -80,7 +98,7 @@ public protocol VirtualTableModule {
 	init(database: Database, arguments: [String], create: Bool) throws
 
 	/// The options supported by this virtual table module.
-	var options: Database.VirtualTableModuleOptions { get }
+	var options: VirtualTableModuleOptions { get }
 
 	/// The SQL `CREATE TABLE` statement used to tell SQLite about the virtual table's columns and datatypes.
 	///
@@ -111,7 +129,7 @@ public protocol VirtualTableModule {
 
 extension VirtualTableModule {
 	/// No options by default.
-	public var options: Database.VirtualTableModuleOptions {
+	public var options: VirtualTableModuleOptions {
 		return []
 	}
 
@@ -145,24 +163,6 @@ extension VirtualTableModule where Self: EponymousVirtualTableModule {
 }
 
 extension Database {
-	/// Virtual table module options.
-	///
-	/// - SeeAlso: [Virtual Table Configuration Options](https://sqlite.org/c3ref/c_vtab_constraint_support.html).
-	public struct VirtualTableModuleOptions: OptionSet, Sendable {
-		public let rawValue: Int
-
-		public init(rawValue: Int) {
-			self.rawValue = rawValue
-		}
-
-		/// Indicates whether the virtual table module supports constraints.
-		public static let constraintSupport = VirtualTableModuleOptions(rawValue: 1 << 0)
-		/// The virtual table module is unlikely to cause problems even if misused.
-		public static let innocuous = VirtualTableModuleOptions(rawValue: 1 << 2)
-		/// The virtual table module is prohibited from use in triggers or views.
-		public static let directOnly = VirtualTableModuleOptions(rawValue: 1 << 3)
-	}
-
 	/// Adds a virtual table module to the database.
 	///
 	/// - Parameter name: The name of the virtual table module.
@@ -221,7 +221,7 @@ extension Database {
 	/// 		"CREATE TABLE x(value)"
 	/// 	}
 	///
-	/// 	var options: Database.VirtualTableModuleOptions {
+	/// 	var options: VirtualTableModuleOptions {
 	/// 		[.innocuous]
 	/// 	}
 	///

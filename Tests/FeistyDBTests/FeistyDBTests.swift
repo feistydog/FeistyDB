@@ -997,7 +997,7 @@ class FeistyDBTests: XCTestCase {
 				"CREATE TABLE x(value)"
 			}
 
-			var options: Database.VirtualTableModuleOptions {
+			var options: VirtualTableModuleOptions {
 				[.innocuous]
 			}
 
@@ -1233,7 +1233,7 @@ class FeistyDBTests: XCTestCase {
 				"CREATE TABLE x(value,start hidden,stop hidden,step hidden)"
 			}
 
-			var options: Database.VirtualTableModuleOptions {
+			var options: VirtualTableModuleOptions {
 				return [.innocuous]
 			}
 
@@ -1605,7 +1605,7 @@ final class ShuffledSequenceModule: VirtualTableModule {
 	}
 
 	var declaration: String { "CREATE TABLE x(value)" }
-	var options: Database.VirtualTableModuleOptions { [.innocuous] }
+	var options: VirtualTableModuleOptions { [.innocuous] }
 
 	func bestIndex(_ indexInfo: inout sqlite3_index_info) -> VirtualTableModuleBestIndexResult { .ok }
 	func openCursor() -> VirtualTableCursor { Cursor(self) }
