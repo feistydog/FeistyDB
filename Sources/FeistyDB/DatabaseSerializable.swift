@@ -187,15 +187,31 @@ extension Statement {
 	}
 }
 
-extension DatabaseSerializable where Self: NSCoding {
+#if canImport(ObjectiveC)
+// These conformances exist for Objective-C interoperability.
+// They rely on initializers that are unavailable with swift-corelibs-foundation,
+// and keyed archiving of Swift classes is unreliable there.
+
+/// Default serialization for classes adopting `NSSecureCoding`, stored as a keyed archive blob.
+///
+/// Decoding only accepts archives whose root object is `Self`. Objects of other classes nested within
+/// the archive are permitted when `init(coder:)` decodes them using class-restricted methods such as
+/// `decodeObject(of:forKey:)`, so no additional configuration is required for them.
+///
+/// Implement `deserialize(from:)` only if the archive's root object may be of a different class,
+/// for example a collection, and use `NSKeyedUnarchiver.unarchivedObject(ofClasses:from:)`
+/// with the allowed classes.
+extension DatabaseSerializable where Self: NSObject & NSSecureCoding {
 	public func serialized() -> DatabaseValue {
-		return .blob(NSKeyedArchiver.archivedData(withRootObject: self))
+		let archiver = NSKeyedArchiver(requiringSecureCoding: true)
+		archiver.encode(self, forKey: NSKeyedArchiveRootObjectKey)
+		return .blob(archiver.encodedData)
 	}
 
 	public static func deserialize(from value: DatabaseValue) throws -> Self {
 		switch value {
 		case .blob(let b):
-			guard let result = NSKeyedUnarchiver.unarchiveObject(with: b) as? Self else {
+			guard let result = try NSKeyedUnarchiver.unarchivedObject(ofClass: Self.self, from: b) else {
 				throw DatabaseError("\(value) is not a valid instance of \(Self.self)")
 			}
 			return result
@@ -204,10 +220,6 @@ extension DatabaseSerializable where Self: NSCoding {
 		}
 	}
 }
-
-#if canImport(ObjectiveC)
-// These conformances exist for Objective-C interoperability.
-// They rely on initializers that are unavailable with swift-corelibs-foundation.
 
 extension NSNumber: DatabaseSerializable {
 	public func serialized() -> DatabaseValue {
