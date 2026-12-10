@@ -8,40 +8,87 @@
 import Foundation
 import CSQLite
 
-// Protocol declarations cannot be nested, otherwise this would be inside Database
-
 /// An interface to a custom FTS5 tokenizer.
+///
+/// For example, a tokenizer that splits text into lowercase sequences of letters and digits:
+/// ```swift
+/// struct WordTokenizer: FTS5Tokenizer {
+/// 	init(arguments: [String]) {
+/// 		// Arguments not used
+/// 	}
+///
+/// 	func tokenize(_ text: String, reason: Database.FTS5TokenizationReason, _ emit: (FTS5Token) throws -> Void) throws {
+/// 		var index = text.startIndex
+/// 		while index < text.endIndex {
+/// 			guard text[index].isLetter || text[index].isNumber else {
+/// 				index = text.index(after: index)
+/// 				continue
+/// 			}
+/// 			let start = index
+/// 			while index < text.endIndex, text[index].isLetter || text[index].isNumber {
+/// 				index = text.index(after: index)
+/// 			}
+/// 			try emit(FTS5Token(text[start..<index].lowercased(), range: start..<index))
+/// 		}
+/// 	}
+/// }
+/// ```
+///
+/// - SeeAlso: [Custom Tokenizers](https://www.sqlite.org/fts5.html#custom_tokenizers).
 public protocol FTS5Tokenizer {
 	/// Initializes an FTS5 tokenizer.
 	///
 	/// - Parameter arguments: The tokenizer arguments used to create the FTS5 table.
-	init(arguments: [String])
-
-	/// Sets the text to be tokenized.
 	///
-	/// - Parameter text: The text to be tokenized.
+	/// - Throws: An error if the tokenizer cannot be created with `arguments`.
+	init(arguments: [String]) throws
+
+	/// Splits `text` into tokens.
+	///
+	/// Call `emit` once for each token, in order. Each token's `range` must lie within `text`;
+	/// FTS5 uses the ranges for auxiliary functions such as `highlight()` and `snippet()`.
+	///
+	/// - Parameter text: The text to tokenize.
 	/// - Parameter reason: The reason tokenization is being requested.
-	func setText(_ text: String, reason: Database.FTS5TokenizationReason)
+	/// - Parameter emit: A closure to call for each token. Rethrow any error it throws.
+	///
+	/// - Throws: An error if tokenization fails.
+	func tokenize(_ text: String, reason: Database.FTS5TokenizationReason, _ emit: (FTS5Token) throws -> Void) throws
+}
 
-	/// Advances the tokenizer to the next token.
-	///
-	/// - Returns: `true` if a token was found, `false` otherwise.
-	func advance() -> Bool
+/// A token produced by an ``FTS5Tokenizer``.
+public struct FTS5Token: Sendable {
+	/// The token, which may differ from the text it was derived from, for example by case folding or stemming.
+	public let text: String
+	/// The range of the text the token was derived from.
+	public let range: Range<String.Index>
+	/// `true` if the token is a synonym for the previous token and occupies the same position.
+	public let isColocated: Bool
 
-	/// Returns the current token.
+	/// Creates a token.
 	///
-	/// - Returns: The current token or `nil` if none.
-	func currentToken() -> String?
+	/// - Parameter text: The token.
+	/// - Parameter range: The range of the text the token was derived from.
+	/// - Parameter isColocated: `true` if the token is a synonym for the previous token.
+	public init(_ text: String, range: Range<String.Index>, isColocated: Bool = false) {
+		self.text = text
+		self.range = range
+		self.isColocated = isColocated
+	}
+}
 
-	/// Copies the current token in UTF-8 to the supplied buffer.
-	///
-	/// - Parameter buffer: A buffer to receive the current token encoded in UTF-8.
-	/// - Parameter capacity: The number of bytes availabe in `buffer`.
-	///
-	/// - Throws: An error if `buffer` has insufficient capacity for the token.
-	///
-	/// - Returns: The number of bytes written to `buffer`.
-	func copyCurrentToken(to buffer: UnsafeMutablePointer<UInt8>, capacity: Int) throws -> Int
+/// Stops tokenization with an SQLite result code returned by `xToken`.
+private struct FTS5TokenizationStopped: Error {
+	let code: Int32
+}
+
+/// Holds an FTS5 tokenizer for the lifetime of the SQLite tokenizer instance.
+private final class FTS5TokenizerBox {
+	let tokenizer: any FTS5Tokenizer
+
+	init(_ tokenizer: any FTS5Tokenizer) {
+		self.tokenizer = tokenizer
+	}
 }
 
 extension Database {
@@ -53,8 +100,7 @@ extension Database {
 		/// Creates a new FTS5TokenizerCreator.
 		///
 		/// - Parameter construct: A closure that creates the tokenizer.
-		init(_ construct: @escaping (_ arguments: [String]) -> FTS5Tokenizer)
-		{
+		init(_ construct: @escaping (_ arguments: [String]) throws -> FTS5Tokenizer) {
 			self.construct = construct
 		}
 	}
@@ -73,57 +119,13 @@ extension Database {
 
 	/// Adds a custom FTS5 tokenizer.
 	///
-	/// For example, a word tokenizer using CFStringTokenizer could be implemented as:
-	/// ```swift
-	/// class WordTokenizer: FTS5Tokenizer {
-	/// 	var tokenizer: CFStringTokenizer!
-	/// 	var text: CFString!
-	///
-	/// 	required init(arguments: [String]) {
-	/// 		// Arguments not used
-	/// 	}
-	///
-	/// 	func set(text: String, reason: Database.FTS5TokenizationReason) {
-	/// 		// Reason not used
-	/// 		self.text = text as CFString
-	/// 		tokenizer = CFStringTokenizerCreate(kCFAllocatorDefault, self.text, CFRangeMake(0, CFStringGetLength(self.text)), kCFStringTokenizerUnitWord, nil)
-	/// 	}
-	///
-	/// 	func advance() -> Bool {
-	/// 		let nextToken = CFStringTokenizerAdvanceToNextToken(tokenizer)
-	/// 		guard nextToken != CFStringTokenizerTokenType(rawValue: 0) else {
-	/// 			return false
-	/// 		}
-	/// 		return true
-	/// 	}
-	///
-	/// 	func currentToken() -> String? {
-	/// 		let tokenRange = CFStringTokenizerGetCurrentTokenRange(tokenizer)
-	/// 		guard tokenRange.location != kCFNotFound /*|| tokenRange.length != 0*/ else {
-	/// 			return nil
-	/// 		}
-	/// 		return CFStringCreateWithSubstring(kCFAllocatorDefault, text, tokenRange) as String
-	/// 	}
-	///
-	/// 	func copyCurrentToken(to buffer: UnsafeMutablePointer<UInt8>, capacity: Int) throws -> Int {
-	/// 		let tokenRange = CFStringTokenizerGetCurrentTokenRange(tokenizer)
-	/// 		var bytesConverted = 0
-	/// 		let charsConverted = CFStringGetBytes(text, tokenRange, CFStringBuiltInEncodings.UTF8.rawValue, 0, false, buffer, capacity, &bytesConverted)
-	/// 		guard charsConverted > 0 else {
-	/// 			throw DatabaseError("Insufficient buffer size")
-	/// 		}
-	/// 		return bytesConverted
-	/// 	}
-	/// }
-	/// ```
-	///
 	/// - Parameter name: The name of the tokenizer.
 	/// - Parameter type: The class implementing the tokenizer.
 	///
 	/// - Throws: An error if the tokenizer cannot be added.
 	///
 	/// - SeeAlso: [Custom Tokenizers](https://www.sqlite.org/fts5.html#custom_tokenizers).
-	public func addTokenizer<T: FTS5Tokenizer>(_ name: String, type: T.Type) throws where T: AnyObject {
+	public func addTokenizer<T: FTS5Tokenizer>(_ name: String, type: T.Type) throws {
 		// Fail early if FTS5 is not available
 		let api_ptr = try get_fts5_api(for: db)
 
@@ -133,69 +135,67 @@ extension Database {
 			let args = UnsafeBufferPointer(start: argv, count: Int(argc))
 			let arguments = args.map { String(cString: $0.unsafelyUnwrapped) }
 
-			let tokenizer: FTS5Tokenizer
+			let tokenizer: any FTS5Tokenizer
 			do {
 				let creator = Unmanaged<FTS5TokenizerCreator>.fromOpaque(UnsafeRawPointer(user_data.unsafelyUnwrapped)).takeUnretainedValue()
 				tokenizer = try creator.construct(arguments)
 			} catch {
+				// fts5_tokenizer.xCreate() has no way to report an error message
 				return SQLITE_ERROR
 			}
 
-			// tokenizer must live until the xDelete function is invoked; store it as a +1 object in ptr
-			let ptr = Unmanaged.passRetained(tokenizer as AnyObject).toOpaque()
+			// tokenizer must live until the xDelete function is invoked; store it in a box as a +1 object in ptr
+			let ptr = Unmanaged.passRetained(FTS5TokenizerBox(tokenizer)).toOpaque()
 			out?.initialize(to: OpaquePointer(ptr))
 
 			return SQLITE_OK
 		}, xDelete: { p in
 			// Balance the +1 retain above
-			Unmanaged<AnyObject>.fromOpaque(UnsafeRawPointer(p.unsafelyUnwrapped)).release()
+			Unmanaged<FTS5TokenizerBox>.fromOpaque(UnsafeRawPointer(p.unsafelyUnwrapped)).release()
 		}, xTokenize: { (tokenizer_ptr, context, flags, text_utf8, text_len, xToken) -> Int32 in
 			// Tokenize the text and invoke xToken for each token found
-			let tokenizer = Unmanaged<AnyObject>.fromOpaque(UnsafeRawPointer(tokenizer_ptr.unsafelyUnwrapped)).takeUnretainedValue() as! FTS5Tokenizer
+			let tokenizer = Unmanaged<FTS5TokenizerBox>.fromOpaque(UnsafeRawPointer(tokenizer_ptr.unsafelyUnwrapped)).takeUnretainedValue().tokenizer
 
-			// Set the text to be tokenized
 			let text = String(sqliteText: text_utf8, count: text_len)
 			let reason = FTS5TokenizationReason(flags)
 
-			tokenizer.setText(text, reason: reason)
-
-			// Use a local buffer for token extraction if possible
-			let bufsize = 512
-			let buf = UnsafeMutablePointer<UInt8>.allocate(capacity: bufsize)
-
-			defer {
-				buf.deallocate()
-			}
-
-			// Process each token and pass to FTS5
-			while tokenizer.advance() {
-				do {
-					// Attempt to copy the current token to buf
-					let byteCount = try tokenizer.copyCurrentToken(to: buf, capacity: bufsize)
-					guard let tokenLength = Int32(exactly: byteCount) else {
-						return SQLITE_TOOBIG
+			do {
+				try tokenizer.tokenize(text, reason: reason) { token in
+					guard token.range.lowerBound >= text.startIndex, token.range.upperBound <= text.endIndex else {
+						throw DatabaseError("FTS5 token range out of bounds")
 					}
 
-					let result = UnsafePointer(buf).withMemoryRebound(to: Int8.self, capacity: bufsize) { bytes in
-						return xToken.unsafelyUnwrapped(context, 0, bytes, tokenLength, 0, tokenLength)
+					// FTS5 expects byte offsets into the UTF-8 text
+					let start = text.utf8.distance(from: text.startIndex, to: token.range.lowerBound)
+					let end = text.utf8.distance(from: text.startIndex, to: token.range.upperBound)
+					guard let iStart = Int32(exactly: start), let iEnd = Int32(exactly: end) else {
+						throw FTS5TokenizationStopped(code: SQLITE_TOOBIG)
+					}
+
+					let tokenFlags = token.isColocated ? FTS5_TOKEN_COLOCATED : 0
+					var tokenText = token.text
+					let result = tokenText.withUTF8 { buf -> Int32 in
+						// Empty tokens are not passed to FTS5
+						guard let base = buf.baseAddress, buf.count > 0 else {
+							return SQLITE_OK
+						}
+						guard let nToken = Int32(exactly: buf.count) else {
+							return SQLITE_TOOBIG
+						}
+						return base.withMemoryRebound(to: CChar.self, capacity: buf.count) {
+							xToken.unsafelyUnwrapped(context, tokenFlags, $0, nToken, iStart, iEnd)
+						}
 					}
 
 					guard result == SQLITE_OK else {
-						return result
-					}
-				} catch {
-					// The token was too large to fit in buf
-					guard let token = tokenizer.currentToken() else {
-						continue
-					}
-					guard let tokenLength = Int32(exactly: token.utf8.count) else {
-						return SQLITE_TOOBIG
-					}
-					let result = xToken.unsafelyUnwrapped(context, 0, token, tokenLength, 0, tokenLength)
-					guard result == SQLITE_OK else {
-						return result
+						throw FTS5TokenizationStopped(code: result)
 					}
 				}
+			} catch let error as FTS5TokenizationStopped {
+				return error.code
+			} catch {
+				// fts5_tokenizer.xTokenize() has no way to report an error message
+				return SQLITE_ERROR
 			}
 
 			return SQLITE_OK
@@ -203,7 +203,7 @@ extension Database {
 
 		// user_data must live until the xDestroy function is invoked; store it as a +1 object
 		let user_data = FTS5TokenizerCreator { (args) -> FTS5Tokenizer in
-			return T(arguments: args)
+			try T(arguments: args)
 		}
 		let user_data_ptr = Unmanaged.passRetained(user_data).toOpaque()
 
@@ -244,7 +244,7 @@ let fts_5_api_ptr_static_string = StaticString(stringLiteral: "fts5_api_ptr")
 /// - Throws: An error if the `fts5_api` structure could not be retrieved.
 ///
 /// - Returns: A pointer to the global `fts5_api` structure for `db`.
-func get_fts5_api(for db: SQLiteDatabaseConnection) throws -> UnsafePointer<fts5_api> {
+private func get_fts5_api(for db: SQLiteDatabaseConnection) throws -> UnsafePointer<fts5_api> {
 	var stmt: SQLitePreparedStatement? = nil
 	let sql = "SELECT fts5(?1);"
 	guard sqlite3_prepare_v2(db, sql, -1, &stmt, nil) == SQLITE_OK else {
