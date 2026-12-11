@@ -19,7 +19,7 @@ public typealias SQLiteDatabaseConnection = OpaquePointer
 
 /// A connection to an [SQLite](https://sqlite.org) database.
 ///
-/// A database supports SQL statement execution, transactions and savepoints, custom collation sequences, and custom SQL functions.
+/// A connection supports SQL statement execution, transactions and savepoints, custom collation sequences, and custom SQL functions.
 ///
 /// ```swift
 /// let db = try Database()

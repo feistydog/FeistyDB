@@ -57,6 +57,8 @@ public typealias SQLitePreparedStatement = OpaquePointer
 /// silently discarded.
 public final class Statement {
 	/// The owning database connection, or `nil` if it has been deallocated.
+	///
+	/// A statement keeps the underlying connection handle open but does not keep its database connection alive.
 	public private(set) weak var database: Database?
 
 	/// The database connection handle, kept open while the statement exists.
