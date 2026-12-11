@@ -316,7 +316,10 @@ class FeistyDBTests: XCTestCase {
 		XCTAssertEqual(point.y, -4)
 
 		// Archives with a root object of another class are rejected
-		let other = try NSKeyedArchiver.archivedData(withRootObject: NSString(string: "not a point"), requiringSecureCoding: true)
+		// A class other than a property list type such as `NSString` is used, since
+		// those are currently allowed by `NSKeyedUnarchiver` with a warning
+		let segment = SecureCodingSegment(start: SecureCodingPoint(x: 1, y: 2), end: SecureCodingPoint(x: 3, y: 4))
+		let other = try NSKeyedArchiver.archivedData(withRootObject: segment, requiringSecureCoding: true)
 		XCTAssertThrowsError(try SecureCodingPoint.deserialize(from: .blob(other)))
 
 		XCTAssertThrowsError(try SecureCodingPoint.deserialize(from: .blob(Data([1, 2, 3]))))
