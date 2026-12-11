@@ -461,10 +461,10 @@ class FeistyDBTests: XCTestCase {
 		// setting a hook must not treat SQLite's context as FeistyDB's
 		var commits: [(String, Int)] = []
 		var checkpointed = false
-		db.setWALCommitHook { [unowned db] databaseName, pageCount in
-			commits.append((databaseName, pageCount))
+		db.setWALCommitHook { db, schema, pageCount in
+			commits.append((schema, pageCount))
 			// Checkpointing from inside the hook is permitted
-			checkpointed = (try? db.walCheckpoint(database: databaseName)) != nil
+			checkpointed = (try? db.walCheckpoint(schema: schema)) != nil
 			return SQLITE_OK
 		}
 
@@ -480,7 +480,7 @@ class FeistyDBTests: XCTestCase {
 
 		// Replacing the hook releases the previous one
 		var replacementCalled = false
-		db.setWALCommitHook { _, _ in
+		db.setWALCommitHook { _, _, _ in
 			replacementCalled = true
 			return SQLITE_OK
 		}
@@ -498,7 +498,7 @@ class FeistyDBTests: XCTestCase {
 
 		// Configuring automatic checkpoints replaces the hook
 		replacementCalled = false
-		db.setWALCommitHook { _, _ in
+		db.setWALCommitHook { _, _, _ in
 			replacementCalled = true
 			return SQLITE_OK
 		}
@@ -509,10 +509,34 @@ class FeistyDBTests: XCTestCase {
 		XCTAssertFalse(replacementCalled)
 
 		// Setting the pragma replaces the hook; removing it afterward must not crash
-		db.setWALCommitHook { _, _ in SQLITE_OK }
+		db.setWALCommitHook { _, _, _ in SQLITE_OK }
 		autocheckpoint = try db.prepare(sql: "pragma wal_autocheckpoint=200;").front()
 		XCTAssertEqual(autocheckpoint, 200)
 		db.removeWALCommitHook()
+	}
+
+	func testWALCommitHookDoesNotRetainDatabase() throws {
+		let url = temporaryFileURL()
+		addTeardownBlock {
+			try? FileManager.default.removeItem(atPath: url.path + "-wal")
+			try? FileManager.default.removeItem(atPath: url.path + "-shm")
+		}
+
+		weak var weakDatabase: Database?
+		var commits = 0
+		do {
+			let db = try Database(url: url)
+			let _: String = try db.prepare(sql: "pragma journal_mode=wal;").front()
+			db.setWALCommitHook { db, schema, _ in
+				commits += 1
+				_ = try? db.walCheckpoint(schema: schema)
+				return SQLITE_OK
+			}
+			try db.execute(sql: "create table t1(a);")
+			weakDatabase = db
+		}
+		XCTAssertEqual(commits, 1)
+		XCTAssertNil(weakDatabase)
 	}
 
 	func testTransactionCommits() throws {
