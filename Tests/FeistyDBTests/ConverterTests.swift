@@ -25,6 +25,11 @@ extension ParameterBinder where T == Money {
 	}
 }
 
+private struct Payload: Codable, Equatable {
+	let name: String
+	let date: Date
+}
+
 private enum Status: String {
 	case active
 	case archived
@@ -57,6 +62,8 @@ final class ConverterTests: XCTestCase {
 		// Compile-time checks: fail to build if the types are not `Sendable`
 		let _: any Sendable = ColumnConverter<Date>.timeIntervalSince1970
 		let _: any Sendable = ParameterBinder<Date>.timeIntervalSince1970
+		let _: any Sendable = ColumnConverter<Payload>.json()
+		let _: any Sendable = ParameterBinder<Payload>.json()
 	}
 
 	// MARK: - Custom conversions
@@ -195,6 +202,49 @@ final class ConverterTests: XCTestCase {
 		XCTAssertEqual(value, .archived)
 
 		XCTAssertThrowsError(try db.prepare(sql: "select 'deleted';").front(using: ColumnConverter<Status>.rawValue))
+	}
+
+	// MARK: - JSON
+
+	func testJSON() throws {
+		let encoder = JSONEncoder()
+		encoder.dateEncodingStrategy = .iso8601
+		encoder.outputFormatting = .sortedKeys
+		let decoder = JSONDecoder()
+		decoder.dateDecodingStrategy = .iso8601
+
+		let db = try makeDatabase()
+		let payload = Payload(name: "Lu", date: date)
+		try insert(payload, using: .json(encoder: encoder), into: db)
+
+		let type: String = try db.prepare(sql: "select typeof(a) from t1;").front()
+		XCTAssertEqual(type, "text")
+		let stored: String = try db.prepare(sql: "select a from t1;").front()
+		XCTAssertEqual(stored, #"{"date":"2023-11-14T22:13:20Z","name":"Lu"}"#)
+		let name: String = try db.prepare(sql: "select json_extract(a, '$.name') from t1;").front()
+		XCTAssertEqual(name, "Lu")
+
+		let value: Payload? = try db.prepare(sql: "select a from t1;").front(using: .json(decoder: decoder))
+		XCTAssertEqual(value, payload)
+
+		// JSON stored as a BLOB can also be decoded
+		let blobValue: Payload? = try db.prepare(sql: "select cast(a as blob) from t1;").front(using: .json(decoder: decoder))
+		XCTAssertEqual(blobValue, payload)
+
+		// JSONB is stored by converting in SQL and read back by converting to text
+		try db.execute(sql: "create table t2(a);")
+		let insertJSONB = try db.prepare(sql: "insert into t2(a) values (jsonb(?));")
+		try insertJSONB.bind(value: payload, using: .json(encoder: encoder), toParameter: 1)
+		try insertJSONB.execute()
+		let jsonbType: String = try db.prepare(sql: "select typeof(a) from t2;").front()
+		XCTAssertEqual(jsonbType, "blob")
+		let jsonbValue: Payload? = try db.prepare(sql: "select json(a) from t2;").front(using: .json(decoder: decoder))
+		XCTAssertEqual(jsonbValue, payload)
+		XCTAssertThrowsError(try db.prepare(sql: "select a from t2;").front(using: ColumnConverter<Payload>.json(decoder: decoder)))
+
+		// The decoder's strategies are used
+		XCTAssertThrowsError(try db.prepare(sql: "select a from t1;").front(using: ColumnConverter<Payload>.json()))
+		XCTAssertThrowsError(try db.prepare(sql: "select 'not json';").front(using: ColumnConverter<Payload>.json(decoder: decoder)))
 	}
 
 	// MARK: - NULL handling

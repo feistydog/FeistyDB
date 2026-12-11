@@ -197,8 +197,8 @@ extension ParameterBindable where Self: Encodable {
 	public func bind(to stmt: SQLitePreparedStatement, parameter idx: Int32) throws {
 		let data = try JSONEncoder().encode(self)
 		try data.withUnsafeBytes {
-			guard sqlite3_bind_blob64(stmt, idx, $0.baseAddress, UInt64(data.count), SQLITE_TRANSIENT) == SQLITE_OK else {
-				throw SQLiteError("Error binding \(Self.self) to \(parameterDescription(stmt, idx))", takingDescriptionFromStatement: stmt)
+			guard sqlite3_bind_text64(stmt, idx, $0.baseAddress?.assumingMemoryBound(to: CChar.self), UInt64(data.count), SQLITE_TRANSIENT, UInt8(SQLITE_UTF8)) == SQLITE_OK else {
+				throw SQLiteError("Error binding JSON text to \(parameterDescription(stmt, idx))", takingDescriptionFromStatement: stmt)
 			}
 		}
 	}
