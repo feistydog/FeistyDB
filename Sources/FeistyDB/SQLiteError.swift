@@ -94,5 +94,5 @@ func parameterDescription(_ stmt: SQLitePreparedStatement, _ idx: Int32) -> Stri
 	guard let name = sqlite3_bind_parameter_name(stmt, idx) else {
 		return "parameter \(idx)"
 	}
-	return "parameter \(idx) (\(String(cString: name)))"
+	return "parameter \"\(String(cString: name))\" (\(idx))"
 }

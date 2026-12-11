@@ -259,9 +259,9 @@ class FeistyDBTests: XCTestCase {
 			}
 		}
 
-		XCTAssertEqual(message { try statement.bind(value: tooLong, toParameter: ":name") }, "Error binding String to parameter 1 (:name)")
+		XCTAssertEqual(message { try statement.bind(value: tooLong, toParameter: ":name") }, "Error binding String to parameter \":name\" (1)")
 		XCTAssertEqual(message { try statement.bind(value: tooLong, toParameter: 2) }, "Error binding String to parameter 2")
-		XCTAssertEqual(message { try statement.bind(value: tooLong, toParameter: 3) }, "Error binding String to parameter 3 (?3)")
+		XCTAssertEqual(message { try statement.bind(value: tooLong, toParameter: 3) }, "Error binding String to parameter \"?3\" (3)")
 		XCTAssertEqual(message { try statement.bind(value: tooLong, toParameter: 99) }, "Error binding String to parameter 99")
 	}
 
