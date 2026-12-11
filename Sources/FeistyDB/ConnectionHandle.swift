@@ -14,7 +14,7 @@ import CSQLite
 /// connection is closed after the database and all of its statements are deallocated.
 ///
 /// Statements don't hold a strong reference to their database, so a database isn't kept alive
-/// by the prepared statements it caches.
+/// by its prepared statements.
 final class ConnectionHandle {
 	/// The `sqlite3 *` database connection handle.
 	let db: SQLiteDatabaseConnection
