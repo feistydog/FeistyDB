@@ -240,6 +240,31 @@ class FeistyDBTests: XCTestCase {
 		XCTAssertEqual(try statement.front() as UInt, UInt.max)
 	}
 
+	func testParameterNamesInBindingErrors() throws {
+		let db = try Database()
+		// Parameter 1 is named, parameter 2 is anonymous, and parameter 3 is numbered
+		let statement = try db.prepare(sql: "SELECT :name, ?, ?3;")
+
+		// Strings longer than the length limit fail to bind with SQLITE_TOOBIG
+		_ = db.limit(ofParameter: .length, value: 10)
+		let tooLong = String(repeating: "x", count: 100)
+		func message(_ block: () throws -> Void) -> String? {
+			do {
+				try block()
+				return nil
+			} catch let error as SQLiteError {
+				return error.message
+			} catch {
+				return nil
+			}
+		}
+
+		XCTAssertEqual(message { try statement.bind(value: tooLong, toParameter: ":name") }, "Error binding String to parameter \":name\" (1)")
+		XCTAssertEqual(message { try statement.bind(value: tooLong, toParameter: 2) }, "Error binding String to parameter 2")
+		XCTAssertEqual(message { try statement.bind(value: tooLong, toParameter: 3) }, "Error binding String to parameter \"?3\" (3)")
+		XCTAssertEqual(message { try statement.bind(value: tooLong, toParameter: 99) }, "Error binding String to parameter 99")
+	}
+
 	func testBindNamedParameterCollections() throws {
 		let db = try Database()
 		try db.execute(sql: "create table t1(a, b);")

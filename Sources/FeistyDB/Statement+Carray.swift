@@ -43,7 +43,7 @@ extension Statement {
 		guard sqlite3_carray_bind(stmt, idx, mem.baseAddress, elementCount, CARRAY_INT32, {
 			$0?.deallocate()
 		}) == SQLITE_OK else {
-			throw SQLiteError("Error binding carray (CARRAY_INT32) to parameter \(idx)", takingDescriptionFromStatement: stmt)
+			throw SQLiteError("Error binding carray (CARRAY_INT32) to \(parameterDescription(stmt, idx))", takingDescriptionFromStatement: stmt)
 		}
 	}
 
@@ -106,7 +106,7 @@ extension Statement {
 		guard sqlite3_carray_bind(stmt, idx, mem.baseAddress, elementCount, CARRAY_INT64, {
 			$0?.deallocate()
 		}) == SQLITE_OK else {
-			throw SQLiteError("Error binding carray (CARRAY_INT64) to parameter \(idx)", takingDescriptionFromStatement: stmt)
+			throw SQLiteError("Error binding carray (CARRAY_INT64) to \(parameterDescription(stmt, idx))", takingDescriptionFromStatement: stmt)
 		}
 	}
 
@@ -169,7 +169,7 @@ extension Statement {
 		guard sqlite3_carray_bind(stmt, idx, mem.baseAddress, elementCount, CARRAY_DOUBLE, {
 			$0?.deallocate()
 		}) == SQLITE_OK else {
-			throw SQLiteError("Error binding carray (CARRAY_DOUBLE) to parameter \(idx)", takingDescriptionFromStatement: stmt)
+			throw SQLiteError("Error binding carray (CARRAY_DOUBLE) to \(parameterDescription(stmt, idx))", takingDescriptionFromStatement: stmt)
 		}
 	}
 
@@ -249,7 +249,7 @@ extension Statement {
 		guard sqlite3_carray_bind(stmt, idx, mem, elementCount, CARRAY_TEXT, {
 			$0?.deallocate()
 		}) == SQLITE_OK else {
-			throw SQLiteError("Error binding carray (CARRAY_TEXT) to parameter \(idx)", takingDescriptionFromStatement: stmt)
+			throw SQLiteError("Error binding carray (CARRAY_TEXT) to \(parameterDescription(stmt, idx))", takingDescriptionFromStatement: stmt)
 		}
 	}
 

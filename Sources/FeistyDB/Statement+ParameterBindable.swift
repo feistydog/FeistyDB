@@ -46,7 +46,7 @@ extension Statement {
 			try value.bind(to: stmt, parameter: idx)
 		} else {
 			guard sqlite3_bind_null(stmt, idx) == SQLITE_OK else {
-				throw SQLiteError("Error binding null to parameter \(idx)", takingDescriptionFromStatement: stmt)
+				throw SQLiteError("Error binding null to \(parameterDescription(stmt, idx))", takingDescriptionFromStatement: stmt)
 			}
 		}
 	}
@@ -82,7 +82,7 @@ extension Statement {
 			try value.bind(to: stmt, parameter: idx)
 		} else {
 			guard sqlite3_bind_null(stmt, idx) == SQLITE_OK else {
-				throw SQLiteError("Error binding null to parameter \(idx)", takingDescriptionFromStatement: stmt)
+				throw SQLiteError("Error binding null to \(parameterDescription(stmt, idx))", takingDescriptionFromStatement: stmt)
 			}
 		}
 	}
@@ -141,7 +141,7 @@ extension Statement {
 				try value.bind(to: stmt, parameter: index)
 			} else {
 				guard sqlite3_bind_null(stmt, index) == SQLITE_OK else {
-					throw SQLiteError("Error binding null to parameter \(index)", takingDescriptionFromStatement: stmt)
+					throw SQLiteError("Error binding null to \(parameterDescription(stmt, index))", takingDescriptionFromStatement: stmt)
 				}
 			}
 			index += 1
@@ -166,7 +166,7 @@ extension Statement {
 				try value.bind(to: stmt, parameter: index)
 			} else {
 				guard sqlite3_bind_null(stmt, index) == SQLITE_OK else {
-					throw SQLiteError("Error binding null to parameter \(index)", takingDescriptionFromStatement: stmt)
+					throw SQLiteError("Error binding null to \(parameterDescription(stmt, index))", takingDescriptionFromStatement: stmt)
 				}
 			}
 		}

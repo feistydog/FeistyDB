@@ -32,7 +32,7 @@ extension Statement {
 		}
 		let n = UInt64(length)
 		guard sqlite3_bind_zeroblob64(stmt, idx, n) == SQLITE_OK else {
-			throw SQLiteError("Error binding zeroblob of length \(n) to parameter \(idx)", takingDescriptionFromStatement: stmt)
+			throw SQLiteError("Error binding zeroblob of length \(n) to \(parameterDescription(stmt, idx))", takingDescriptionFromStatement: stmt)
 		}
 	}
 
@@ -56,7 +56,7 @@ extension Statement {
 		}
 		let n = UInt64(length)
 		guard sqlite3_bind_zeroblob64(stmt, idx, n) == SQLITE_OK else {
-			throw SQLiteError("Error binding zeroblob of length \(n) to parameter \(idx)", takingDescriptionFromStatement: stmt)
+			throw SQLiteError("Error binding zeroblob of length \(n) to \(parameterDescription(stmt, idx))", takingDescriptionFromStatement: stmt)
 		}
 	}
 }
