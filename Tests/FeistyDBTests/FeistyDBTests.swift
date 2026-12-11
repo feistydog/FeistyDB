@@ -707,6 +707,17 @@ class FeistyDBTests: XCTestCase {
 		XCTAssertEqual(a.a, b.a)
 		XCTAssertEqual(a.c, b.c)
 		XCTAssertEqual(a.d, b.d)
+
+		// JSON is stored as text so SQLite's JSON functions can read it
+		let type: String = try! db.prepare(sql: "select typeof(a) from t1;").front()
+		XCTAssertEqual(type, "text")
+		let d: String = try! db.prepare(sql: "select json_extract(a, '$.d') from t1;").front()
+		XCTAssertEqual(d, "Lu")
+
+		// JSON stored as a BLOB, as by earlier versions, can still be decoded
+		let c: TestStruct = try! db.prepare(sql: "select cast(a as blob) from t1;").front()
+		XCTAssertEqual(a.a, c.a)
+		XCTAssertEqual(a.d, c.d)
 	}
 
 	func testCustomCollation() {

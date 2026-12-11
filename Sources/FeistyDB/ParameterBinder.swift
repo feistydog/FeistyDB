@@ -86,3 +86,30 @@ extension ParameterBinder where T: RawRepresentable & SendableMetatype, T.RawVal
 		Self { $0.rawValue }
 	}
 }
+
+extension ParameterBinder where T: Encodable & SendableMetatype {
+	/// An `Encodable` value bound as JSON text encoded with `encoder`.
+	///
+	/// JSON is bound as TEXT because SQLite's JSON functions interpret a BLOB as JSONB,
+	/// and only accept a BLOB containing JSON text for backwards compatibility.
+	///
+	/// To store JSONB, SQLite's binary JSON format, convert in SQL with `jsonb()`
+	/// and read it back with `json()`:
+	///
+	/// ```sql
+	/// INSERT INTO t(doc) VALUES (jsonb(?));
+	/// SELECT json(doc) FROM t;
+	/// ```
+	///
+	/// - Parameter encoder: The encoder to use.
+	public static func json(encoder: JSONEncoder = JSONEncoder()) -> Self {
+		Self(raw: { value, stmt, idx in
+			let data = try encoder.encode(value)
+			try data.withUnsafeBytes {
+				guard sqlite3_bind_text64(stmt, idx, $0.baseAddress?.assumingMemoryBound(to: CChar.self), UInt64(data.count), SQLITE_TRANSIENT, UInt8(SQLITE_UTF8)) == SQLITE_OK else {
+					throw SQLiteError("Error binding JSON text to \(parameterDescription(stmt, idx))", takingDescriptionFromStatement: stmt)
+				}
+			}
+		})
+	}
+}

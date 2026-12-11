@@ -114,3 +114,15 @@ extension ColumnConverter where T: RawRepresentable & SendableMetatype, T.RawVal
 		}
 	}
 }
+
+extension ColumnConverter where T: Decodable & SendableMetatype {
+	/// A `Decodable` value stored as JSON text in a TEXT or BLOB, decoded with `decoder`.
+	///
+	/// JSONB, SQLite's binary JSON format, can't be decoded directly. Convert it to text
+	/// in SQL with `json()`, for example `SELECT json(doc) FROM t;`.
+	///
+	/// - Parameter decoder: The decoder to use.
+	public static func json(decoder: JSONDecoder = JSONDecoder()) -> Self {
+		Self { (data: Data) in try decoder.decode(T.self, from: data) }
+	}
+}
