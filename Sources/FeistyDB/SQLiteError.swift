@@ -89,7 +89,7 @@ extension SQLiteError: LocalizedError {
 /// - Parameter stmt: An `sqlite3_stmt *` object.
 /// - Parameter idx: The index of the SQL parameter.
 ///
-/// - Returns: A description of the SQL parameter, for example `parameter 2 (:name)`.
+/// - Returns: A description of the SQL parameter, for example `parameter ":name" (2)`.
 func parameterDescription(_ stmt: SQLitePreparedStatement, _ idx: Int32) -> String {
 	guard let name = sqlite3_bind_parameter_name(stmt, idx) else {
 		return "parameter \(idx)"
