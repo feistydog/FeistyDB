@@ -81,3 +81,18 @@ extension SQLiteError: LocalizedError {
 		return details
 	}
 }
+
+/// Returns a description of an SQL parameter for use in error messages.
+///
+/// The description includes the parameter's name, such as `:name` or `?3`, if it has one.
+///
+/// - Parameter stmt: An `sqlite3_stmt *` object.
+/// - Parameter idx: The index of the SQL parameter.
+///
+/// - Returns: A description of the SQL parameter, for example `parameter 2 (:name)`.
+func parameterDescription(_ stmt: SQLitePreparedStatement, _ idx: Int32) -> String {
+	guard let name = sqlite3_bind_parameter_name(stmt, idx) else {
+		return "parameter \(idx)"
+	}
+	return "parameter \(idx) (\(String(cString: name)))"
+}

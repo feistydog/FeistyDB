@@ -44,7 +44,7 @@ extension String: ParameterBindable {
 	public func bind(to stmt: SQLitePreparedStatement, parameter idx: Int32) throws {
 		// Pass an explicit length so embedded null characters are preserved
 		guard sqlite3_bind_text64(stmt, idx, self, UInt64(self.utf8.count), SQLITE_TRANSIENT, UInt8(SQLITE_UTF8)) == SQLITE_OK else {
-			throw SQLiteError("Error binding String to parameter \(idx)", takingDescriptionFromStatement: stmt)
+			throw SQLiteError("Error binding String to \(parameterDescription(stmt, idx))", takingDescriptionFromStatement: stmt)
 		}
 	}
 }
@@ -54,12 +54,12 @@ extension Data: ParameterBindable {
 		if count > 0 {
 			try self.withUnsafeBytes {
 				guard sqlite3_bind_blob64(stmt, idx, $0.baseAddress, UInt64(self.count), SQLITE_TRANSIENT) == SQLITE_OK else {
-					throw SQLiteError("Error binding Data to parameter \(idx)", takingDescriptionFromStatement: stmt)
+					throw SQLiteError("Error binding Data to \(parameterDescription(stmt, idx))", takingDescriptionFromStatement: stmt)
 				}
 			}
 		} else {
 			guard sqlite3_bind_zeroblob(stmt, idx, 0) == SQLITE_OK else {
-				throw SQLiteError("Error binding Data to parameter \(idx)", takingDescriptionFromStatement: stmt)
+				throw SQLiteError("Error binding Data to \(parameterDescription(stmt, idx))", takingDescriptionFromStatement: stmt)
 			}
 		}
 	}
@@ -68,7 +68,7 @@ extension Data: ParameterBindable {
 extension Int: ParameterBindable {
 	public func bind(to stmt: SQLitePreparedStatement, parameter idx: Int32) throws {
 		guard sqlite3_bind_int64(stmt, idx, Int64(self)) == SQLITE_OK else {
-			throw SQLiteError("Error binding Int to parameter \(idx)", takingDescriptionFromStatement: stmt)
+			throw SQLiteError("Error binding Int to \(parameterDescription(stmt, idx))", takingDescriptionFromStatement: stmt)
 		}
 	}
 }
@@ -76,7 +76,7 @@ extension Int: ParameterBindable {
 extension UInt: ParameterBindable {
 	public func bind(to stmt: SQLitePreparedStatement, parameter idx: Int32) throws {
 		guard sqlite3_bind_int64(stmt, idx, Int64(Int(bitPattern: self))) == SQLITE_OK else {
-			throw SQLiteError("Error binding UInt to parameter \(idx)", takingDescriptionFromStatement: stmt)
+			throw SQLiteError("Error binding UInt to \(parameterDescription(stmt, idx))", takingDescriptionFromStatement: stmt)
 		}
 	}
 }
@@ -84,7 +84,7 @@ extension UInt: ParameterBindable {
 extension Int8: ParameterBindable {
 	public func bind(to stmt: SQLitePreparedStatement, parameter idx: Int32) throws {
 		guard sqlite3_bind_int64(stmt, idx, Int64(self)) == SQLITE_OK else {
-			throw SQLiteError("Error binding Int8 to parameter \(idx)", takingDescriptionFromStatement: stmt)
+			throw SQLiteError("Error binding Int8 to \(parameterDescription(stmt, idx))", takingDescriptionFromStatement: stmt)
 		}
 	}
 }
@@ -92,7 +92,7 @@ extension Int8: ParameterBindable {
 extension UInt8: ParameterBindable {
 	public func bind(to stmt: SQLitePreparedStatement, parameter idx: Int32) throws {
 		guard sqlite3_bind_int64(stmt, idx, Int64(self)) == SQLITE_OK else {
-			throw SQLiteError("Error binding UInt8 to parameter \(idx)", takingDescriptionFromStatement: stmt)
+			throw SQLiteError("Error binding UInt8 to \(parameterDescription(stmt, idx))", takingDescriptionFromStatement: stmt)
 		}
 	}
 }
@@ -100,7 +100,7 @@ extension UInt8: ParameterBindable {
 extension Int16: ParameterBindable {
 	public func bind(to stmt: SQLitePreparedStatement, parameter idx: Int32) throws {
 		guard sqlite3_bind_int64(stmt, idx, Int64(self)) == SQLITE_OK else {
-			throw SQLiteError("Error binding Int16 to parameter \(idx)", takingDescriptionFromStatement: stmt)
+			throw SQLiteError("Error binding Int16 to \(parameterDescription(stmt, idx))", takingDescriptionFromStatement: stmt)
 		}
 	}
 }
@@ -108,7 +108,7 @@ extension Int16: ParameterBindable {
 extension UInt16: ParameterBindable {
 	public func bind(to stmt: SQLitePreparedStatement, parameter idx: Int32) throws {
 		guard sqlite3_bind_int64(stmt, idx, Int64(self)) == SQLITE_OK else {
-			throw SQLiteError("Error binding UInt16 to parameter \(idx)", takingDescriptionFromStatement: stmt)
+			throw SQLiteError("Error binding UInt16 to \(parameterDescription(stmt, idx))", takingDescriptionFromStatement: stmt)
 		}
 	}
 }
@@ -116,7 +116,7 @@ extension UInt16: ParameterBindable {
 extension Int32: ParameterBindable {
 	public func bind(to stmt: SQLitePreparedStatement, parameter idx: Int32) throws {
 		guard sqlite3_bind_int64(stmt, idx, Int64(self)) == SQLITE_OK else {
-			throw SQLiteError("Error binding Int32 to parameter \(idx)", takingDescriptionFromStatement: stmt)
+			throw SQLiteError("Error binding Int32 to \(parameterDescription(stmt, idx))", takingDescriptionFromStatement: stmt)
 		}
 	}
 }
@@ -124,7 +124,7 @@ extension Int32: ParameterBindable {
 extension UInt32: ParameterBindable {
 	public func bind(to stmt: SQLitePreparedStatement, parameter idx: Int32) throws {
 		guard sqlite3_bind_int64(stmt, idx, Int64(self)) == SQLITE_OK else {
-			throw SQLiteError("Error binding UInt32 to parameter \(idx)", takingDescriptionFromStatement: stmt)
+			throw SQLiteError("Error binding UInt32 to \(parameterDescription(stmt, idx))", takingDescriptionFromStatement: stmt)
 		}
 	}
 }
@@ -132,7 +132,7 @@ extension UInt32: ParameterBindable {
 extension Int64: ParameterBindable {
 	public func bind(to stmt: SQLitePreparedStatement, parameter idx: Int32) throws {
 		guard sqlite3_bind_int64(stmt, idx, self) == SQLITE_OK else {
-			throw SQLiteError("Error binding Int64 to parameter \(idx)", takingDescriptionFromStatement: stmt)
+			throw SQLiteError("Error binding Int64 to \(parameterDescription(stmt, idx))", takingDescriptionFromStatement: stmt)
 		}
 	}
 }
@@ -140,7 +140,7 @@ extension Int64: ParameterBindable {
 extension UInt64: ParameterBindable {
 	public func bind(to stmt: SQLitePreparedStatement, parameter idx: Int32) throws {
 		guard sqlite3_bind_int64(stmt, idx, Int64(bitPattern: self)) == SQLITE_OK else {
-			throw SQLiteError("Error binding UInt64 to parameter \(idx)", takingDescriptionFromStatement: stmt)
+			throw SQLiteError("Error binding UInt64 to \(parameterDescription(stmt, idx))", takingDescriptionFromStatement: stmt)
 		}
 	}
 }
@@ -148,7 +148,7 @@ extension UInt64: ParameterBindable {
 extension Float: ParameterBindable {
 	public func bind(to stmt: SQLitePreparedStatement, parameter idx: Int32) throws {
 		guard sqlite3_bind_double(stmt, idx, Double(self)) == SQLITE_OK else {
-			throw SQLiteError("Error binding Float to parameter \(idx)", takingDescriptionFromStatement: stmt)
+			throw SQLiteError("Error binding Float to \(parameterDescription(stmt, idx))", takingDescriptionFromStatement: stmt)
 		}
 	}
 }
@@ -156,7 +156,7 @@ extension Float: ParameterBindable {
 extension Double: ParameterBindable {
 	public func bind(to stmt: SQLitePreparedStatement, parameter idx: Int32) throws {
 		guard sqlite3_bind_double(stmt, idx, self) == SQLITE_OK else {
-			throw SQLiteError("Error binding Double to parameter \(idx)", takingDescriptionFromStatement: stmt)
+			throw SQLiteError("Error binding Double to \(parameterDescription(stmt, idx))", takingDescriptionFromStatement: stmt)
 		}
 	}
 }
@@ -164,7 +164,7 @@ extension Double: ParameterBindable {
 extension Bool: ParameterBindable {
 	public func bind(to stmt: SQLitePreparedStatement, parameter idx: Int32) throws {
 		guard sqlite3_bind_int64(stmt, idx, self ? 1 : 0) == SQLITE_OK else {
-			throw SQLiteError("Error binding Bool to parameter \(idx)", takingDescriptionFromStatement: stmt)
+			throw SQLiteError("Error binding Bool to \(parameterDescription(stmt, idx))", takingDescriptionFromStatement: stmt)
 		}
 	}
 }
@@ -172,7 +172,7 @@ extension Bool: ParameterBindable {
 extension UUID: ParameterBindable {
 	public func bind(to stmt: SQLitePreparedStatement, parameter idx: Int32) throws {
 		guard sqlite3_bind_text(stmt, idx, self.uuidString.lowercased(), -1, SQLITE_TRANSIENT) == SQLITE_OK else {
-			throw SQLiteError("Error binding UUID to parameter \(idx)", takingDescriptionFromStatement: stmt)
+			throw SQLiteError("Error binding UUID to \(parameterDescription(stmt, idx))", takingDescriptionFromStatement: stmt)
 		}
 	}
 }
@@ -180,7 +180,7 @@ extension UUID: ParameterBindable {
 extension URL: ParameterBindable {
 	public func bind(to stmt: SQLitePreparedStatement, parameter idx: Int32) throws {
 		guard sqlite3_bind_text(stmt, idx, self.absoluteString, -1, SQLITE_TRANSIENT) == SQLITE_OK else {
-			throw SQLiteError("Error binding URL to parameter \(idx)", takingDescriptionFromStatement: stmt)
+			throw SQLiteError("Error binding URL to \(parameterDescription(stmt, idx))", takingDescriptionFromStatement: stmt)
 		}
 	}
 }
@@ -188,7 +188,7 @@ extension URL: ParameterBindable {
 extension Date: ParameterBindable {
 	public func bind(to stmt: SQLitePreparedStatement, parameter idx: Int32) throws {
 		guard sqlite3_bind_double(stmt, idx, timeIntervalSinceReferenceDate) == SQLITE_OK else {
-			throw SQLiteError("Error binding Date to parameter \(idx)", takingDescriptionFromStatement: stmt)
+			throw SQLiteError("Error binding Date to \(parameterDescription(stmt, idx))", takingDescriptionFromStatement: stmt)
 		}
 	}
 }
@@ -198,7 +198,7 @@ extension ParameterBindable where Self: Encodable {
 		let data = try JSONEncoder().encode(self)
 		try data.withUnsafeBytes {
 			guard sqlite3_bind_blob64(stmt, idx, $0.baseAddress, UInt64(data.count), SQLITE_TRANSIENT) == SQLITE_OK else {
-				throw SQLiteError("Error binding \(Self.self) to parameter \(idx)", takingDescriptionFromStatement: stmt)
+				throw SQLiteError("Error binding \(Self.self) to \(parameterDescription(stmt, idx))", takingDescriptionFromStatement: stmt)
 			}
 		}
 	}
