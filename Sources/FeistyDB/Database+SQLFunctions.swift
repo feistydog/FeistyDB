@@ -125,6 +125,9 @@ extension Database {
 	/// - Parameter flags: Flags affecting the function's use by SQLite.
 	/// - Parameter block: A closure that returns the result of applying the function to the supplied arguments.
 	///
+	/// - Important: SQLite keeps the function until it is removed or the database connection is closed,
+	///   so capturing the database strongly creates a reference cycle.
+	///
 	/// - Throws: An error if the SQL scalar function could not be added.
 	///
 	/// - SeeAlso: [Create Or Redefine SQL Functions](https://sqlite.org/c3ref/create_function.html).
@@ -186,7 +189,10 @@ extension Database {
 	/// - Parameter name: The name of the aggregate function.
 	/// - Parameter arity: The number of arguments the function accepts.
 	/// - Parameter flags: Flags affecting the function's use by SQLite.
-	/// - Parameter aggregateFunction: An object defining the aggregate function.
+	/// - Parameter function: An object defining the aggregate function.
+	///
+	/// - Important: SQLite keeps the function until it is removed or the database connection is closed,
+	///   so a function holding a strong reference to the database creates a reference cycle.
 	///
 	/// - Throws: An error if the SQL aggregate function cannot be added.
 	///
@@ -275,7 +281,10 @@ extension Database {
 	/// - Parameter name: The name of the aggregate window function.
 	/// - Parameter arity: The number of arguments the function accepts.
 	/// - Parameter flags: Flags affecting the function's use by SQLite.
-	/// - Parameter aggregateWindowFunction: An object defining the aggregate window function.
+	/// - Parameter function: An object defining the aggregate window function.
+	///
+	/// - Important: SQLite keeps the function until it is removed or the database connection is closed,
+	///   so a function holding a strong reference to the database creates a reference cycle.
 	///
 	/// - Throws: An error if the SQL aggregate window function cannot be added.
 	///

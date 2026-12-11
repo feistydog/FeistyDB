@@ -28,13 +28,13 @@ extension Database {
 	/// - Note: Checkpoints are only valid for databases using write-ahead logging (WAL) mode.
 	///
 	/// - Parameter type: The type of checkpoint to perform.
-	/// - Parameter database: The name of the database to checkpoint, or `nil` to checkpoint all attached databases.
+	/// - Parameter schema: The name of the database to checkpoint, such as `main`, or `nil` to checkpoint all attached databases.
 	///
 	/// - Throws: An error if the checkpoint failed or if the database is not in WAL mode.
 	///
 	/// - SeeAlso: [Checkpoint a database](https://www.sqlite.org/c3ref/wal_checkpoint_v2.html).
 	/// - SeeAlso: [PRAGMA wal_checkpoint](https://www.sqlite.org/pragma.html#pragma_wal_checkpoint).
-	public func walCheckpoint(type: WALCheckpointType = .passive, database: String? = nil) throws {
+	public func walCheckpoint(type: WALCheckpointType = .passive, schema: String? = nil) throws {
 		let mode: Int32
 		switch type {
 		case .passive:		mode = SQLITE_CHECKPOINT_PASSIVE
@@ -43,7 +43,7 @@ extension Database {
 		case .truncate:		mode = SQLITE_CHECKPOINT_TRUNCATE
 		}
 
-		guard sqlite3_wal_checkpoint_v2(db, database, mode, nil, nil) == SQLITE_OK else {
+		guard sqlite3_wal_checkpoint_v2(db, schema, mode, nil, nil) == SQLITE_OK else {
 			throw SQLiteError("Error performing WAL checkpoint", takingDescriptionFromDatabase: db)
 		}
 	}
