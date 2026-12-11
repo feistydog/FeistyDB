@@ -56,8 +56,11 @@ public typealias SQLitePreparedStatement = OpaquePointer
 /// It is generally preferred to use the block-based method because any errors may be explicitly handled instead of
 /// silently discarded.
 public final class Statement {
-	/// The owning database.
-	public let database: Database
+	/// The owning database connection, or `nil` if it has been deallocated.
+	public private(set) weak var database: Database?
+
+	/// The database connection handle, kept open while the statement exists.
+	let connection: ConnectionHandle
 
 	/// The underlying `sqlite3_stmt *` object.
 	let stmt: SQLitePreparedStatement
@@ -70,6 +73,7 @@ public final class Statement {
 	/// - Throws: An error if `sql` could not be compiled.
 	init(database: Database, sql: String) throws {
 		self.database = database
+		self.connection = database.connection
 
 		var stmt: SQLitePreparedStatement? = nil
 		guard sqlite3_prepare_v2(database.db, sql, -1, &stmt, nil) == SQLITE_OK else {
@@ -80,7 +84,8 @@ public final class Statement {
 	}
 
 	deinit {
-		sqlite3_finalize(stmt)
+		// The connection is released after the statement is finalized
+		_ = sqlite3_finalize(stmt)
 	}
 
 	/// `true` if this statement makes no direct changes to the database, `false` otherwise.

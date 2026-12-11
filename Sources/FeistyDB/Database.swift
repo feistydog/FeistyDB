@@ -17,7 +17,7 @@ let SQLITE_TRANSIENT = unsafeBitCast(-1, to: sqlite3_destructor_type.self)
 /// - SeeAlso: [SQLite Database Connection Handle](https://sqlite.org/c3ref/sqlite3.html).
 public typealias SQLiteDatabaseConnection = OpaquePointer
 
-/// An [SQLite](https://sqlite.org) database.
+/// A connection to an [SQLite](https://sqlite.org) database.
 ///
 /// A database supports SQL statement execution, transactions and savepoints, custom collation sequences, and custom SQL functions.
 ///
@@ -29,8 +29,13 @@ public typealias SQLiteDatabaseConnection = OpaquePointer
 /// print("t1 has \(rowCount) rows")
 /// ```
 public final class Database {
-	/// The underlying `sqlite3 *` database.
-	let db: SQLiteDatabaseConnection
+	/// The database connection.
+	let connection: ConnectionHandle
+
+	/// The `sqlite3 *` database connection handle.
+	var db: SQLiteDatabaseConnection {
+		connection.db
+	}
 
 	/// The database's custom busy handler.
 	var busyHandler: HookContext<BusyHandler>?
@@ -55,12 +60,12 @@ public final class Database {
 	/// Prepared statements.
 	var preparedStatements = [AnyHashable: Statement]()
 
-	/// Creates a temporary database.
+	/// Creates a connection to a temporary database.
 	///
 	/// - Parameter inMemory: Whether the temporary database should be created in-memory or on-disk.
 	///
 	/// - Throws: An error if the database could not be created.
-	public init(inMemory: Bool = true) throws {
+	public convenience init(inMemory: Bool = true) throws {
 		var db: SQLiteDatabaseConnection?
 		let path = inMemory ? ":memory:" : ""
 		let result = sqlite3_open_v2(path, &db, SQLITE_OPEN_READWRITE | SQLITE_OPEN_CREATE, nil)
@@ -69,15 +74,15 @@ public final class Database {
 			throw SQLiteError("Error creating temporary database", code: result)
 		}
 
-		self.db = db!
+		self.init(rawSQLiteDatabase: db!)
 	}
 
-	/// Creates a read-only database from a file.
+	/// Creates a connection to a read-only database.
 	///
 	/// - Parameter url: The location of the SQLite database.
 	///
 	/// - Throws: An error if the database could not be opened.
-	public init(readingFrom url: URL) throws {
+	public convenience init(readingFrom url: URL) throws {
 		var db: SQLiteDatabaseConnection?
 		try url.withUnsafeFileSystemRepresentation { path in
 			let result = sqlite3_open_v2(path, &db, SQLITE_OPEN_READONLY, nil)
@@ -87,16 +92,16 @@ public final class Database {
 			}
 		}
 
-		self.db = db!
+		self.init(rawSQLiteDatabase: db!)
 	}
 
-	/// Creates a read-write database from a file.
+	/// Creates a connection to a read-write database.
 	///
 	/// - Parameter url: The location of the SQLite database.
 	/// - Parameter create: Whether to create the database if it does not exist.
 	///
 	/// - Throws: An error if the database could not be opened.
-	public init(url: URL, create: Bool = true) throws {
+	public convenience init(url: URL, create: Bool = true) throws {
 		var db: SQLiteDatabaseConnection?
 		try url.withUnsafeFileSystemRepresentation { path in
 			var flags = SQLITE_OPEN_READWRITE
@@ -111,22 +116,44 @@ public final class Database {
 			}
 		}
 
-		self.db = db!
+		self.init(rawSQLiteDatabase: db!)
 	}
 
-	/// Creates a database from an existing `sqlite3 *` database connection handle.
+	/// Creates a connection to a database from an existing `sqlite3 *` database connection handle.
+	///
+	/// This is the designated initializer, which every other initializer calls after opening a connection.
 	///
 	/// - Attention: The database takes ownership of `db`. The result of further use of `db` is undefined.
 	///
 	/// - Parameter db: An `sqlite3 *` database connection handle.
 	public init(rawSQLiteDatabase db: SQLiteDatabaseConnection) {
-		self.db = db
+		self.connection = ConnectionHandle(db)
 	}
 
 	deinit {
 		preparedStatements.removeAll()
-		sqlite3_close(db)
-		// Hook contexts stored in properties are released after the connection is closed
+		// Statements keep the connection open after the database is deallocated.
+		// Hook contexts stored in properties are released with the database, so unregister them.
+		if busyHandler != nil {
+			_ = sqlite3_busy_handler(db, nil, nil)
+		}
+		if commitHook != nil {
+			_ = sqlite3_commit_hook(db, nil, nil)
+		}
+		if rollbackHook != nil {
+			_ = sqlite3_rollback_hook(db, nil, nil)
+		}
+		if updateHook != nil {
+			_ = sqlite3_update_hook(db, nil, nil)
+		}
+		if walCommitHook != nil {
+			_ = sqlite3_wal_hook(db, nil, nil)
+		}
+#if ENABLE_PREUPDATE_HOOK
+		if preUpdateHook != nil {
+			_ = sqlite3_preupdate_hook(db, nil, nil)
+		}
+#endif
 	}
 
 	/// `true` if this database is read only, `false` otherwise.

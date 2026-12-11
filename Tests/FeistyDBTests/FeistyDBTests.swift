@@ -128,6 +128,39 @@ class FeistyDBTests: XCTestCase {
 		}
 	}
 
+	func testDatabaseWithPreparedStatementsIsDeallocated() throws {
+		weak var weakDatabase: Database?
+		do {
+			let db = try Database()
+			try db.prepareStatement(sql: "select 1;", forKey: "one")
+			weakDatabase = db
+		}
+		XCTAssertNil(weakDatabase)
+	}
+
+	func testStatementOutlivesDatabase() throws {
+		var updates = 0
+		let insert: Statement
+		let select: Statement
+		do {
+			let db = try Database()
+			try db.execute(sql: "create table t1(a);")
+			db.setUpdateHook { _, _, _, _ in updates += 1 }
+			insert = try db.prepare(sql: "insert into t1(a) values (1);")
+			select = try db.prepare(sql: "select count(*) from t1;")
+			XCTAssertTrue(insert.database === db)
+		}
+
+		// The connection remains open while statements exist
+		XCTAssertNil(insert.database)
+		try insert.execute()
+		let count: Int = try select.front()
+		XCTAssertEqual(count, 1)
+
+		// Hooks are unregistered when the database is deallocated
+		XCTAssertEqual(updates, 0)
+	}
+
 	func testBatchWithSQLNull() throws {
 		let db = try Database()
 		var rows = [[String: String?]]()
