@@ -224,9 +224,13 @@ extension DatabaseSerializable where Self: NSObject & NSSecureCoding {
 extension NSNumber: DatabaseSerializable {
 	public func serialized() -> DatabaseValue {
 		switch CFNumberGetType(self as CFNumber) {
-		case .sInt8Type, .sInt16Type, .sInt32Type, .charType, .shortType, .intType,
-		     .sInt64Type, .longType, .longLongType, .cfIndexType, .nsIntegerType:
-			return .integer(self.int64Value)
+		case .sInt8Type, .sInt16Type, .sInt32Type, .sInt64Type,
+		     .charType, .shortType, .intType, .longType, .longLongType,
+		     .cfIndexType, .nsIntegerType:
+			guard let i = Int64(exactly: self) else {
+				return .float(self.doubleValue)
+			}
+			return .integer(i)
 		case .float32Type, .float64Type, .floatType, .doubleType, .cgFloatType:
 			return .float(self.doubleValue)
 		@unknown default:
