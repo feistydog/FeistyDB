@@ -32,7 +32,13 @@ extension Database {
 
 	/// Sets the hook called when a database transaction is committed.
 	///
-	/// - Parameter commitHook: A closure called when a transaction is committed.
+	/// - Parameter block: A closure called when a transaction is committed.
+	///
+	/// - Important: The hook must not modify the database connection, for example by preparing or
+	///   executing statements. The hook is retained by the database, so capturing the database
+	///   strongly creates a reference cycle.
+	///
+	/// - SeeAlso: [Commit And Rollback Notification Callbacks](https://sqlite.org/c3ref/commit_hook.html).
 	public func setCommitHook(_ block: @escaping CommitHook) {
 		let context = HookContext(block)
 		_ = sqlite3_commit_hook(db, { context in
@@ -54,7 +60,13 @@ extension Database {
 
 	/// Sets the hook called when a database transaction is rolled back.
 	///
-	/// - Parameter rollbackHook: A closure called when a transaction is rolled back.
+	/// - Parameter block: A closure called when a transaction is rolled back.
+	///
+	/// - Important: The hook must not modify the database connection, for example by preparing or
+	///   executing statements. The hook is retained by the database, so capturing the database
+	///   strongly creates a reference cycle.
+	///
+	/// - SeeAlso: [Commit And Rollback Notification Callbacks](https://sqlite.org/c3ref/commit_hook.html).
 	public func setRollbackHook(_ block: @escaping RollbackHook) {
 		let context = HookContext(block)
 		_ = sqlite3_rollback_hook(db, { context in
@@ -73,26 +85,33 @@ extension Database {
 extension Database {
 	/// A hook called when a database transaction is committed in write-ahead log mode.
 	///
-	/// - Parameter databaseName: The name of the database that was written to.
+	/// The hook is called after the commit completes and may use the database, for example
+	/// to run a checkpoint.
+	///
+	/// - Parameter database: The database connection that committed the transaction.
+	/// - Parameter schema: The name of the database that was written to, such as `main`.
 	/// - Parameter pageCount: The number of pages in the write-ahead log file.
 	///
 	/// - Returns: Normally `SQLITE_OK`.
 	///
 	/// - SeeAlso: [Write-Ahead Log Commit Hook](https://www.sqlite.org/c3ref/wal_hook.html).
-	public typealias WALCommitHook = (_ databaseName: String, _ pageCount: Int) -> Int32
+	public typealias WALCommitHook = (_ database: Database, _ schema: String, _ pageCount: Int) -> Int32
 
 	/// Sets the hook called when a database transaction is committed in write-ahead log mode.
 	///
 	/// Setting a write-ahead log commit hook disables SQLite's automatic checkpoints. To preserve the default behavior,
-	/// call ``walCheckpoint(type:database:)`` from the hook directly:
+	/// call ``walCheckpoint(type:schema:)`` from the hook directly:
 	/// ```swift
-	/// db.setWALCommitHook { [unowned db] name, pageCount in
+	/// db.setWALCommitHook { database, schema, pageCount in
 	/// 	if pageCount >= 1_000 {
-	/// 		try? db.walCheckpoint(database: name)
+	/// 		try? database.walCheckpoint(schema: schema)
 	/// 	}
 	/// 	return SQLITE_OK
 	/// }
 	/// ```
+	///
+	/// The hook receives the database as a parameter, so it doesn't need to capture it.
+	/// Capturing the database strongly would create a reference cycle.
 	///
 	/// - Parameter block: A closure called when a transaction is committed.
 	///
@@ -101,13 +120,18 @@ extension Database {
 	///
 	/// - SeeAlso: [Configure an auto-checkpoint](https://www.sqlite.org/c3ref/wal_autocheckpoint.html).
 	public func setWALCommitHook(_ block: @escaping WALCommitHook) {
-		let context = HookContext(block)
-		// The returned context may belong to SQLite's automatic checkpointing
-		_ = sqlite3_wal_hook(db, { context, db, db_name, pageCount in
-			let context = Unmanaged<HookContext<WALCommitHook>>.fromOpaque(context.unsafelyUnwrapped).takeUnretainedValue()
-			return context.block(String(cString: db_name.unsafelyUnwrapped), Int(pageCount))
-		}, Unmanaged.passUnretained(context).toOpaque())
-		walCommitHook = context
+		walCommitHook = HookContext(block)
+		// The database is passed unretained as the context so the hook can receive it.
+		// The hook is unregistered before the database is deallocated.
+		// The returned context may belong to SQLite's automatic checkpointing.
+		_ = sqlite3_wal_hook(db, { context, _, db_name, pageCount in
+			let database = Unmanaged<Database>.fromOpaque(context.unsafelyUnwrapped).takeUnretainedValue()
+			guard let walCommitHook = database.walCommitHook else {
+				return SQLITE_OK
+			}
+			let schema = String(cString: db_name.unsafelyUnwrapped)
+			return walCommitHook.block(database, schema, Int(pageCount))
+		}, Unmanaged.passUnretained(self).toOpaque())
 	}
 
 	/// Removes the write-ahead log commit hook.
@@ -134,27 +158,33 @@ extension Database {
 	/// A hook called when a row is inserted, deleted, or updated in a rowid table.
 	///
 	/// - Parameter change: The type of change triggering the hook.
-	/// - Parameter database: The name of the database containing the affected row.
+	/// - Parameter schema: The name of the database containing the affected row, such as `main`.
 	/// - Parameter table: The name of the table containing the affected row.
 	/// - Parameter rowid: The `rowid` of the affected row.
 	///
 	/// - SeeAlso: [Commit And Rollback Notification Callbacks](https://www.sqlite.org/c3ref/commit_hook.html).
 	/// - SeeAlso: [Rowid Tables](https://www.sqlite.org/rowidtable.html).
-	public typealias UpdateHook = (_ change: RowChangeType, _ database: String, _ table: String, _ rowid: Int64) -> Void
+	public typealias UpdateHook = (_ change: RowChangeType, _ schema: String, _ table: String, _ rowid: Int64) -> Void
 
 	/// Sets the hook called when a row is inserted, deleted, or updated in a rowid table.
 	///
-	/// - Parameter updateHook: A closure called when a row is inserted, deleted, or updated.
+	/// - Parameter block: A closure called when a row is inserted, deleted, or updated.
+	///
+	/// - Important: The hook must not modify the database connection, for example by preparing or
+	///   executing statements. The hook is retained by the database, so capturing the database
+	///   strongly creates a reference cycle.
+	///
+	/// - SeeAlso: [Data Change Notification Callbacks](https://sqlite.org/c3ref/update_hook.html).
 	public func setUpdateHook(_ block: @escaping UpdateHook) {
 		let context = HookContext(block)
 		_ = sqlite3_update_hook(db, { context, op, db_name, table_name, rowid in
 			let context = Unmanaged<HookContext<UpdateHook>>.fromOpaque(context.unsafelyUnwrapped).takeUnretainedValue()
 
 			let changeType = RowChangeType(op)
-			let database = String(cString: db_name.unsafelyUnwrapped)
+			let schema = String(cString: db_name.unsafelyUnwrapped)
 			let table = String(cString: table_name.unsafelyUnwrapped)
 
-			context.block(changeType, database, table, rowid)
+			context.block(changeType, schema, table, rowid)
 		}, Unmanaged.passUnretained(context).toOpaque())
 		updateHook = context
 	}
@@ -192,7 +222,11 @@ extension Database {
 
 	/// Sets a callback that may be invoked when an attempt is made to access a locked database table.
 	///
-	/// - Parameter busyHandler: A closure called when an attempt is made to access a locked database table.
+	/// - Parameter block: A closure called when an attempt is made to access a locked database table.
+	///
+	/// - Important: The handler must not modify the database connection, for example by preparing or
+	///   executing statements. The handler is retained by the database, so capturing the database
+	///   strongly creates a reference cycle.
 	///
 	/// - Throws: An error if the busy handler could not be set.
 	public func setBusyHandler(_ block: @escaping BusyHandler) throws {
@@ -260,8 +294,8 @@ extension Database {
 
 		/// The type of pre-update change.
 		public let changeType: ChangeType
-		/// The name of the database being changed.
-		public let database: String
+		/// The name of the database being changed, such as `main`.
+		public let schema: String
 		/// The name of the table being changed.
 		public let table: String
 
@@ -339,6 +373,9 @@ extension Database {
 	///
 	/// - Parameter block: A closure called before a row is inserted, deleted, or updated.
 	///
+	/// - Important: The hook is retained by the database, so capturing the database strongly
+	///   creates a reference cycle.
+	///
 	/// - SeeAlso: [The pre-update hook](https://sqlite.org/c3ref/preupdate_count.html).
 	public func setPreUpdateHook(_ block: @escaping PreUpdateHook) {
 		let context = HookContext(block)
@@ -346,10 +383,10 @@ extension Database {
 			let context = Unmanaged<HookContext<PreUpdateHook>>.fromOpaque(context.unsafelyUnwrapped).takeUnretainedValue()
 
 			let changeType = Database.PreUpdateChange.ChangeType(op, old_rowid, new_rowid)
-			let database = String(cString: db_name.unsafelyUnwrapped)
+			let schema = String(cString: db_name.unsafelyUnwrapped)
 			let table = String(cString: table_name.unsafelyUnwrapped)
 
-			let update = PreUpdateChange(db: db.unsafelyUnwrapped, changeType: changeType, database: database, table: table)
+			let update = PreUpdateChange(db: db.unsafelyUnwrapped, changeType: changeType, schema: schema, table: table)
 			context.block(update)
 		}, Unmanaged.passUnretained(context).toOpaque())
 		preUpdateHook = context

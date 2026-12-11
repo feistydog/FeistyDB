@@ -131,6 +131,11 @@ public final class Database {
 	}
 
 	deinit {
+		// The write-ahead log commit hook receives the database, so unregister it before
+		// releasing cached statements because finalizing an unfinished statement can commit
+		if walCommitHook != nil {
+			_ = sqlite3_wal_hook(db, nil, nil)
+		}
 		preparedStatements.removeAll()
 		// Statements keep the connection open after the database is deallocated.
 		// Hook contexts stored in properties are released with the database, so unregister them.

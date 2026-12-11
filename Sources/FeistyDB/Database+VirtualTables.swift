@@ -94,6 +94,10 @@ public protocol VirtualTableModule {
 	/// - Parameter create: Whether the virtual table module is being initialized as the result of a `CREATE VIRTUAL TABLE` statement
 	/// and should create any persistent state.
 	///
+	/// - Important: SQLite keeps the module until the virtual table is disconnected, which may not
+	///   happen until the database connection is closed. Keeping a strong reference to `database`
+	///   creates a reference cycle.
+	///
 	/// - Throws: `SQLiteError` if the module could not be created.
 	init(database: Database, arguments: [String], create: Bool) throws
 
@@ -148,6 +152,10 @@ public protocol EponymousVirtualTableModule: VirtualTableModule {
 	/// - Parameter database: The database to which this virtual table module is being added.
 	/// - Parameter arguments: The arguments used to create the virtual table module. The first argument is the name of the module being invoked.
 	/// The second argument is the name of the database in which the virtual table is being created. The third argument is the name of the new virtual table.
+	///
+	/// - Important: SQLite keeps the module until the virtual table is disconnected, which may not
+	///   happen until the database connection is closed. Keeping a strong reference to `database`
+	///   creates a reference cycle.
 	///
 	/// - Throws: `SQLiteError` if the module could not be created.
 	init(database: Database, arguments: [String]) throws
