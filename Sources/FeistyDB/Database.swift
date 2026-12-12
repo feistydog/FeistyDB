@@ -52,7 +52,7 @@ public final class Database {
 	var preUpdateHook: HookContext<PreUpdateHook>?
 #endif
 
-	/// A compiled SQL statement stored for later use.
+	/// A compiled SQL statement cached for later use.
 	struct CachedStatement {
 		/// The underlying `sqlite3_stmt *` object.
 		let stmt: SQLitePreparedStatement
@@ -60,7 +60,7 @@ public final class Database {
 		var isCheckedOut = false
 	}
 
-	/// Prepared statement cache.
+	/// Compiled SQL statement cache.
 	///
 	/// The cache stores `sqlite3_stmt *` objects rather than `Statement` objects, which hold a strong
 	/// reference to the database and would create a reference cycle.
@@ -367,10 +367,10 @@ extension Database {
 	/// - Returns: The value returned by `block`.
 	public func withCachedStatement<T>(forKey key: AnyHashable, _ block: (_ statement: Statement) throws -> T) throws -> T {
 		guard var cachedStatement = statementCache[key] else {
-			throw DatabaseError("No prepared statement for key \"\(key)\"")
+			throw DatabaseError("No cached statement for key \"\(key)\"")
 		}
 		guard !cachedStatement.isCheckedOut else {
-			throw DatabaseError("Prepared statement for key \"\(key)\" is in use")
+			throw DatabaseError("Cached statement for key \"\(key)\" is in use")
 		}
 		cachedStatement.isCheckedOut = true
 		statementCache[key] = cachedStatement
@@ -388,7 +388,7 @@ extension Database {
 
 #if DEBUG
 		// A retained statement would remain in use after this method returns
-		precondition(isKnownUniquelyReferenced(&statement), "Prepared statement for key \"\(key)\" was retained outside withPreparedStatement(forKey:_:)")
+		precondition(isKnownUniquelyReferenced(&statement), "Cached statement for key \"\(key)\" was retained outside withCachedStatement(forKey:_:)")
 #endif
 
 		return result
