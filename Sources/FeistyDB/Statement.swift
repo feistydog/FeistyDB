@@ -56,11 +56,23 @@ public typealias SQLitePreparedStatement = OpaquePointer
 /// It is generally preferred to use the block-based method because any errors may be explicitly handled instead of
 /// silently discarded.
 public final class Statement {
-	/// The owning database.
+	/// The owning database connection.
 	public let database: Database
 
 	/// The underlying `sqlite3_stmt *` object.
 	let stmt: SQLitePreparedStatement
+
+	/// Who is responsible for the underlying `sqlite3_stmt *` object.
+	enum Ownership {
+		/// The statement finalizes `stmt` when deallocated.
+		case owned
+		/// `stmt` is stored in the database's statement cache for `key` and is returned to the
+		/// cache when the statement is deallocated.
+		case cached(key: AnyHashable)
+	}
+
+	/// Who is responsible for `stmt`.
+	let ownership: Ownership
 
 	/// Creates a compiled SQL statement.
 	///
@@ -68,19 +80,29 @@ public final class Statement {
 	/// - Parameter sql: The SQL statement to compile.
 	///
 	/// - Throws: An error if `sql` could not be compiled.
-	init(database: Database, sql: String) throws {
+	convenience init(database: Database, sql: String) throws {
+		let stmt = try compileStatement(database.db, sql: sql)
+		self.init(database: database, stmt: stmt, ownership: .owned)
+	}
+
+	/// Creates a statement for an existing `sqlite3_stmt *` object.
+	///
+	/// - Parameter database: The owning database.
+	/// - Parameter stmt: The `sqlite3_stmt *` object.
+	/// - Parameter ownership: Who is responsible for `stmt`.
+	init(database: Database, stmt: SQLitePreparedStatement, ownership: Ownership) {
 		self.database = database
-
-		var stmt: SQLitePreparedStatement? = nil
-		guard sqlite3_prepare_v2(database.db, sql, -1, &stmt, nil) == SQLITE_OK else {
-			throw SQLiteError("Error preparing SQL \"\(sql)\"", takingDescriptionFromDatabase: database.db)
-		}
-
-		self.stmt = stmt!
+		self.stmt = stmt
+		self.ownership = ownership
 	}
 
 	deinit {
-		sqlite3_finalize(stmt)
+		switch ownership {
+		case .owned:
+			sqlite3_finalize(stmt)
+		case .cached(let key):
+			database.returnCachedStatement(stmt, forKey: key)
+		}
 	}
 
 	/// `true` if this statement makes no direct changes to the database, `false` otherwise.
@@ -296,4 +318,24 @@ extension Statement: IteratorProtocol {
 	public func next() -> Row? {
 		return try? nextRow()
 	}
+}
+
+/// Compiles an SQL statement.
+///
+/// - Parameter db: An `sqlite3 *` database connection handle.
+/// - Parameter sql: The SQL statement to compile.
+/// - Parameter flags: Flags for `sqlite3_prepare_v3()`, such as `SQLITE_PREPARE_PERSISTENT`.
+///
+/// - Throws: An error if `sql` could not be compiled or does not contain an SQL statement.
+///
+/// - Returns: An `sqlite3_stmt *` object.
+func compileStatement(_ db: SQLiteDatabaseConnection, sql: String, flags: UInt32 = 0) throws -> SQLitePreparedStatement {
+	var stmt: SQLitePreparedStatement? = nil
+	guard sqlite3_prepare_v3(db, sql, -1, flags, &stmt, nil) == SQLITE_OK else {
+		throw SQLiteError("Error preparing SQL \"\(sql)\"", takingDescriptionFromDatabase: db)
+	}
+	guard let stmt else {
+		throw DatabaseError("SQL \"\(sql)\" does not contain a statement")
+	}
+	return stmt
 }

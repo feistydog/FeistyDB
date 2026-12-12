@@ -17,9 +17,9 @@ let SQLITE_TRANSIENT = unsafeBitCast(-1, to: sqlite3_destructor_type.self)
 /// - SeeAlso: [SQLite Database Connection Handle](https://sqlite.org/c3ref/sqlite3.html).
 public typealias SQLiteDatabaseConnection = OpaquePointer
 
-/// An [SQLite](https://sqlite.org) database.
+/// A connection to an [SQLite](https://sqlite.org) database.
 ///
-/// A database supports SQL statement execution, transactions and savepoints, custom collation sequences, and custom SQL functions.
+/// A connection supports SQL statement execution, transactions and savepoints, custom collation sequences, and custom SQL functions.
 ///
 /// ```swift
 /// let db = try Database()
@@ -29,38 +29,49 @@ public typealias SQLiteDatabaseConnection = OpaquePointer
 /// print("t1 has \(rowCount) rows")
 /// ```
 public final class Database {
-	/// The underlying `sqlite3 *` database.
+	/// The underlying `sqlite3 *` database connection handle.
 	let db: SQLiteDatabaseConnection
 
-	/// The database's custom busy handler.
+	/// The connection's custom busy handler.
 	var busyHandler: HookContext<BusyHandler>?
 
-	/// The database's commit hook.
+	/// The connection's commit hook.
 	var commitHook: HookContext<CommitHook>?
 
-	/// The database's rollback hook.
+	/// The connection's rollback hook.
 	var rollbackHook: HookContext<RollbackHook>?
 
-	/// The database's update hook.
+	/// The connection's update hook.
 	var updateHook: HookContext<UpdateHook>?
 
-	/// The database's write-ahead log commit hook.
+	/// The connection's write-ahead log commit hook.
 	var walCommitHook: HookContext<WALCommitHook>?
 
 #if ENABLE_PREUPDATE_HOOK
-	/// The database's pre-update hook.
+	/// The connection's pre-update hook.
 	var preUpdateHook: HookContext<PreUpdateHook>?
 #endif
 
-	/// Prepared statements.
-	var preparedStatements = [AnyHashable: Statement]()
+	/// A compiled SQL statement cached for later use.
+	private struct CachedStatement {
+		/// The underlying `sqlite3_stmt *` object.
+		let stmt: SQLitePreparedStatement
+		/// `true` if a `Statement` using `stmt` exists.
+		var isInUse = false
+	}
 
-	/// Creates a temporary database.
+	/// Compiled SQL statement cache.
+	///
+	/// The cache stores `sqlite3_stmt *` objects rather than `Statement` objects, which hold a strong
+	/// reference to the database and would create a reference cycle.
+	private var statementCache = [AnyHashable: CachedStatement]()
+
+	/// Creates a connection to a temporary database.
 	///
 	/// - Parameter inMemory: Whether the temporary database should be created in-memory or on-disk.
 	///
 	/// - Throws: An error if the database could not be created.
-	public init(inMemory: Bool = true) throws {
+	public convenience init(inMemory: Bool = true) throws {
 		var db: SQLiteDatabaseConnection?
 		let path = inMemory ? ":memory:" : ""
 		let result = sqlite3_open_v2(path, &db, SQLITE_OPEN_READWRITE | SQLITE_OPEN_CREATE, nil)
@@ -68,16 +79,15 @@ public final class Database {
 			sqlite3_close(db)
 			throw SQLiteError("Error creating temporary database", code: result)
 		}
-
-		self.db = db!
+		self.init(rawSQLiteDatabase: db!)
 	}
 
-	/// Creates a read-only database from a file.
+	/// Creates a connection to a read-only database.
 	///
 	/// - Parameter url: The location of the SQLite database.
 	///
 	/// - Throws: An error if the database could not be opened.
-	public init(readingFrom url: URL) throws {
+	public convenience init(readingFrom url: URL) throws {
 		var db: SQLiteDatabaseConnection?
 		try url.withUnsafeFileSystemRepresentation { path in
 			let result = sqlite3_open_v2(path, &db, SQLITE_OPEN_READONLY, nil)
@@ -86,17 +96,16 @@ public final class Database {
 				throw SQLiteError("Error opening database \(url)", code: result)
 			}
 		}
-
-		self.db = db!
+		self.init(rawSQLiteDatabase: db!)
 	}
 
-	/// Creates a read-write database from a file.
+	/// Creates a connection to a read-write database.
 	///
 	/// - Parameter url: The location of the SQLite database.
 	/// - Parameter create: Whether to create the database if it does not exist.
 	///
 	/// - Throws: An error if the database could not be opened.
-	public init(url: URL, create: Bool = true) throws {
+	public convenience init(url: URL, create: Bool = true) throws {
 		var db: SQLiteDatabaseConnection?
 		try url.withUnsafeFileSystemRepresentation { path in
 			var flags = SQLITE_OPEN_READWRITE
@@ -110,13 +119,12 @@ public final class Database {
 				throw SQLiteError("Error opening database \(url)", code: result)
 			}
 		}
-
-		self.db = db!
+		self.init(rawSQLiteDatabase: db!)
 	}
 
-	/// Creates a database from an existing `sqlite3 *` database connection handle.
+	/// Creates a connection to a database from an existing `sqlite3 *` database connection handle.
 	///
-	/// - Attention: The database takes ownership of `db`. The result of further use of `db` is undefined.
+	/// - Attention: The connection takes ownership of `db`. The result of further use of `db` is undefined.
 	///
 	/// - Parameter db: An `sqlite3 *` database connection handle.
 	public init(rawSQLiteDatabase db: SQLiteDatabaseConnection) {
@@ -125,13 +133,14 @@ public final class Database {
 
 	deinit {
 		// The write-ahead log commit hook receives the database, so unregister it before
-		// releasing cached statements because finalizing an unfinished statement can commit
+		// finalizing cached statements in case finalizing one commits
 		if walCommitHook != nil {
 			_ = sqlite3_wal_hook(db, nil, nil)
 		}
-		preparedStatements.removeAll()
+		for cachedStatement in statementCache.values {
+			sqlite3_finalize(cachedStatement.stmt)
+		}
 		sqlite3_close(db)
-		// Hook contexts stored in properties are released after the connection is closed
 	}
 
 	/// `true` if this database is read only, `false` otherwise.
@@ -297,80 +306,109 @@ extension Database {
 }
 
 extension Database {
-	/// Compiles and stores an SQL statement for later use.
+	/// Compiles and caches an SQL statement for later use.
+	///
+	/// Cached statements are compiled with `SQLITE_PREPARE_PERSISTENT`, indicating
+	/// to SQLite that they will be retained for a long time.
+	///
+	/// If a statement was already stored for `key` it is replaced.
 	///
 	/// - Parameter sql: The SQL statement to prepare.
 	/// - Parameter key: A key used to identify the statement.
 	///
 	/// - Throws: An error if `sql` could not be compiled.
-	///
-	/// - Returns: A compiled SQL statement.
-	public func prepareStatement(sql: String, forKey key: AnyHashable) throws {
-		preparedStatements[key] = try prepare(sql: sql)
+	public func cacheStatement(sql: String, forKey key: AnyHashable) throws {
+		let stmt = try compileStatement(db, sql: sql, flags: UInt32(SQLITE_PREPARE_PERSISTENT))
+		removeCachedStatement(forKey: key)
+		statementCache[key] = CachedStatement(stmt: stmt)
 	}
 
-	/// Returns the compiled SQL statement for `key`.
+	/// Removes a cached SQL statement.
 	///
 	/// - Parameter key: The key used to identify the statement.
 	///
-	/// - Returns: A compiled SQL statement or `nil` if no statement for the specified key was found.
-	public func preparedStatement(forKey key: AnyHashable) -> Statement? {
-		return preparedStatements[key]
+	/// - Returns: `true` if a statement for `key` was removed, `false` if the key was not present.
+	@discardableResult
+	public func removeCachedStatement(forKey key: AnyHashable) -> Bool {
+		guard let cachedStatement = statementCache.removeValue(forKey: key) else {
+			return false
+		}
+		// An in-use statement is finalized when it is returned to the cache
+		if !cachedStatement.isInUse {
+			sqlite3_finalize(cachedStatement.stmt)
+		}
+		return true
 	}
 
-	/// Stores a compiled SQL statement for later use.
-	///
-	/// - Requires: `statement` was compiled by this database.
-	///
-	/// - Parameter statement: A compiled SQL statement.
-	/// - Parameter key: A key used to identify the statement.
-	public func setPreparedStatement(_ statement: Statement, forKey key: AnyHashable) {
-		preparedStatements[key] = statement
+	/// Removes all cached SQL statements.
+	public func removeAllCachedStatements() {
+		let cachedStatements = statementCache
+		statementCache.removeAll()
+		// An in-use statement is finalized when it is returned to the cache
+		for cachedStatement in cachedStatements.values where !cachedStatement.isInUse {
+			sqlite3_finalize(cachedStatement.stmt)
+		}
 	}
 
-	/// Removes a compiled SQL statement.
-	///
-	/// - Parameter key: The key used to identify the statement.
-	///
-	/// - Returns: The statement that was removed, or `nil` if the key was not present.
-	public func removePreparedStatement(forKey key: AnyHashable) -> Statement? {
-		return preparedStatements.removeValue(forKey: key)
-	}
-
-	/// Executes the compiled SQL statement for `key` and after execution resets the statement.
+	/// Executes the cached SQL statement for `key` and after execution resets the statement.
 	///
 	/// This method does not clear bound host parameters.
+	///
+	/// The statement may be used by only one call at a time, and must not be retained outside
+	/// `block`.
 	///
 	/// - Parameter key: The key used to identify the statement.
 	/// - Parameter block: A closure performing the statement operation.
 	/// - Parameter statement: A `Statement` used for statement access within `block`.
 	///
-	/// - Throws: An error if no statement for the specified key was found, any error thrown by `block`, or an error if the statement could not be reset.
+	/// - Throws: An error if no statement for the specified key was found or the statement is in use,
+	///   any error thrown by `block`, or an error if the statement could not be reset.
 	///
 	/// - Returns: The value returned by `block`.
-	public func withPreparedStatement<T>(forKey key: AnyHashable, _ block: (_ statement: Statement) throws -> T) throws -> T {
-		guard let statement = preparedStatements[key] else {
-			throw DatabaseError("No prepared statement for key \"\(key)\"")
+	public func withCachedStatement<T>(forKey key: AnyHashable, _ block: (_ statement: Statement) throws -> T) throws -> T {
+		guard var cachedStatement = statementCache[key] else {
+			throw DatabaseError("No cached statement for key \"\(key)\"")
 		}
+		guard !cachedStatement.isInUse else {
+			throw DatabaseError("Cached statement for key \"\(key)\" is in use")
+		}
+		cachedStatement.isInUse = true
+		statementCache[key] = cachedStatement
+
+		// The statement is returned to the cache when deallocated
+		var statement = Statement(database: self, stmt: cachedStatement.stmt, ownership: .cached(key: key))
+		let result: T
 		do {
-			let result = try block(statement)
+			result = try block(statement)
 			try statement.reset()
-			return result
 		} catch {
 			try? statement.reset()
 			throw error
 		}
+
+#if DEBUG
+		// A retained statement would remain in use after this method returns
+		precondition(isKnownUniquelyReferenced(&statement), "Cached statement for key \"\(key)\" was retained outside withCachedStatement(forKey:_:)")
+#endif
+
+		return result
 	}
 
-	/// Returns or stores the compiled SQL statement for `key`.
+	/// Returns a cached statement's `sqlite3_stmt *` object when its `Statement` is deallocated.
 	///
+	/// The statement is reset for later use. If the statement was removed or replaced while it was
+	/// in use it is finalized instead.
+	///
+	/// - Parameter stmt: The `sqlite3_stmt *` object.
 	/// - Parameter key: The key used to identify the statement.
-	public subscript(key: AnyHashable) -> Statement? {
-		get {
-			return preparedStatements[key]
+	func returnCachedStatement(_ stmt: SQLitePreparedStatement, forKey key: AnyHashable) {
+		guard var cachedStatement = statementCache[key], cachedStatement.stmt == stmt else {
+			sqlite3_finalize(stmt)
+			return
 		}
-		set(newValue) {
-			preparedStatements[key] = newValue
-		}
+		// Resetting an unfinished statement may commit; the result reflects the last step and is not an error here
+		sqlite3_reset(stmt)
+		cachedStatement.isInUse = false
+		statementCache[key] = cachedStatement
 	}
 }
