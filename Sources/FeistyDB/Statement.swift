@@ -72,7 +72,7 @@ public final class Statement {
 	}
 
 	/// Who is responsible for `stmt`.
-	var ownership: Ownership
+	let ownership: Ownership
 
 	/// Creates a compiled SQL statement.
 	///
