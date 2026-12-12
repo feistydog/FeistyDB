@@ -86,18 +86,18 @@ public final class Statement {
 	/// `true` if this statement makes no direct changes to the database, `false` otherwise.
 	///
 	/// - SeeAlso: [Read-only statements in SQLite](https://sqlite.org/c3ref/stmt_readonly.html).
-	public lazy var isReadOnly: Bool = {
-		return sqlite3_stmt_readonly(stmt) != 0
-	}()
+	public var isReadOnly: Bool {
+		sqlite3_stmt_readonly(stmt) != 0
+	}
 
 	/// The number of SQL parameters in this statement.
-	public lazy var parameterCount: Int = {
-		return Int(sqlite3_bind_parameter_count(stmt))
-	}()
+	public var parameterCount: Int {
+		Int(sqlite3_bind_parameter_count(stmt))
+	}
 
 	/// The original SQL text of the statement.
-	public lazy var sql: String = {
-		return String(cString: sqlite3_sql(stmt))
+	public private(set) lazy var sql: String = {
+		String(cString: sqlite3_sql(stmt))
 	}()
 
 #if ENABLE_NORMALIZE
