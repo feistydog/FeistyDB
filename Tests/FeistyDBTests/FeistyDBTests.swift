@@ -39,12 +39,6 @@ class FeistyDBTests: XCTestCase {
 		return fileURL
 	}
 
-	override class func setUp() {
-		super.setUp()
-		// Initialize FeistyDB
-		try! FeistyDB.initialize()
-	}
-
 	func testSQLiteKeywords() {
 		XCTAssertTrue(SQLite.isKeyword("BEGIN"))
 		XCTAssertTrue(SQLite.isKeyword("begin"))
@@ -181,9 +175,9 @@ class FeistyDBTests: XCTestCase {
 		XCTAssertNoThrow(try db.setBusyTimeout(Int.max))
 
 		// Non-positive counts produce empty randomness
-		XCTAssertEqual(SQLite.randomness(-1), Data())
-		XCTAssertEqual(SQLite.randomness(0), Data())
-		XCTAssertEqual(SQLite.randomness(16).count, 16)
+		XCTAssertEqual(try SQLite.randomness(-1), Data())
+		XCTAssertEqual(try SQLite.randomness(0), Data())
+		XCTAssertEqual(try SQLite.randomness(16).count, 16)
 	}
 
 	func testExplainChangesColumns() throws {
@@ -1138,12 +1132,42 @@ class FeistyDBTests: XCTestCase {
 		XCTAssertEqual(cols[1], [0,5,10])
 	}
 
-	func testUUIDExtension() {
-		let db = try! Database()
-		let statement = try! db.prepare(sql: "select uuid();")
-		let s: String = try! statement.front()
+	func testUUIDExtension() throws {
+		try SQLite.registerExtensions(.uuid)
+		let db = try Database()
+		let statement = try db.prepare(sql: "select uuid();")
+		let s: String = try statement.front()
 		let u = UUID(uuidString: s)
 		XCTAssertEqual(u?.uuidString.lowercased(), s.lowercased())
+	}
+
+	func testRegisterExtensions() throws {
+		// Registration is process-wide, so restore the default afterwards
+		SQLite.unregisterExtensions(.all)
+		addTeardownBlock {
+			SQLite.unregisterExtensions(.all)
+		}
+
+		let before = try Database()
+		XCTAssertThrowsError(try before.prepare(sql: "select sha3('abc');"))
+
+		// Registration applies to connections opened afterwards
+		try SQLite.registerExtensions([.sha3, .decimal])
+		try SQLite.registerExtensions(.sha3)
+		let after = try Database()
+		let hash: Data = try after.prepare(sql: "select sha3('abc');").front()
+		XCTAssertEqual(hash.count, 32)
+		let sum: String = try after.prepare(sql: "select decimal_add('0.1', '0.2');").front()
+		XCTAssertEqual(sum, "0.3")
+		XCTAssertThrowsError(try after.prepare(sql: "select uuid();"))
+		XCTAssertThrowsError(try before.prepare(sql: "select sha3('abc');"))
+
+		// Unregistering doesn't affect open connections
+		SQLite.unregisterExtensions(.sha3)
+		XCTAssertNoThrow(try after.prepare(sql: "select sha3('abc');"))
+		let unregistered = try Database()
+		XCTAssertThrowsError(try unregistered.prepare(sql: "select sha3('abc');"))
+		XCTAssertNoThrow(try unregistered.prepare(sql: "select decimal_add('0.1', '0.2');"))
 	}
 
 	func testCarrayExtension() {

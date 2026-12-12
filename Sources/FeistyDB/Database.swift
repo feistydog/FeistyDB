@@ -75,6 +75,8 @@ public final class Database {
 	///
 	/// - Throws: An error if the database could not be created.
 	public convenience init(inMemory: Bool = true) throws {
+		// SQLite may be built with SQLITE_OMIT_AUTOINIT, so ensure it is initialized before use
+		try SQLite.initialize()
 		var db: SQLiteDatabaseConnection?
 		let path = inMemory ? ":memory:" : ""
 		let result = sqlite3_open_v2(path, &db, SQLITE_OPEN_READWRITE | SQLITE_OPEN_CREATE, nil)
@@ -91,6 +93,8 @@ public final class Database {
 	///
 	/// - Throws: An error if the database could not be opened.
 	public convenience init(readingFrom url: URL) throws {
+		// SQLite may be built with SQLITE_OMIT_AUTOINIT, so ensure it is initialized before use
+		try SQLite.initialize()
 		var db: SQLiteDatabaseConnection?
 		try url.withUnsafeFileSystemRepresentation { path in
 			let result = sqlite3_open_v2(path, &db, SQLITE_OPEN_READONLY, nil)
@@ -109,6 +113,8 @@ public final class Database {
 	///
 	/// - Throws: An error if the database could not be opened.
 	public convenience init(url: URL, create: Bool = true) throws {
+		// SQLite may be built with SQLITE_OMIT_AUTOINIT, so ensure it is initialized before use
+		try SQLite.initialize()
 		var db: SQLiteDatabaseConnection?
 		try url.withUnsafeFileSystemRepresentation { path in
 			var flags = SQLITE_OPEN_READWRITE

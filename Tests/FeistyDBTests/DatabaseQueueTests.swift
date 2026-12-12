@@ -26,12 +26,6 @@ final class DatabaseQueueTests: XCTestCase {
 		return url
 	}
 
-	override class func setUp() {
-		super.setUp()
-		// Initialize FeistyDB
-		try! FeistyDB.initialize()
-	}
-
 	func testQueuesAreSendable() {
 		requireSendable(DatabaseQueue.self)
 		requireSendable(DatabaseReadQueue.self)
