@@ -238,9 +238,14 @@ extension SQLite {
 	/// Unregisters extensions registered by ``registerExtensions(_:)``.
 	///
 	/// Extensions remain available to database connections that are already open.
+	/// Unregistering an extension that isn't registered does nothing.
 	///
 	/// - Parameter extensions: The extensions to unregister.
-	public static func unregisterExtensions(_ extensions: Extensions) {
+	///
+	/// - Throws: An error if SQLite could not be initialized.
+	public static func unregisterExtensions(_ extensions: Extensions) throws {
+		// sqlite3_cancel_auto_extension() requires SQLite to be initialized
+		try initialize()
 		for registration in Extensions.registrations where extensions.contains(registration.option) {
 			_ = registration.unregister()
 		}

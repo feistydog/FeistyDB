@@ -1141,11 +1141,31 @@ class FeistyDBTests: XCTestCase {
 		XCTAssertEqual(u?.uuidString.lowercased(), s.lowercased())
 	}
 
+	func testUseAfterShutdown() throws {
+		// SQLite must not be used without initialization, which is required after shutdown.
+		// Shutting down requires that no database connections are open.
+		try SQLite.shutdown()
+		XCTAssertNoThrow(try SQLite.unregisterExtensions(.all))
+
+		try SQLite.shutdown()
+		XCTAssertEqual(try SQLite.randomness(8).count, 8)
+
+		try SQLite.shutdown()
+		XCTAssertNoThrow(try SQLite.registerExtensions(.uuid))
+		try SQLite.unregisterExtensions(.uuid)
+
+		// Shutting down unregisters extensions, and opening a database initializes SQLite
+		try SQLite.registerExtensions(.uuid)
+		try SQLite.shutdown()
+		let db = try Database()
+		XCTAssertThrowsError(try db.prepare(sql: "select uuid();"))
+	}
+
 	func testRegisterExtensions() throws {
 		// Registration is process-wide, so restore the default afterwards
-		SQLite.unregisterExtensions(.all)
+		try SQLite.unregisterExtensions(.all)
 		addTeardownBlock {
-			SQLite.unregisterExtensions(.all)
+			try? SQLite.unregisterExtensions(.all)
 		}
 
 		let before = try Database()
@@ -1163,7 +1183,7 @@ class FeistyDBTests: XCTestCase {
 		XCTAssertThrowsError(try before.prepare(sql: "select sha3('abc');"))
 
 		// Unregistering doesn't affect open connections
-		SQLite.unregisterExtensions(.sha3)
+		try SQLite.unregisterExtensions(.sha3)
 		XCTAssertNoThrow(try after.prepare(sql: "select sha3('abc');"))
 		let unregistered = try Database()
 		XCTAssertThrowsError(try unregistered.prepare(sql: "select sha3('abc');"))
