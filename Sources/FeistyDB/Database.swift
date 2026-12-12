@@ -398,6 +398,24 @@ extension Database {
 
 		return result
 	}
+
+	/// Returns a cached statement's `sqlite3_stmt *` object when its `Statement` is deallocated.
+	///
+	/// The statement is reset for later use. If the statement was removed or replaced while it was
+	/// in use it is finalized instead.
+	///
+	/// - Parameter stmt: The `sqlite3_stmt *` object.
+	/// - Parameter key: The key used to identify the statement.
+	func returnCachedStatement(_ stmt: SQLitePreparedStatement, forKey key: AnyHashable) {
+		guard var cachedStatement = statementCache[key], cachedStatement.stmt == stmt else {
+			sqlite3_finalize(stmt)
+			return
+		}
+		// Resetting an unfinished statement may commit; the result reflects the last step and is not an error here
+		sqlite3_reset(stmt)
+		cachedStatement.isInUse = false
+		statementCache[key] = cachedStatement
+	}
 }
 
 /// The key for a statement cached by ``cacheStatement(sql:)`` or ``withCachedStatement(sql:_:)``.
@@ -506,25 +524,5 @@ extension Database {
 			statementCache[key] = CachedStatement(stmt: stmt)
 		}
 		return key
-	}
-}
-
-extension Database {
-	/// Returns a cached statement's `sqlite3_stmt *` object when its `Statement` is deallocated.
-	///
-	/// The statement is reset for later use. If the statement was removed or replaced while it was
-	/// in use it is finalized instead.
-	///
-	/// - Parameter stmt: The `sqlite3_stmt *` object.
-	/// - Parameter key: The key used to identify the statement.
-	func returnCachedStatement(_ stmt: SQLitePreparedStatement, forKey key: AnyHashable) {
-		guard var cachedStatement = statementCache[key], cachedStatement.stmt == stmt else {
-			sqlite3_finalize(stmt)
-			return
-		}
-		// Resetting an unfinished statement may commit; the result reflects the last step and is not an error here
-		sqlite3_reset(stmt)
-		cachedStatement.isInUse = false
-		statementCache[key] = cachedStatement
 	}
 }
