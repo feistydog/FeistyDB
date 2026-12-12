@@ -53,7 +53,7 @@ public final class Database {
 #endif
 
 	/// A compiled SQL statement cached for later use.
-	struct CachedStatement {
+	private struct CachedStatement {
 		/// The underlying `sqlite3_stmt *` object.
 		let stmt: SQLitePreparedStatement
 		/// `true` if a `Statement` using `stmt` exists.
@@ -64,7 +64,7 @@ public final class Database {
 	///
 	/// The cache stores `sqlite3_stmt *` objects rather than `Statement` objects, which hold a strong
 	/// reference to the database and would create a reference cycle.
-	var statementCache = [AnyHashable: CachedStatement]()
+	private var statementCache = [AnyHashable: CachedStatement]()
 
 	/// Creates a connection to a temporary database.
 	///
@@ -394,14 +394,14 @@ extension Database {
 		return result
 	}
 
-	/// Returns a stored statement's `sqlite3_stmt *` object when its `Statement` is deallocated.
+	/// Returns a cached statement's `sqlite3_stmt *` object when its `Statement` is deallocated.
 	///
 	/// The statement is reset for later use. If the statement was removed or replaced while it was
 	/// checked out it is finalized instead.
 	///
 	/// - Parameter stmt: The `sqlite3_stmt *` object.
 	/// - Parameter key: The key used to identify the statement.
-	func checkIn(_ stmt: SQLitePreparedStatement, forKey key: AnyHashable) {
+	func returnPreparedStatementToCache(_ stmt: SQLitePreparedStatement, forKey key: AnyHashable) {
 		guard var cachedStatement = statementCache[key], cachedStatement.stmt == stmt else {
 			sqlite3_finalize(stmt)
 			return
