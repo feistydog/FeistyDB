@@ -401,7 +401,7 @@ extension Database {
 	///
 	/// - Parameter stmt: The `sqlite3_stmt *` object.
 	/// - Parameter key: The key used to identify the statement.
-	func returnPreparedStatementToCache(_ stmt: SQLitePreparedStatement, forKey key: AnyHashable) {
+	func returnCachedStatement(_ stmt: SQLitePreparedStatement, forKey key: AnyHashable) {
 		guard var cachedStatement = statementCache[key], cachedStatement.stmt == stmt else {
 			sqlite3_finalize(stmt)
 			return

@@ -101,7 +101,7 @@ public final class Statement {
 		case .owned:
 			sqlite3_finalize(stmt)
 		case .cached(let key):
-			database.returnPreparedStatementToCache(stmt, forKey: key)
+			database.returnCachedStatement(stmt, forKey: key)
 		}
 	}
 
