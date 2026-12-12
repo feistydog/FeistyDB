@@ -306,9 +306,9 @@ extension Database {
 }
 
 extension Database {
-	/// Compiles and stores an SQL statement for later use.
+	/// Compiles and caches an SQL statement for later use.
 	///
-	/// Statements stored for later use are compiled with `SQLITE_PREPARE_PERSISTENT`, indicating
+	/// Cached statements are compiled with `SQLITE_PREPARE_PERSISTENT`, indicating
 	/// to SQLite that they will be retained for a long time.
 	///
 	/// If a statement was already stored for `key` it is replaced.
@@ -317,19 +317,19 @@ extension Database {
 	/// - Parameter key: A key used to identify the statement.
 	///
 	/// - Throws: An error if `sql` could not be compiled.
-	public func prepareStatement(sql: String, forKey key: AnyHashable) throws {
+	public func cacheStatement(sql: String, forKey key: AnyHashable) throws {
 		let stmt = try compileStatement(db, sql: sql, flags: UInt32(SQLITE_PREPARE_PERSISTENT))
-		removePreparedStatement(forKey: key)
+		removeCachedStatement(forKey: key)
 		statementCache[key] = CachedStatement(stmt: stmt)
 	}
 
-	/// Removes a compiled SQL statement.
+	/// Removes a cached SQL statement.
 	///
 	/// - Parameter key: The key used to identify the statement.
 	///
 	/// - Returns: `true` if a statement for `key` was removed, `false` if the key was not present.
 	@discardableResult
-	public func removePreparedStatement(forKey key: AnyHashable) -> Bool {
+	public func removeCachedStatement(forKey key: AnyHashable) -> Bool {
 		guard let cachedStatement = statementCache.removeValue(forKey: key) else {
 			return false
 		}
@@ -340,7 +340,17 @@ extension Database {
 		return true
 	}
 
-	/// Executes the compiled SQL statement for `key` and after execution resets the statement.
+	/// Removes all cached SQL statements.
+	public func removeAllCachedStatements() {
+		let cachedStatements = statementCache
+		statementCache.removeAll()
+		// A checked out statement is finalized when it is checked in
+		for cachedStatement in cachedStatements.values where !cachedStatement.isCheckedOut {
+			sqlite3_finalize(cachedStatement.stmt)
+		}
+	}
+
+	/// Executes the cached SQL statement for `key` and after execution resets the statement.
 	///
 	/// This method does not clear bound host parameters.
 	///
@@ -355,7 +365,7 @@ extension Database {
 	///   any error thrown by `block`, or an error if the statement could not be reset.
 	///
 	/// - Returns: The value returned by `block`.
-	public func withPreparedStatement<T>(forKey key: AnyHashable, _ block: (_ statement: Statement) throws -> T) throws -> T {
+	public func withCachedStatement<T>(forKey key: AnyHashable, _ block: (_ statement: Statement) throws -> T) throws -> T {
 		guard var cachedStatement = statementCache[key] else {
 			throw DatabaseError("No prepared statement for key \"\(key)\"")
 		}
