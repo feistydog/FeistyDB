@@ -57,7 +57,7 @@ public final class Database {
 		/// The underlying `sqlite3_stmt *` object.
 		let stmt: SQLitePreparedStatement
 		/// `true` if a `Statement` using `stmt` exists.
-		var isCheckedOut = false
+		var isInUse = false
 	}
 
 	/// Compiled SQL statement cache.
@@ -333,8 +333,8 @@ extension Database {
 		guard let cachedStatement = statementCache.removeValue(forKey: key) else {
 			return false
 		}
-		// A checked out statement is finalized when it is checked in
-		if !cachedStatement.isCheckedOut {
+		// An in-use statement is finalized when it is returned to the cache
+		if !cachedStatement.isInUse {
 			sqlite3_finalize(cachedStatement.stmt)
 		}
 		return true
@@ -344,8 +344,8 @@ extension Database {
 	public func removeAllCachedStatements() {
 		let cachedStatements = statementCache
 		statementCache.removeAll()
-		// A checked out statement is finalized when it is checked in
-		for cachedStatement in cachedStatements.values where !cachedStatement.isCheckedOut {
+		// An in-use statement is finalized when it is returned to the cache
+		for cachedStatement in cachedStatements.values where !cachedStatement.isInUse {
 			sqlite3_finalize(cachedStatement.stmt)
 		}
 	}
@@ -369,10 +369,10 @@ extension Database {
 		guard var cachedStatement = statementCache[key] else {
 			throw DatabaseError("No cached statement for key \"\(key)\"")
 		}
-		guard !cachedStatement.isCheckedOut else {
+		guard !cachedStatement.isInUse else {
 			throw DatabaseError("Cached statement for key \"\(key)\" is in use")
 		}
-		cachedStatement.isCheckedOut = true
+		cachedStatement.isInUse = true
 		statementCache[key] = cachedStatement
 
 		// The statement is returned to the cache when deallocated
@@ -397,7 +397,7 @@ extension Database {
 	/// Returns a cached statement's `sqlite3_stmt *` object when its `Statement` is deallocated.
 	///
 	/// The statement is reset for later use. If the statement was removed or replaced while it was
-	/// checked out it is finalized instead.
+	/// in use it is finalized instead.
 	///
 	/// - Parameter stmt: The `sqlite3_stmt *` object.
 	/// - Parameter key: The key used to identify the statement.
@@ -408,7 +408,7 @@ extension Database {
 		}
 		// Resetting an unfinished statement may commit; the result reflects the last step and is not an error here
 		sqlite3_reset(stmt)
-		cachedStatement.isCheckedOut = false
+		cachedStatement.isInUse = false
 		statementCache[key] = cachedStatement
 	}
 }
