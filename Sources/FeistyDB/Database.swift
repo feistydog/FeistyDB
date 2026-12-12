@@ -64,6 +64,9 @@ public final class Database {
 	///
 	/// The cache stores `sqlite3_stmt *` objects rather than `Statement` objects, which hold a strong
 	/// reference to the database and would create a reference cycle.
+	///
+	/// Statements cached by ``cacheStatement(sql:)`` or ``withCachedStatement(sql:_:)`` use a
+	/// `StaticSQLKey` which can't be equal to a caller's key.
 	private var statementCache = [AnyHashable: CachedStatement]()
 
 	/// Creates a connection to a temporary database.
