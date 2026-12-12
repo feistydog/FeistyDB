@@ -135,9 +135,9 @@ public final class Database {
 	}
 
 	/// `true` if this database is read only, `false` otherwise.
-	public lazy var isReadOnly: Bool = {
-		return sqlite3_db_readonly(db, nil) == 1
-	}()
+	public var isReadOnly: Bool {
+		sqlite3_db_readonly(db, nil) == 1
+	}
 
 	/// The rowid of the most recent successful `INSERT` into a rowid table or virtual table.
 	public var lastInsertRowid: Int64 {
