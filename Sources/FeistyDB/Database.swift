@@ -352,8 +352,8 @@ extension Database {
 	/// - Returns: The value returned by `block`.
 	public func withPreparedStatement<T>(forKey key: AnyHashable, _ block: (_ statement: Statement) throws -> T) throws -> T {
 		guard var cachedStatement = statementCache[key] else {
- 			throw DatabaseError("No prepared statement for key \"\(key)\"")
- 		}
+			throw DatabaseError("No prepared statement for key \"\(key)\"")
+		}
 		guard !cachedStatement.isCheckedOut else {
 			throw DatabaseError("Prepared statement for key \"\(key)\" is in use")
 		}
@@ -363,13 +363,13 @@ extension Database {
 		// The statement is returned to the cache when deallocated
 		var statement = Statement(database: self, stmt: cachedStatement.stmt, ownership: .cached(key: key))
 		let result: T
- 		do {
+		do {
 			result = try block(statement)
- 			try statement.reset()
- 		} catch {
- 			try? statement.reset()
- 			throw error
- 		}
+			try statement.reset()
+		} catch {
+			try? statement.reset()
+			throw error
+		}
 
 #if DEBUG
 		// A retained statement would remain in use after this method returns
