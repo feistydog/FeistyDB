@@ -36,12 +36,6 @@ private enum Status: String {
 }
 
 final class ConverterTests: XCTestCase {
-	override class func setUp() {
-		super.setUp()
-		// Initialize FeistyDB
-		try! FeistyDB.initialize()
-	}
-
 	/// A date with a whole number of seconds so it round-trips exactly through every encoding
 	private let date = Date(timeIntervalSince1970: 1_700_000_000)
 

@@ -73,9 +73,6 @@ To change other SQLite options, add CSQLite as a direct dependency and enable th
 ## Quick Start
 
 ```swift
-// Initialize FeistyDB
-try FeistyDB.initialize()
-
 // Create an in-memory database
 let db = try Database()
 

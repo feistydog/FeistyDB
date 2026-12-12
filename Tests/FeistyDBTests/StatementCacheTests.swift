@@ -9,12 +9,6 @@ import XCTest
 @testable import FeistyDB
 
 final class StatementCacheTests: XCTestCase {
-	override class func setUp() {
-		super.setUp()
-		// Initialize FeistyDB
-		try! FeistyDB.initialize()
-	}
-
 	/// Returns the underlying `sqlite3_stmt *` object of the cached statement for `key`.
 	private func rawStatement(_ db: Database, forKey key: AnyHashable) throws -> SQLitePreparedStatement {
 		try db.withCachedStatement(forKey: key) { statement in

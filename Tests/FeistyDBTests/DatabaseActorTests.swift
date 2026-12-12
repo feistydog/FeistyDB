@@ -39,12 +39,6 @@ final class DatabaseActorTests: XCTestCase {
 		init(value: Int) { self.value = value }
 	}
 
-	override class func setUp() {
-		super.setUp()
-		// Initialize FeistyDB
-		try! FeistyDB.initialize()
-	}
-
 	/// Creates an actor with table `t1` and commit/rollback hooks installed after setup
 	func makeActorWithHooks() throws -> (DatabaseActor, HookCounts) {
 		let database = try Database()

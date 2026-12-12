@@ -27,7 +27,9 @@ public struct SQLite {
 
 	/// Initializes the SQLite library.
 	///
-	/// - Note: This function is automatically invoked by SQLite and is not normally called directly.
+	/// SQLite is initialized when a database is opened, so this function doesn't normally need
+	/// to be called. Calling it explicitly reports an initialization error before a database
+	/// is opened. Calling it again after SQLite is initialized does nothing.
 	///
 	/// - Throws: An error if SQLite initialization fails.
 	public static func initialize() throws {
@@ -41,7 +43,10 @@ public struct SQLite {
 	///
 	/// All open database connections must be closed and all other SQLite resources must be deallocated prior to invoking this function.
 	///
-	/// - Note: This function is automatically invoked by SQLite and is not normally called directly.
+	/// Extensions registered by ``registerExtensions(_:)`` are unregistered, and must be registered
+	/// again to be available to database connections opened afterwards.
+	///
+	/// - Note: This function is not normally called directly.
 	///
 	/// - Throws: An error if SQLite shutdown fails.
 	public static func shutdown() throws {
@@ -103,13 +108,18 @@ public struct SQLite {
 	///
 	/// - Parameter count: The number of random bytes to generate.
 	///
+	/// - Throws: An error if SQLite could not be initialized.
+	///
 	/// - Returns: A `Data` object containing `count` bytes of randomness, or an empty `Data` object if `count` is not positive.
 	///
 	/// - SeeAlso: [Pseudo-Random Number Generator](https://www.sqlite.org/c3ref/randomness.html).
-	public static func randomness(_ count: Int) -> Data {
+	public static func randomness(_ count: Int) throws -> Data {
 		guard count > 0 else {
 			return Data()
 		}
+		// The random number generator requires SQLite to be initialized, which may not have
+		// happened if no database has been opened
+		try initialize()
 		var data = Data(count: count)
 		data.withUnsafeMutableBytes { buf in
 			// sqlite3_randomness() takes an Int32 byte count, so fill larger buffers in chunks
@@ -145,5 +155,99 @@ public struct SQLite {
 	/// - SeeAlso: [Run-Time Library Compilation Options Diagnostics](https://sqlite.org/c3ref/compileoption_get.html).
 	public static func compileOptionUsed(_ option: String) -> Bool {
 		return sqlite3_compileoption_used(option) != 0
+	}
+}
+
+extension SQLite {
+	/// SQLite extensions included with FeistyDB.
+	///
+	/// - SeeAlso: [Run-Time Loadable Extensions](https://sqlite.org/loadext.html).
+	public struct Extensions: OptionSet, Sendable {
+		public let rawValue: Int
+
+		public init(rawValue: Int) {
+			self.rawValue = rawValue
+		}
+
+		/// Arbitrary-precision decimal arithmetic using functions such as `decimal()`,
+		/// `decimal_add()`, and `decimal_sum()`.
+		///
+		/// - SeeAlso: [Floating Point Numbers](https://sqlite.org/floatingpoint.html).
+		public static let decimal = Extensions(rawValue: 1 << 0)
+
+		/// Conversion between floating-point values and their IEEE 754 representation using
+		/// functions such as `ieee754()`.
+		///
+		/// - SeeAlso: [Floating Point Numbers](https://sqlite.org/floatingpoint.html).
+		public static let ieee754 = Extensions(rawValue: 1 << 1)
+
+		/// The `generate_series()` table-valued function.
+		///
+		/// - SeeAlso: [The generate_series Table-Valued Function](https://sqlite.org/series.html).
+		public static let series = Extensions(rawValue: 1 << 2)
+
+		/// SHA-3 hashes using the `sha3()` and `sha3_query()` functions.
+		public static let sha3 = Extensions(rawValue: 1 << 3)
+
+		/// UUIDs using the `uuid()`, `uuid_str()`, and `uuid_blob()` functions.
+		public static let uuid = Extensions(rawValue: 1 << 4)
+
+		/// All extensions.
+		public static let all: Extensions = [.decimal, .ieee754, .series, .sha3, .uuid]
+
+		/// Each extension with the functions registering and unregistering it.
+		fileprivate static var registrations: [(option: Extensions, name: String, register: () -> Int32, unregister: () -> Int32)] {
+			[
+				(.decimal, "decimal", csqlite_sqlite3_auto_extension_decimal, csqlite_sqlite3_cancel_auto_extension_decimal),
+				(.ieee754, "ieee754", csqlite_sqlite3_auto_extension_ieee754, csqlite_sqlite3_cancel_auto_extension_ieee754),
+				(.series, "series", csqlite_sqlite3_auto_extension_series, csqlite_sqlite3_cancel_auto_extension_series),
+				(.sha3, "sha3", csqlite_sqlite3_auto_extension_sha3, csqlite_sqlite3_cancel_auto_extension_sha3),
+				(.uuid, "uuid", csqlite_sqlite3_auto_extension_uuid, csqlite_sqlite3_cancel_auto_extension_uuid),
+			]
+		}
+	}
+
+	/// Registers extensions for all database connections opened afterwards.
+	///
+	/// Registration applies to every database connection subsequently opened by the process.
+	/// It doesn't affect database connections that are already open, and is cleared by ``shutdown()``.
+	/// Registering an extension that is already registered does nothing.
+	///
+	/// ```swift
+	/// try SQLite.registerExtensions([.uuid, .sha3])
+	/// let db = try Database()
+	/// let uuid: String = try db.prepare(sql: "SELECT uuid();").front()
+	/// ```
+	///
+	/// - Parameter extensions: The extensions to register.
+	///
+	/// - Throws: An error if SQLite could not be initialized or an extension could not be registered.
+	///
+	/// - SeeAlso: [Automatically Load Statically Linked Extensions](https://sqlite.org/c3ref/auto_extension.html).
+	public static func registerExtensions(_ extensions: Extensions) throws {
+		// sqlite3_auto_extension() requires SQLite to be initialized
+		try initialize()
+		for registration in Extensions.registrations where extensions.contains(registration.option) {
+			let rc = registration.register()
+			guard rc == SQLITE_OK else {
+				throw SQLiteError("Error registering \(registration.name) extension", code: rc)
+			}
+		}
+	}
+
+	/// Unregisters extensions registered by ``registerExtensions(_:)``.
+	///
+	/// Extensions remain available to database connections that are already open.
+	/// Unregistering an extension that isn't registered does nothing.
+	///
+	/// - Parameter extensions: The extensions to unregister.
+	///
+	/// - Throws: An error if SQLite could not be initialized.
+	public static func unregisterExtensions(_ extensions: Extensions) throws {
+		// sqlite3_cancel_auto_extension() requires SQLite to be initialized
+		try initialize()
+		for registration in Extensions.registrations where extensions.contains(registration.option) {
+			_ = registration.unregister()
+		}
 	}
 }
