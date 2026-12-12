@@ -421,7 +421,7 @@ extension Database {
 	}
 }
 
-/// The key for a statement cached by ``cacheStatement(sql:)`` or ``withCachedStatement(sql:_:)``.
+/// The key for a statement cached by ``Database/cacheStatement(sql:)`` or ``Database/withCachedStatement(sql:_:)``.
 ///
 /// Keys with the same SQL text are equal even if the text is stored by separate literals.
 /// The text is compared and hashed directly without creating a `String`.
