@@ -132,6 +132,11 @@ public final class Database {
 	}
 
 	deinit {
+		// The write-ahead log commit hook receives the database, so unregister it before
+		// finalizing cached statements in case finalizing one commits
+		if walCommitHook != nil {
+			_ = sqlite3_wal_hook(db, nil, nil)
+		}
 		for cachedStatement in statementCache.values {
 			sqlite3_finalize(cachedStatement.stmt)
 		}
