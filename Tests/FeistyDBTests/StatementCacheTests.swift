@@ -120,6 +120,102 @@ final class StatementCacheTests: XCTestCase {
 		XCTAssertEqual(replacement, 2)
 	}
 
+	// MARK: - Static SQL
+
+	private static let countSQL: StaticString = "select count(*) from t1;"
+
+	func testStaticSQLIsCompiledOnceAndReused() throws {
+		let db = try Database()
+		try db.execute(sql: "create table t1(a);")
+
+		var statements = [SQLitePreparedStatement]()
+		for i in 1...3 {
+			try db.withCachedStatement(sql: "insert into t1(a) values (?);") { statement in
+				try statement.bind(value: i, toParameter: 1)
+				try statement.execute()
+				statements.append(statement.withUnsafeRawSQLiteStatement { $0 })
+			}
+		}
+		XCTAssertEqual(Set(statements).count, 1)
+
+		let count: Int = try db.withCachedStatement(sql: Self.countSQL) { try $0.front() }
+		XCTAssertEqual(count, 3)
+	}
+
+	func testStaticSQLLiteralsAreCachedSeparately() throws {
+		let db = try Database()
+		let one: Int = try db.withCachedStatement(sql: "select 1;") { try $0.front() }
+		let two: Int = try db.withCachedStatement(sql: "select 2;") { try $0.front() }
+		XCTAssertEqual(one, 1)
+		XCTAssertEqual(two, 2)
+	}
+
+	func testStaticSQLWithSameTextIsSameStatement() throws {
+		let db = try Database()
+		// Separate literals with the same text
+		let first = try db.withCachedStatement(sql: "select 3;") { $0.withUnsafeRawSQLiteStatement { $0 } }
+		let second = try db.withCachedStatement(sql: "select 3;") { $0.withUnsafeRawSQLiteStatement { $0 } }
+		XCTAssertEqual(first, second)
+
+		let other = try db.withCachedStatement(sql: "select 3 ;") { $0.withUnsafeRawSQLiteStatement { $0 } }
+		XCTAssertNotEqual(first, other)
+	}
+
+	func testCacheStaticSQLInAdvance() throws {
+		let db = try Database()
+		try db.execute(sql: "create table t1(a);")
+
+		try db.cacheStatement(sql: "select count(*) from t1;")
+		let cached = try db.withCachedStatement(sql: Self.countSQL) { $0.withUnsafeRawSQLiteStatement { $0 } }
+
+		// Caching again does nothing
+		try db.cacheStatement(sql: "select count(*) from t1;")
+		let reused = try db.withCachedStatement(sql: Self.countSQL) { $0.withUnsafeRawSQLiteStatement { $0 } }
+		XCTAssertEqual(cached, reused)
+
+		// Errors are reported when caching
+		XCTAssertThrowsError(try db.cacheStatement(sql: "select * from missing;"))
+		XCTAssertThrowsError(try db.cacheStatement(sql: ""))
+	}
+
+	func testStaticSQLInUseThrows() throws {
+		let db = try Database()
+		try db.batch(sql: "create table t1(a); insert into t1(a) values (1), (2);")
+
+		try db.withCachedStatement(sql: Self.countSQL) { _ in
+			XCTAssertThrowsError(try db.withCachedStatement(sql: Self.countSQL) { _ in })
+		}
+		XCTAssertNoThrow(try db.withCachedStatement(sql: Self.countSQL) { _ in })
+	}
+
+	func testStaticSQLKeysAreSeparateFromCallerKeys() throws {
+		let db = try Database()
+		try db.batch(sql: "create table t1(a); insert into t1(a) values (1);")
+		let count: Int = try db.withCachedStatement(sql: Self.countSQL) { try $0.front() }
+		XCTAssertEqual(count, 1)
+
+		// A caller's key with the same text is a different key
+		XCTAssertFalse(db.removeCachedStatement(forKey: Self.countSQL.description))
+		XCTAssertThrowsError(try db.withCachedStatement(forKey: Self.countSQL.description) { _ in })
+
+		// Removing all cached statements includes static SQL, which is compiled again when next used
+		db.removeAllCachedStatements()
+		let recount: Int = try db.withCachedStatement(sql: Self.countSQL) { try $0.front() }
+		XCTAssertEqual(recount, 1)
+	}
+
+	func testStaticSQLCompilationErrorIsNotCached() throws {
+		let db = try Database()
+		XCTAssertThrowsError(try db.withCachedStatement(sql: "select * from missing;") { _ in })
+
+		// The table now exists, so the statement compiles
+		try db.execute(sql: "create table missing(a);")
+		for _ in 1...2 {
+			XCTAssertNoThrow(try db.withCachedStatement(sql: "select * from missing;") { _ in })
+		}
+		XCTAssertThrowsError(try db.withCachedStatement(sql: "") { _ in })
+	}
+
 	func testEmptySQL() throws {
 		let db = try Database()
 		XCTAssertThrowsError(try db.prepare(sql: ""))

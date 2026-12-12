@@ -313,6 +313,9 @@ extension Database {
 	///
 	/// If a statement was already stored for `key` it is replaced.
 	///
+	/// SQL known at compile time can instead be cached using ``cacheStatement(sql:)`` or on first
+	/// use by ``withCachedStatement(sql:_:)``.
+	///
 	/// - Parameter sql: The SQL statement to prepare.
 	/// - Parameter key: A key used to identify the statement.
 	///
@@ -341,6 +344,8 @@ extension Database {
 	}
 
 	/// Removes all cached SQL statements.
+	///
+	/// This includes statements cached using static SQL, which are compiled again when next used.
 	public func removeAllCachedStatements() {
 		let cachedStatements = statementCache
 		statementCache.removeAll()
@@ -388,12 +393,123 @@ extension Database {
 
 #if DEBUG
 		// A retained statement would remain in use after this method returns
-		precondition(isKnownUniquelyReferenced(&statement), "Cached statement for key \"\(key)\" was retained outside withCachedStatement(forKey:_:)")
+		precondition(isKnownUniquelyReferenced(&statement), "Cached statement for key \"\(key)\" was retained outside the closure passed to withCachedStatement")
 #endif
 
 		return result
 	}
+}
 
+/// The key for a statement cached by ``cacheStatement(sql:)`` or ``withCachedStatement(sql:_:)``.
+///
+/// Keys with the same SQL text are equal even if the text is stored by separate literals.
+/// The text is compared and hashed directly without creating a `String`.
+private struct StaticSQLKey: Hashable, CustomStringConvertible {
+	/// The SQL text.
+	let sql: StaticString
+
+	/// Creates a key for `sql`, or returns `nil` if `sql` is stored without a pointer.
+	///
+	/// A literal consisting of a single Unicode scalar is stored without a pointer.
+	init?(_ sql: StaticString) {
+		guard sql.hasPointerRepresentation else {
+			return nil
+		}
+		self.sql = sql
+	}
+
+	var description: String {
+		sql.description
+	}
+
+	static func == (lhs: Self, rhs: Self) -> Bool {
+		let count = lhs.sql.utf8CodeUnitCount
+		guard count == rhs.sql.utf8CodeUnitCount else {
+			return false
+		}
+		// Literals at the same address have the same text
+		return lhs.sql.utf8Start == rhs.sql.utf8Start || memcmp(lhs.sql.utf8Start, rhs.sql.utf8Start, count) == 0
+	}
+
+	func hash(into hasher: inout Hasher) {
+		hasher.combine(bytes: UnsafeRawBufferPointer(start: sql.utf8Start, count: sql.utf8CodeUnitCount))
+	}
+}
+
+extension Database {
+	/// Compiles and caches an SQL statement for later use with ``withCachedStatement(sql:_:)``.
+	///
+	/// Caching a statement in advance reports errors in `sql`, for example a missing table,
+	/// before the statement is used, and avoids compiling it when first used.
+	///
+	/// If `sql` is already cached this method does nothing. Separate literals with the same
+	/// text are the same statement.
+	///
+	/// - Parameter sql: The SQL statement to prepare.
+	///
+	/// - Throws: An error if `sql` could not be compiled.
+	public func cacheStatement(sql: StaticString) throws {
+		_ = try cachedStatementKey(sql: sql)
+	}
+
+	/// Executes a cached SQL statement and after execution resets the statement.
+	///
+	/// The statement is compiled and cached the first time `sql` is used, unless it was cached
+	/// in advance by ``cacheStatement(sql:)``, and reused afterwards. Separate literals with the
+	/// same text are the same statement.
+	///
+	/// Because `sql` must be a string literal the number of cached statements is limited by the
+	/// number of literals passed to this method, and SQL built using string interpolation can't be
+	/// used. To execute SQL created at runtime use ``prepare(sql:)``, or ``cacheStatement(sql:forKey:)``
+	/// to cache it explicitly.
+	///
+	/// ```swift
+	/// let count: Int = try db.withCachedStatement(sql: "SELECT count(*) FROM t1 WHERE a = ?;") { statement in
+	///     try statement.bind(value: 42, toParameter: 1)
+	///     return try statement.front()
+	/// }
+	/// ```
+	///
+	/// This method does not clear bound host parameters.
+	///
+	/// The statement may be used by only one call at a time, and must not be retained outside
+	/// `block`.
+	///
+	/// - Parameter sql: The SQL statement to execute.
+	/// - Parameter block: A closure performing the statement operation.
+	/// - Parameter statement: A `Statement` used for statement access within `block`.
+	///
+	/// - Throws: An error if `sql` could not be compiled or the statement is in use, any error
+	///   thrown by `block`, or an error if the statement could not be reset.
+	///
+	/// - Returns: The value returned by `block`.
+	public func withCachedStatement<T>(sql: StaticString, _ block: (_ statement: Statement) throws -> T) throws -> T {
+		try withCachedStatement(forKey: try cachedStatementKey(sql: sql), block)
+	}
+
+	/// Returns the cache key for `sql`, compiling and caching the statement if it isn't cached.
+	///
+	/// - Parameter sql: The SQL statement.
+	///
+	/// - Throws: An error if `sql` could not be compiled.
+	///
+	/// - Returns: The cache key for `sql`.
+	private func cachedStatementKey(sql: StaticString) throws -> AnyHashable {
+		// A literal consisting of a single Unicode scalar is stored without a pointer,
+		// and can't be an SQL statement
+		guard let staticSQLKey = StaticSQLKey(sql) else {
+			throw DatabaseError("SQL \"\(sql)\" does not contain a statement")
+		}
+		let key = AnyHashable(staticSQLKey)
+		if statementCache[key] == nil {
+			let stmt = try compileStatement(db, sql: sql.description, flags: UInt32(SQLITE_PREPARE_PERSISTENT))
+			statementCache[key] = CachedStatement(stmt: stmt)
+		}
+		return key
+	}
+}
+
+extension Database {
 	/// Returns a cached statement's `sqlite3_stmt *` object when its `Statement` is deallocated.
 	///
 	/// The statement is reset for later use. If the statement was removed or replaced while it was
