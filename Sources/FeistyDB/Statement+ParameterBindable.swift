@@ -96,7 +96,8 @@ extension Statement {
 	/// - Throws: An error if one of `values` could not be bound.
 	///
 	/// - Returns: `self`.
-	@discardableResult public func bind<C: Collection>(parameterValues values: C) throws -> Statement where C.Element: ParameterBindable {
+	@discardableResult
+	public func bind<C: Collection>(parameterValues values: C) throws -> Statement where C.Element: ParameterBindable {
 		var index: Int32 = 1
 		for value in values {
 			try value.bind(to: stmt, parameter: index)
@@ -112,7 +113,8 @@ extension Statement {
 	/// - Throws: An error if the SQL parameter *name* does not exist or *value* could not be bound.
 	///
 	/// - Returns: `self`.
-	@discardableResult public func bind<C: Collection, V: ParameterBindable>(parameters: C) throws -> Statement where C.Element == (key: String, value: V) {
+	@discardableResult
+	public func bind<C: Collection, V: ParameterBindable>(parameters: C) throws -> Statement where C.Element == (key: String, value: V) {
 		for (name, value) in parameters {
 			let index = sqlite3_bind_parameter_index(stmt, name)
 			guard index > 0 else {
@@ -134,7 +136,8 @@ extension Statement {
 	/// - Throws: An error if one of `values` could not be bound.
 	///
 	/// - Returns: `self`.
-	@discardableResult public func bind(parameterValues values: [ParameterBindable?]) throws -> Statement {
+	@discardableResult
+	public func bind(parameterValues values: [ParameterBindable?]) throws -> Statement {
 		var index: Int32 = 1
 		for value in values {
 			if let value = value {
@@ -156,7 +159,8 @@ extension Statement {
 	/// - Throws: An error if the SQL parameter *name* does not exist or *value* could not be bound.
 	///
 	/// - Returns: `self`.
-	@discardableResult public func bind(parameters: [String: ParameterBindable?]) throws -> Statement {
+	@discardableResult
+	public func bind(parameters: [String: ParameterBindable?]) throws -> Statement {
 		for (name, value) in parameters {
 			let index = sqlite3_bind_parameter_index(stmt, name)
 			guard index > 0 else {
