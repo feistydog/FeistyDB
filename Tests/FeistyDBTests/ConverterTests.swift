@@ -67,10 +67,10 @@ final class ConverterTests: XCTestCase {
 		try insert(Money(cents: 1999), using: .cents, into: db)
 
 		// Stored as a plain integer
-		let stored: Int64 = try db.prepare(sql: "select a from t1;").front()
+		let stored: Int64 = try db.prepare(sql: "select a from t1;").scalar()
 		XCTAssertEqual(stored, 1999)
 
-		let money: Money? = try db.prepare(sql: "select a from t1;").front(using: .cents)
+		let money: Money? = try db.prepare(sql: "select a from t1;").scalar(using: .cents)
 		XCTAssertEqual(money, Money(cents: 1999))
 	}
 
@@ -78,7 +78,7 @@ final class ConverterTests: XCTestCase {
 		let db = try makeDatabase()
 		try db.execute(sql: "insert into t1(a) values (21);")
 		let doubled = ColumnConverter<Int>.default.map { $0 * 2 }
-		let value: Int? = try db.prepare(sql: "select a from t1;").front(using: doubled)
+		let value: Int? = try db.prepare(sql: "select a from t1;").scalar(using: doubled)
 		XCTAssertEqual(value, 42)
 	}
 
@@ -104,16 +104,16 @@ final class ConverterTests: XCTestCase {
 		let db = try makeDatabase()
 		try insert(date, using: .timeIntervalSince1970, into: db)
 
-		let stored: Double = try db.prepare(sql: "select a from t1;").front()
+		let stored: Double = try db.prepare(sql: "select a from t1;").scalar()
 		XCTAssertEqual(stored, 1_700_000_000)
 
-		let value: Date? = try db.prepare(sql: "select a from t1;").front(using: .timeIntervalSince1970)
+		let value: Date? = try db.prepare(sql: "select a from t1;").scalar(using: .timeIntervalSince1970)
 		XCTAssertEqual(value, date)
 	}
 
 	func testDateTimeIntervalSince1970ReadsSQLiteUnixEpoch() throws {
 		let db = try Database()
-		let value: Date? = try db.prepare(sql: "select unixepoch('2023-11-14 22:13:20');").front(using: .timeIntervalSince1970)
+		let value: Date? = try db.prepare(sql: "select unixepoch('2023-11-14 22:13:20');").scalar(using: .timeIntervalSince1970)
 		XCTAssertEqual(value, date)
 	}
 
@@ -121,14 +121,14 @@ final class ConverterTests: XCTestCase {
 		let db = try makeDatabase()
 		try insert(date, using: .timeIntervalSinceReferenceDate, into: db)
 
-		let stored: Double = try db.prepare(sql: "select a from t1;").front()
+		let stored: Double = try db.prepare(sql: "select a from t1;").scalar()
 		XCTAssertEqual(stored, date.timeIntervalSinceReferenceDate)
 
-		let value: Date? = try db.prepare(sql: "select a from t1;").front(using: .timeIntervalSinceReferenceDate)
+		let value: Date? = try db.prepare(sql: "select a from t1;").scalar(using: .timeIntervalSinceReferenceDate)
 		XCTAssertEqual(value, date)
 
 		// Matches the `Date: ColumnConvertible` conformance
-		let plain: Date = try db.prepare(sql: "select a from t1;").front()
+		let plain: Date = try db.prepare(sql: "select a from t1;").scalar()
 		XCTAssertEqual(plain, date)
 	}
 
@@ -140,17 +140,17 @@ final class ConverterTests: XCTestCase {
 		let db = try makeDatabase()
 		try insert(date, using: .iso8601, into: db)
 
-		let stored: String = try db.prepare(sql: "select a from t1;").front()
+		let stored: String = try db.prepare(sql: "select a from t1;").scalar()
 		XCTAssertEqual(stored, "2023-11-14T22:13:20Z")
 
-		let value: Date? = try db.prepare(sql: "select a from t1;").front(using: .iso8601)
+		let value: Date? = try db.prepare(sql: "select a from t1;").scalar(using: .iso8601)
 		XCTAssertEqual(value, date)
 
 		// A date formatted by SQLite
-		let fromSQLite: Date? = try db.prepare(sql: "select strftime('%Y-%m-%dT%H:%M:%SZ', 1700000000, 'unixepoch');").front(using: .iso8601)
+		let fromSQLite: Date? = try db.prepare(sql: "select strftime('%Y-%m-%dT%H:%M:%SZ', 1700000000, 'unixepoch');").scalar(using: .iso8601)
 		XCTAssertEqual(fromSQLite, date)
 
-		XCTAssertThrowsError(try db.prepare(sql: "select 'not a date';").front(using: ColumnConverter<Date>.iso8601))
+		XCTAssertThrowsError(try db.prepare(sql: "select 'not a date';").scalar(using: ColumnConverter<Date>.iso8601))
 	}
 
 	// MARK: - UUIDs
@@ -160,13 +160,13 @@ final class ConverterTests: XCTestCase {
 		let uuid = UUID()
 		try insert(uuid, using: .uuidString, into: db)
 
-		let type: String = try db.prepare(sql: "select typeof(a) from t1;").front()
+		let type: String = try db.prepare(sql: "select typeof(a) from t1;").scalar()
 		XCTAssertEqual(type, "text")
 
-		let value: UUID? = try db.prepare(sql: "select a from t1;").front(using: .uuidString)
+		let value: UUID? = try db.prepare(sql: "select a from t1;").scalar(using: .uuidString)
 		XCTAssertEqual(value, uuid)
 
-		XCTAssertThrowsError(try db.prepare(sql: "select 'not a uuid';").front(using: ColumnConverter<UUID>.uuidString))
+		XCTAssertThrowsError(try db.prepare(sql: "select 'not a uuid';").scalar(using: ColumnConverter<UUID>.uuidString))
 	}
 
 	func testUUIDBytes() throws {
@@ -174,13 +174,13 @@ final class ConverterTests: XCTestCase {
 		let uuid = UUID()
 		try insert(uuid, using: .uuidBytes, into: db)
 
-		let length: Int = try db.prepare(sql: "select length(a) from t1 where typeof(a) = 'blob';").front()
+		let length: Int = try db.prepare(sql: "select length(a) from t1 where typeof(a) = 'blob';").scalar()
 		XCTAssertEqual(length, 16)
 
-		let value: UUID? = try db.prepare(sql: "select a from t1;").front(using: .uuidBytes)
+		let value: UUID? = try db.prepare(sql: "select a from t1;").scalar(using: .uuidBytes)
 		XCTAssertEqual(value, uuid)
 
-		XCTAssertThrowsError(try db.prepare(sql: "select x'0102';").front(using: ColumnConverter<UUID>.uuidBytes))
+		XCTAssertThrowsError(try db.prepare(sql: "select x'0102';").scalar(using: ColumnConverter<UUID>.uuidBytes))
 	}
 
 	// MARK: - Raw values
@@ -189,13 +189,13 @@ final class ConverterTests: XCTestCase {
 		let db = try makeDatabase()
 		try insert(Status.archived, using: .rawValue, into: db)
 
-		let stored: String = try db.prepare(sql: "select a from t1;").front()
+		let stored: String = try db.prepare(sql: "select a from t1;").scalar()
 		XCTAssertEqual(stored, "archived")
 
-		let value: Status? = try db.prepare(sql: "select a from t1;").front(using: .rawValue)
+		let value: Status? = try db.prepare(sql: "select a from t1;").scalar(using: .rawValue)
 		XCTAssertEqual(value, .archived)
 
-		XCTAssertThrowsError(try db.prepare(sql: "select 'deleted';").front(using: ColumnConverter<Status>.rawValue))
+		XCTAssertThrowsError(try db.prepare(sql: "select 'deleted';").scalar(using: ColumnConverter<Status>.rawValue))
 	}
 
 	// MARK: - JSON
@@ -211,18 +211,18 @@ final class ConverterTests: XCTestCase {
 		let payload = Payload(name: "Lu", date: date)
 		try insert(payload, using: .json(encoder: encoder), into: db)
 
-		let type: String = try db.prepare(sql: "select typeof(a) from t1;").front()
+		let type: String = try db.prepare(sql: "select typeof(a) from t1;").scalar()
 		XCTAssertEqual(type, "text")
-		let stored: String = try db.prepare(sql: "select a from t1;").front()
+		let stored: String = try db.prepare(sql: "select a from t1;").scalar()
 		XCTAssertEqual(stored, #"{"date":"2023-11-14T22:13:20Z","name":"Lu"}"#)
-		let name: String = try db.prepare(sql: "select json_extract(a, '$.name') from t1;").front()
+		let name: String = try db.prepare(sql: "select json_extract(a, '$.name') from t1;").scalar()
 		XCTAssertEqual(name, "Lu")
 
-		let value: Payload? = try db.prepare(sql: "select a from t1;").front(using: .json(decoder: decoder))
+		let value: Payload? = try db.prepare(sql: "select a from t1;").scalar(using: .json(decoder: decoder))
 		XCTAssertEqual(value, payload)
 
 		// JSON stored as a BLOB can also be decoded
-		let blobValue: Payload? = try db.prepare(sql: "select cast(a as blob) from t1;").front(using: .json(decoder: decoder))
+		let blobValue: Payload? = try db.prepare(sql: "select cast(a as blob) from t1;").scalar(using: .json(decoder: decoder))
 		XCTAssertEqual(blobValue, payload)
 
 		// JSONB is stored by converting in SQL and read back by converting to text
@@ -230,15 +230,15 @@ final class ConverterTests: XCTestCase {
 		let insertJSONB = try db.prepare(sql: "insert into t2(a) values (jsonb(?));")
 		try insertJSONB.bind(value: payload, using: .json(encoder: encoder), toParameter: 1)
 		try insertJSONB.execute()
-		let jsonbType: String = try db.prepare(sql: "select typeof(a) from t2;").front()
+		let jsonbType: String = try db.prepare(sql: "select typeof(a) from t2;").scalar()
 		XCTAssertEqual(jsonbType, "blob")
-		let jsonbValue: Payload? = try db.prepare(sql: "select json(a) from t2;").front(using: .json(decoder: decoder))
+		let jsonbValue: Payload? = try db.prepare(sql: "select json(a) from t2;").scalar(using: .json(decoder: decoder))
 		XCTAssertEqual(jsonbValue, payload)
-		XCTAssertThrowsError(try db.prepare(sql: "select a from t2;").front(using: ColumnConverter<Payload>.json(decoder: decoder)))
+		XCTAssertThrowsError(try db.prepare(sql: "select a from t2;").scalar(using: ColumnConverter<Payload>.json(decoder: decoder)))
 
 		// The decoder's strategies are used
-		XCTAssertThrowsError(try db.prepare(sql: "select a from t1;").front(using: ColumnConverter<Payload>.json()))
-		XCTAssertThrowsError(try db.prepare(sql: "select 'not json';").front(using: ColumnConverter<Payload>.json(decoder: decoder)))
+		XCTAssertThrowsError(try db.prepare(sql: "select a from t1;").scalar(using: ColumnConverter<Payload>.json()))
+		XCTAssertThrowsError(try db.prepare(sql: "select 'not json';").scalar(using: ColumnConverter<Payload>.json(decoder: decoder)))
 	}
 
 	// MARK: - NULL handling
@@ -248,7 +248,7 @@ final class ConverterTests: XCTestCase {
 		let missing: Date? = nil
 		try insert(missing, using: .timeIntervalSince1970, into: db)
 
-		let type: String = try db.prepare(sql: "select typeof(a) from t1;").front()
+		let type: String = try db.prepare(sql: "select typeof(a) from t1;").scalar()
 		XCTAssertEqual(type, "null")
 
 		try db.prepare(sql: "select a from t1;").results { row in
@@ -257,13 +257,13 @@ final class ConverterTests: XCTestCase {
 			XCTAssertThrowsError(try row.value(at: 0, using: .timeIntervalSince1970) as Date)
 		}
 
-		let front: Date? = try db.prepare(sql: "select a from t1;").front(using: .timeIntervalSince1970)
-		XCTAssertNil(front)
+		let scalar: Date? = try db.prepare(sql: "select a from t1;").scalar(using: .timeIntervalSince1970)
+		XCTAssertNil(scalar)
 	}
 
 	func testFrontWithNoRows() throws {
 		let db = try makeDatabase()
-		let value: Date? = try db.prepare(sql: "select a from t1;").front(using: .timeIntervalSince1970)
+		let value: Date? = try db.prepare(sql: "select a from t1;").scalar(using: .timeIntervalSince1970)
 		XCTAssertNil(value)
 	}
 

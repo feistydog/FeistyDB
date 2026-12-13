@@ -50,7 +50,7 @@ final class DatabaseActorTests: XCTestCase {
 	}
 
 	func rowCount(_ dbActor: DatabaseActor) async throws -> Int {
-		try await dbActor.perform { db in try db.prepare(sql: "select count(*) from t1;").front() }
+		try await dbActor.perform { db in try db.prepare(sql: "select count(*) from t1;").scalar() }
 	}
 
 	func isInAutocommitMode(_ dbActor: DatabaseActor) async -> Bool {
@@ -60,7 +60,7 @@ final class DatabaseActorTests: XCTestCase {
 	func testPerformReturnsNonSendable() async throws {
 		let dbActor = try DatabaseActor()
 		let item = try await dbActor.perform { db in
-			let value: Int = try db.prepare(sql: "select 42;").front()
+			let value: Int = try db.prepare(sql: "select 42;").scalar()
 			return Item(value: value)
 		}
 		XCTAssertEqual(item.value, 42)
@@ -186,7 +186,7 @@ final class DatabaseActorTests: XCTestCase {
 
 		// Returns a value computed from a consistent snapshot
 		let total: Int = try await dbActor.readTransaction { db in
-			try db.prepare(sql: "select sum(a) from t1;").front()
+			try db.prepare(sql: "select sum(a) from t1;").scalar()
 		}
 		XCTAssertEqual(total, 6)
 

@@ -62,7 +62,7 @@ extension Statement {
 	/// - Throws: An error if there are no columns.
 	///
 	/// - Returns: The value of the leftmost column in the first result row.
-	public func front() throws -> DatabaseValue? {
+	public func scalar() throws -> DatabaseValue? {
 		return try firstRow()?.value(at: 0)
 	}
 
@@ -71,7 +71,7 @@ extension Statement {
 	/// - Throws: An error if there are no rows or columns.
 	///
 	/// - Returns: The value of the leftmost column in the first result row.
-	public func front() throws -> DatabaseValue {
+	public func scalar() throws -> DatabaseValue {
 		guard let row = try firstRow() else {
 			throw DatabaseError("Statement returned no rows")
 		}

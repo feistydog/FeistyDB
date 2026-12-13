@@ -63,7 +63,7 @@ class FeistyDBPerformanceTests: XCTestCase {
 			stopMeasuring()
 
 			s = try! db.prepare(sql: "select count(*) from t1;")
-			let count: Int = try! s.front()
+			let count: Int = try! s.scalar()
 
 			XCTAssertEqual(count, rowCount)
 		}
@@ -94,7 +94,7 @@ class FeistyDBPerformanceTests: XCTestCase {
 			stopMeasuring()
 
 			s = try! db.prepare(sql: "select count(*) from t1;")
-			let count: Int = try! s.front()
+			let count: Int = try! s.scalar()
 
 			XCTAssertEqual(count, rowCount)
 		}
@@ -125,7 +125,7 @@ class FeistyDBPerformanceTests: XCTestCase {
 			stopMeasuring()
 
 			s = try! db.prepare(sql: "select count(*) from t1;")
-			let count: Int = try! s.front()
+			let count: Int = try! s.scalar()
 
 			XCTAssertEqual(count, rowCount)
 		}

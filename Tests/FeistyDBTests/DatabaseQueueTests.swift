@@ -42,7 +42,7 @@ final class DatabaseQueueTests: XCTestCase {
 	func testSyncReturnsNonSendable() throws {
 		let dbQueue = try DatabaseQueue(label: "test")
 		let item = try dbQueue.sync { db in
-			let value: Int = try db.prepare(sql: "select 42;").front()
+			let value: Int = try db.prepare(sql: "select 42;").scalar()
 			return Item(value: value)
 		}
 		XCTAssertEqual(item.value, 42)
@@ -51,7 +51,7 @@ final class DatabaseQueueTests: XCTestCase {
 	func testPerformReturnsNonSendable() async throws {
 		let dbQueue = try DatabaseQueue(label: "test")
 		let item = try await dbQueue.perform { db in
-			let value: Int = try db.prepare(sql: "select 42;").front()
+			let value: Int = try db.prepare(sql: "select 42;").scalar()
 			return Item(value: value)
 		}
 		XCTAssertEqual(item.value, 42)
@@ -70,7 +70,7 @@ final class DatabaseQueueTests: XCTestCase {
 	func testTransactionReturnsNonSendable() async throws {
 		let dbQueue = try DatabaseQueue(label: "test")
 		let item = try await dbQueue.performTransaction { db, action in
-			let value: Int = try db.prepare(sql: "select 42;").front()
+			let value: Int = try db.prepare(sql: "select 42;").scalar()
 			action = .rollback
 			return Item(value: value)
 		}
@@ -90,7 +90,7 @@ final class DatabaseQueueTests: XCTestCase {
 		XCTAssertTrue(inAutocommit)
 		try dbQueue.transaction { _, _ in }   // fails if the savepoint left a transaction open
 
-		let count: Int = try dbQueue.sync { db in try db.prepare(sql: "select count(*) from t1;").front() }
+		let count: Int = try dbQueue.sync { db in try db.prepare(sql: "select count(*) from t1;").scalar() }
 		XCTAssertEqual(count, 0)
 	}
 
@@ -137,7 +137,7 @@ final class DatabaseQueueTests: XCTestCase {
 		XCTAssertEqual(rowids, Set(1 ... Int64(taskCount)))
 
 		let count: Int = try await dbQueue.perform { db in
-			try db.prepare(sql: "select count(*) from t1;").front()
+			try db.prepare(sql: "select count(*) from t1;").scalar()
 		}
 		XCTAssertEqual(count, taskCount)
 	}
@@ -162,7 +162,7 @@ final class DatabaseQueueTests: XCTestCase {
 		}
 
 		let count: Int = try dbQueue.sync { db in
-			try db.prepare(sql: "select count(*) from t1;").front()
+			try db.prepare(sql: "select count(*) from t1;").scalar()
 		}
 		XCTAssertEqual(count, 50)
 	}
@@ -174,7 +174,7 @@ final class DatabaseQueueTests: XCTestCase {
 		dbQueue.async({ db in
 			try db.execute(sql: "create table t1(a);")
 			try db.execute(sql: "insert into t1(a) values (1);")
-			let count: Int = try db.prepare(sql: "select count(*) from t1;").front()
+			let count: Int = try db.prepare(sql: "select count(*) from t1;").scalar()
 			return count
 		}, completion: { result in
 			XCTAssertEqual(try? result.get(), 1)
@@ -243,7 +243,7 @@ final class DatabaseQueueTests: XCTestCase {
 	func testReadQueuesWithConcurrentWrites() async throws {
 		let dbQueue = try DatabaseQueue(url: temporaryDatabaseURL(), label: "write")
 		try await dbQueue.perform { db in
-			let mode: String = try db.prepare(sql: "pragma journal_mode=wal;").front()
+			let mode: String = try db.prepare(sql: "pragma journal_mode=wal;").scalar()
 			XCTAssertEqual(mode, "wal")
 			try db.execute(sql: "create table t1(a);")
 		}
@@ -272,7 +272,7 @@ final class DatabaseQueueTests: XCTestCase {
 				group.addTask {
 					for _ in 0 ..< 50 {
 						let count: Int = try await readQueue.perform { db in
-							try db.prepare(sql: "select count(*) from t1;").front()
+							try db.prepare(sql: "select count(*) from t1;").scalar()
 						}
 						XCTAssertEqual(count % batchSize, 0, "Read queue saw an uncommitted transaction")
 					}
@@ -285,7 +285,7 @@ final class DatabaseQueueTests: XCTestCase {
 		// After all writes, every read queue sees all rows
 		for readQueue in readQueues {
 			let count: Int = try await readQueue.performReadTransaction { db in
-				try db.prepare(sql: "select count(*) from t1;").front()
+				try db.prepare(sql: "select count(*) from t1;").scalar()
 			}
 			XCTAssertEqual(count, batchCount * batchSize)
 		}
@@ -311,7 +311,7 @@ final class DatabaseQueueTests: XCTestCase {
 
 		let count: Int = try dbQueue.sync { db in
 			db.removeCommitHook()
-			return try db.prepare(sql: "select count(*) from t1;").front()
+			return try db.prepare(sql: "select count(*) from t1;").scalar()
 		}
 		XCTAssertEqual(count, 0)
 	}
@@ -340,7 +340,7 @@ final class DatabaseQueueTests: XCTestCase {
 	}
 
 	func rowCount(_ dbQueue: DatabaseQueue) throws -> Int {
-		try dbQueue.sync { db in try db.prepare(sql: "select count(*) from t1;").front() }
+		try dbQueue.sync { db in try db.prepare(sql: "select count(*) from t1;").scalar() }
 	}
 
 	func testQueueReadTransaction() async throws {
@@ -350,7 +350,7 @@ final class DatabaseQueueTests: XCTestCase {
 
 		// Returns a value computed from a consistent snapshot
 		let total: Int = try dbQueue.readTransaction { db in
-			try db.prepare(sql: "select sum(a) from t1;").front()
+			try db.prepare(sql: "select sum(a) from t1;").scalar()
 		}
 		XCTAssertEqual(total, 6)
 
@@ -363,13 +363,13 @@ final class DatabaseQueueTests: XCTestCase {
 
 		// Async variants
 		let count = try await dbQueue.performReadTransaction { db -> Int in
-			try db.prepare(sql: "select count(*) from t1;").front()
+			try db.prepare(sql: "select count(*) from t1;").scalar()
 		}
 		XCTAssertEqual(count, 3)
 
 		let expectation = expectation(description: "completion called")
 		dbQueue.asyncReadTransaction({ db -> Int in
-			try db.prepare(sql: "select max(a) from t1;").front()
+			try db.prepare(sql: "select max(a) from t1;").scalar()
 		}, completion: { result in
 			XCTAssertEqual(try? result.get(), 3)
 			expectation.fulfill()
