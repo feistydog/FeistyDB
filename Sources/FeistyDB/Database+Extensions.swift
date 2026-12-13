@@ -20,7 +20,7 @@ extension Database {
 	/// ```swift
 	/// let db = try Database()
 	/// try db.addExtensions([.uuid, .sha3])
-	/// let uuid: String = try db.prepare(sql: "SELECT uuid();").front()
+	/// let uuid: String = try db.prepare(sql: "SELECT uuid();").scalar()
 	/// ```
 	///
 	/// - Parameter extensions: The extensions to add.
