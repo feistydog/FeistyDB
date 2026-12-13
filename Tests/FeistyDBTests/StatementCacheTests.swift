@@ -155,6 +155,31 @@ final class StatementCacheTests: XCTestCase {
 		XCTAssertNotEqual(first, other)
 	}
 
+	func testRemoveStaticSQL() throws {
+		let db = try Database()
+		XCTAssertFalse(db.removeCachedStatement(sql: "select 4;"))
+
+		try db.withCachedStatement(sql: "select 4;") { _ in }
+		try db.cacheStatement(sql: "select 5;")
+		XCTAssertTrue(db.removeCachedStatement(sql: "select 4;"))
+		XCTAssertFalse(db.removeCachedStatement(sql: "select 4;"))
+
+		// Other statements are unaffected
+		XCTAssertTrue(db.removeCachedStatement(sql: "select 5;"))
+
+		// The statement is compiled again when next used
+		let four: Int = try db.withCachedStatement(sql: "select 4;") { try $0.front() }
+		XCTAssertEqual(four, 4)
+
+		// A statement in use remains usable
+		let value: Int = try db.withCachedStatement(sql: "select 4;") { statement in
+			XCTAssertTrue(db.removeCachedStatement(sql: "select 4;"))
+			return try statement.front()
+		}
+		XCTAssertEqual(value, 4)
+		XCTAssertFalse(db.removeCachedStatement(sql: "select 4;"))
+	}
+
 	func testCacheStaticSQLInAdvance() throws {
 		let db = try Database()
 		try db.execute(sql: "create table t1(a);")
