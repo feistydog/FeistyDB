@@ -38,17 +38,6 @@ extension Row {
 		return try value(at: statement.index(ofColumn: name))
 	}
 
-	/// Returns the value of the leftmost column.
-	///
-	/// This is a shortcut for `value(at: 0)`.
-	///
-	/// - Throws: An error if there are no columns.
-	///
-	/// - Returns: The column's value.
-	public func leftmostValue() throws -> DatabaseValue {
-		return try value(at: 0)
-	}
-
 	/// Returns a dictionary of the row's values keyed by column name.
 	///
 	/// - Returns: A dictionary of the row's values.

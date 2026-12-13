@@ -34,15 +34,4 @@ extension Row {
 	public func value<T: DatabaseSerializable>(named name: String) throws -> T {
 		return try T.deserialize(from: value(named: name))
 	}
-
-	/// Returns the value of the leftmost column.
-	///
-	/// This is a shortcut for `value(at: 0)`.
-	///
-	/// - Throws: An error if there are no columns or the column contains an illegal value.
-	///
-	/// - Returns: The column's value.
-	public func leftmostValue<T: DatabaseSerializable>() throws -> T {
-		return try value(at: 0)
-	}
 }

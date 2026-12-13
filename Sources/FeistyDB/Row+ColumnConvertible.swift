@@ -108,16 +108,3 @@ extension Row {
 		return try? value(named: name)
 	}
 }
-
-extension Row {
-	/// Returns the value of the leftmost column.
-	///
-	/// This is a shortcut for `value(at: 0)`.
-	///
-	/// - Throws: An error if there are no columns or the column contains a null or illegal value.
-	///
-	/// - Returns: The column's value.
-	public func leftmostValue<T: ColumnConvertible>() throws -> T {
-		return try value(at: 0)
-	}
-}
