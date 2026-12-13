@@ -337,6 +337,8 @@ extension Database {
 
 	/// Removes a cached SQL statement.
 	///
+	/// If the statement is in use within ``withCachedStatement(forKey:_:)`` it remains usable until no longer referenced.
+	///
 	/// - Parameter key: The key used to identify the statement.
 	///
 	/// - Returns: `true` if a statement for `key` was removed, `false` if the key was not present.
@@ -354,7 +356,7 @@ extension Database {
 
 	/// Removes all cached SQL statements.
 	///
-	/// This includes statements cached using static SQL, which are compiled again when next used.
+	/// If a statement is in use within ``withCachedStatement(forKey:_:)`` or ``withCachedStatement(sql:_:)`` it remains usable until no longer referenced.
 	public func removeAllCachedStatements() {
 		let cachedStatements = statementCache
 		statementCache.removeAll()
@@ -512,6 +514,22 @@ extension Database {
 	/// - Returns: The value returned by `block`.
 	public func withCachedStatement<T>(sql: StaticString, _ block: (_ statement: Statement) throws -> T) throws -> T {
 		try withCachedStatement(forKey: try cachedStatementKey(sql: sql), block)
+	}
+
+	/// Removes an SQL statement cached using static SQL.
+	///
+	/// If the statement is in use within ``withCachedStatement(sql:_:)`` it remains usable until no longer referenced.
+	///
+	/// - Parameter sql: The SQL statement.
+	///
+	/// - Returns: `true` if the statement for `sql` was removed, `false` if it was not cached.
+	@discardableResult
+	public func removeCachedStatement(sql: StaticString) -> Bool {
+		// A literal consisting of a single Unicode scalar is never cached
+		guard let staticSQLKey = StaticSQLKey(sql) else {
+			return false
+		}
+		return removeCachedStatement(forKey: AnyHashable(staticSQLKey))
 	}
 
 	/// Returns the cache key for `sql`, compiling and caching the statement if it isn't cached.
