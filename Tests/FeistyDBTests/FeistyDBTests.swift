@@ -103,7 +103,7 @@ class FeistyDBTests: XCTestCase {
 			try! db.execute(sql: "insert into t1 default values;")
 		}
 
-		let count: Int = try! db.prepare(sql: "select count(*) from t1;").front()
+		let count: Int = try! db.prepare(sql: "select count(*) from t1;").scalar()
 
 		XCTAssertEqual(count, rowCount)
 	}
@@ -144,20 +144,20 @@ class FeistyDBTests: XCTestCase {
 		let db = try Database()
 
 		// Reading as String and DatabaseValue
-		let s: String = try db.prepare(sql: "select 'a' || char(0) || 'b';").front()
+		let s: String = try db.prepare(sql: "select 'a' || char(0) || 'b';").scalar()
 		XCTAssertEqual(s, "a\0b")
-		let v: DatabaseValue = try db.prepare(sql: "select 'a' || char(0) || 'b';").front()
+		let v: DatabaseValue = try db.prepare(sql: "select 'a' || char(0) || 'b';").scalar()
 		XCTAssertEqual(v, .text("a\0b"))
 
 		// Binding a String
-		let n: Int = try db.prepare(sql: "select octet_length(?);").bind(parameterValues: ["a\0b"]).front()
+		let n: Int = try db.prepare(sql: "select octet_length(?);").bind(parameterValues: ["a\0b"]).scalar()
 		XCTAssertEqual(n, 3)
 
 		// SQL function argument and result
 		try db.addFunction("echo", arity: 1) { $0[0] }
-		let e: String = try db.prepare(sql: "select echo('a' || char(0) || 'b');").front()
+		let e: String = try db.prepare(sql: "select echo('a' || char(0) || 'b');").scalar()
 		XCTAssertEqual(e, "a\0b")
-		let m: Int = try db.prepare(sql: "select octet_length(echo('a' || char(0) || 'b'));").front()
+		let m: Int = try db.prepare(sql: "select octet_length(echo('a' || char(0) || 'b'));").scalar()
 		XCTAssertEqual(m, 3)
 	}
 
@@ -214,24 +214,24 @@ class FeistyDBTests: XCTestCase {
 	func testIntegerColumnOutOfRange() throws {
 		let db = try Database()
 
-		XCTAssertThrowsError(try db.prepare(sql: "select 300;").front() as Int8)
-		XCTAssertThrowsError(try db.prepare(sql: "select -1;").front() as UInt8)
-		XCTAssertThrowsError(try db.prepare(sql: "select 40000;").front() as Int16)
-		XCTAssertThrowsError(try db.prepare(sql: "select -1;").front() as UInt16)
-		XCTAssertThrowsError(try db.prepare(sql: "select 3000000000;").front() as Int32)
-		XCTAssertThrowsError(try db.prepare(sql: "select -1;").front() as UInt32)
+		XCTAssertThrowsError(try db.prepare(sql: "select 300;").scalar() as Int8)
+		XCTAssertThrowsError(try db.prepare(sql: "select -1;").scalar() as UInt8)
+		XCTAssertThrowsError(try db.prepare(sql: "select 40000;").scalar() as Int16)
+		XCTAssertThrowsError(try db.prepare(sql: "select -1;").scalar() as UInt16)
+		XCTAssertThrowsError(try db.prepare(sql: "select 3000000000;").scalar() as Int32)
+		XCTAssertThrowsError(try db.prepare(sql: "select -1;").scalar() as UInt32)
 
 		// Values in range still convert
-		XCTAssertEqual(try db.prepare(sql: "select -128;").front() as Int8, -128)
-		XCTAssertEqual(try db.prepare(sql: "select 255;").front() as UInt8, 255)
+		XCTAssertEqual(try db.prepare(sql: "select -128;").scalar() as Int8, -128)
+		XCTAssertEqual(try db.prepare(sql: "select 255;").scalar() as UInt8, 255)
 
 		// UInt and UInt64 round-trip through their bit patterns
 		let statement = try db.prepare(sql: "select ?;")
 		try statement.bind(value: UInt64.max, toParameter: 1)
-		XCTAssertEqual(try statement.front() as UInt64, UInt64.max)
+		XCTAssertEqual(try statement.scalar() as UInt64, UInt64.max)
 		try statement.reset()
 		try statement.bind(value: UInt.max, toParameter: 1)
-		XCTAssertEqual(try statement.front() as UInt, UInt.max)
+		XCTAssertEqual(try statement.scalar() as UInt, UInt.max)
 	}
 
 	func testParameterNamesInBindingErrors() throws {
@@ -271,9 +271,9 @@ class FeistyDBTests: XCTestCase {
 		let pairs: KeyValuePairs<String, String> = [":a": "x", ":b": "y"]
 		try db.prepare(sql: "insert into t1(a, b) values (:a, :b);").bind(parameters: pairs).execute()
 
-		let count: Int = try db.prepare(sql: "select count(*) from t1;").front()
+		let count: Int = try db.prepare(sql: "select count(*) from t1;").scalar()
 		XCTAssertEqual(count, 2)
-		let b: String = try db.prepare(sql: "select b from t1 where a = 'x';").front()
+		let b: String = try db.prepare(sql: "select b from t1 where a = 'x';").scalar()
 		XCTAssertEqual(b, "y")
 	}
 
@@ -305,7 +305,7 @@ class FeistyDBTests: XCTestCase {
 			return XCTFail("Expected a BLOB, got \(String(describing: value))")
 		}
 
-		let point: SecureCodingPoint = try db.prepare(sql: "select a from t1;").front()
+		let point: SecureCodingPoint = try db.prepare(sql: "select a from t1;").scalar()
 		XCTAssertEqual(point.x, 3)
 		XCTAssertEqual(point.y, -4)
 
@@ -329,7 +329,7 @@ class FeistyDBTests: XCTestCase {
 
 		// Only the root class is passed to the unarchiver; the nested points are
 		// permitted by `decodeObject(of:forKey:)` in `init(coder:)`
-		let result: SecureCodingSegment = try db.prepare(sql: "select a from t1;").front()
+		let result: SecureCodingSegment = try db.prepare(sql: "select a from t1;").scalar()
 		XCTAssertEqual(result.start.x, 1)
 		XCTAssertEqual(result.start.y, 2)
 		XCTAssertEqual(result.end.x, -3)
@@ -386,7 +386,7 @@ class FeistyDBTests: XCTestCase {
 
 		for row in s {
 			for _ in row {
-				XCTAssert(try! row.leftmostValue() as Int == count)
+				XCTAssert(try! row.value(at: 0) as Int == count)
 			}
 			count += 1
 		}
@@ -447,7 +447,7 @@ class FeistyDBTests: XCTestCase {
 		}
 
 		let db = try Database(url: url)
-		let mode: String = try db.prepare(sql: "pragma journal_mode=wal;").front()
+		let mode: String = try db.prepare(sql: "pragma journal_mode=wal;").scalar()
 		XCTAssertEqual(mode, "wal")
 		try db.execute(sql: "create table t1(a);")
 
@@ -469,7 +469,7 @@ class FeistyDBTests: XCTestCase {
 		XCTAssertTrue(checkpointed)
 
 		// While a custom hook is installed SQLite reports automatic checkpoints as disabled
-		var autocheckpoint: Int = try db.prepare(sql: "pragma wal_autocheckpoint;").front()
+		var autocheckpoint: Int = try db.prepare(sql: "pragma wal_autocheckpoint;").scalar()
 		XCTAssertEqual(autocheckpoint, 0)
 
 		// Replacing the hook releases the previous one
@@ -485,7 +485,7 @@ class FeistyDBTests: XCTestCase {
 		// Removing the hook leaves automatic checkpoints disabled
 		replacementCalled = false
 		db.removeWALCommitHook()
-		autocheckpoint = try db.prepare(sql: "pragma wal_autocheckpoint;").front()
+		autocheckpoint = try db.prepare(sql: "pragma wal_autocheckpoint;").scalar()
 		XCTAssertEqual(autocheckpoint, 0)
 		try db.execute(sql: "insert into t1(a) values (3);")
 		XCTAssertFalse(replacementCalled)
@@ -497,14 +497,14 @@ class FeistyDBTests: XCTestCase {
 			return SQLITE_OK
 		}
 		try db.setWALAutocheckpoint(1000)
-		autocheckpoint = try db.prepare(sql: "pragma wal_autocheckpoint;").front()
+		autocheckpoint = try db.prepare(sql: "pragma wal_autocheckpoint;").scalar()
 		XCTAssertEqual(autocheckpoint, 1000)
 		try db.execute(sql: "insert into t1(a) values (4);")
 		XCTAssertFalse(replacementCalled)
 
 		// Setting the pragma replaces the hook; removing it afterward must not crash
 		db.setWALCommitHook { _, _, _ in SQLITE_OK }
-		autocheckpoint = try db.prepare(sql: "pragma wal_autocheckpoint=200;").front()
+		autocheckpoint = try db.prepare(sql: "pragma wal_autocheckpoint=200;").scalar()
 		XCTAssertEqual(autocheckpoint, 200)
 		db.removeWALCommitHook()
 	}
@@ -520,7 +520,7 @@ class FeistyDBTests: XCTestCase {
 		var commits = 0
 		do {
 			let db = try Database(url: url)
-			let _: String = try db.prepare(sql: "pragma journal_mode=wal;").front()
+			let _: String = try db.prepare(sql: "pragma journal_mode=wal;").scalar()
 			db.setWALCommitHook { db, schema, _ in
 				commits += 1
 				_ = try? db.walCheckpoint(schema: schema)
@@ -550,7 +550,7 @@ class FeistyDBTests: XCTestCase {
 		XCTAssertEqual(rollbacks, 0)
 		XCTAssertTrue(db.isInAutocommitMode)
 
-		let count: Int = try db.prepare(sql: "select count(*) from t1;").front()
+		let count: Int = try db.prepare(sql: "select count(*) from t1;").scalar()
 		XCTAssertEqual(count, 1)
 		XCTAssertTrue(db.isInAutocommitMode)
 	}
@@ -573,7 +573,7 @@ class FeistyDBTests: XCTestCase {
 		XCTAssertEqual(rollbacks, 1)
 		XCTAssertTrue(db.isInAutocommitMode)
 
-		let count: Int = try db.prepare(sql: "select count(*) from t1;").front()
+		let count: Int = try db.prepare(sql: "select count(*) from t1;").scalar()
 		XCTAssertEqual(count, 0)
 		XCTAssertTrue(db.isInAutocommitMode)
 	}
@@ -596,7 +596,7 @@ class FeistyDBTests: XCTestCase {
 	func testTransactionReturnsNonSendable() async throws {
 		let db = try Database()
 		let result = try db.transaction { db, action in
-			let value: Int = try db.prepare(sql: "select 42;").front()
+			let value: Int = try db.prepare(sql: "select 42;").scalar()
 			action = .rollback
 			return Item(value: value)
 		}
@@ -620,7 +620,7 @@ class FeistyDBTests: XCTestCase {
 		XCTAssertEqual(rollbacks, 0)
 		XCTAssertTrue(db.isInAutocommitMode)
 
-		let count: Int = try db.prepare(sql: "select count(*) from t1;").front()
+		let count: Int = try db.prepare(sql: "select count(*) from t1;").scalar()
 		XCTAssertEqual(count, 1)
 		XCTAssertTrue(db.isInAutocommitMode)
 	}
@@ -643,7 +643,7 @@ class FeistyDBTests: XCTestCase {
 		XCTAssertEqual(rollbacks, 1)
 		XCTAssertTrue(db.isInAutocommitMode)
 
-		let count: Int = try db.prepare(sql: "select count(*) from t1;").front()
+		let count: Int = try db.prepare(sql: "select count(*) from t1;").scalar()
 		XCTAssertEqual(count, 0)
 		XCTAssertTrue(db.isInAutocommitMode)
 	}
@@ -677,7 +677,7 @@ class FeistyDBTests: XCTestCase {
 		XCTAssertTrue(db.isInAutocommitMode)
 
 		db.removeCommitHook()
-		let count: Int = try db.prepare(sql: "select count(*) from t1;").front()
+		let count: Int = try db.prepare(sql: "select count(*) from t1;").scalar()
 		XCTAssertEqual(count, 0)
 	}
 
@@ -723,20 +723,20 @@ class FeistyDBTests: XCTestCase {
 
 		try! db.execute(sql: "insert into t1(a) values (?);", parameterValues: [a])
 
-		let b: TestStruct = try! db.prepare(sql: "select * from t1 limit 1;").front()
+		let b: TestStruct = try! db.prepare(sql: "select * from t1 limit 1;").scalar()
 
 		XCTAssertEqual(a.a, b.a)
 		XCTAssertEqual(a.c, b.c)
 		XCTAssertEqual(a.d, b.d)
 
 		// JSON is stored as text so SQLite's JSON functions can read it
-		let type: String = try! db.prepare(sql: "select typeof(a) from t1;").front()
+		let type: String = try! db.prepare(sql: "select typeof(a) from t1;").scalar()
 		XCTAssertEqual(type, "text")
-		let d: String = try! db.prepare(sql: "select json_extract(a, '$.d') from t1;").front()
+		let d: String = try! db.prepare(sql: "select json_extract(a, '$.d') from t1;").scalar()
 		XCTAssertEqual(d, "Lu")
 
 		// JSON stored as a BLOB, as by earlier versions, can still be decoded
-		let c: TestStruct = try! db.prepare(sql: "select cast(a as blob) from t1;").front()
+		let c: TestStruct = try! db.prepare(sql: "select cast(a as blob) from t1;").scalar()
 		XCTAssertEqual(a.a, c.a)
 		XCTAssertEqual(a.d, c.d)
 	}
@@ -816,7 +816,7 @@ class FeistyDBTests: XCTestCase {
 		try! db.execute(sql: "insert into t1(a) values (?);", parameterValues: ["test"])
 
 		let s = try! db.prepare(sql: "select rot13(a) from t1;")
-		let results = s.map { try! $0.leftmostValue() as String }
+		let results = s.map { try! $0.value(at: 0) as String }
 
 		XCTAssertEqual(results, ["guvf", "vf", "bayl", "n", "grfg"])
 
@@ -856,10 +856,10 @@ class FeistyDBTests: XCTestCase {
 			try! db.execute(sql: "insert into t1(a) values (?);", parameterValues: [i])
 		}
 
-		let s: Int64 = try! db.prepare(sql: "select integer_sum(a) from t1;").front()
+		let s: Int64 = try! db.prepare(sql: "select integer_sum(a) from t1;").scalar()
 		XCTAssertEqual(s, 45)
 
-		let ss: Int64 = try! db.prepare(sql: "select integer_sum(a) from t1;").front()
+		let ss: Int64 = try! db.prepare(sql: "select integer_sum(a) from t1;").scalar()
 		XCTAssertEqual(ss, 45)
 
 		try! db.removeFunction("integer_sum", arity: 1)
@@ -913,7 +913,7 @@ class FeistyDBTests: XCTestCase {
 		}
 
 		let s = try! db.prepare(sql: "select integer_sum(a) OVER (ORDER BY a ROWS BETWEEN 1 PRECEDING AND 1 FOLLOWING) from t1;")
-		let results = s.map { try! $0.leftmostValue() as Int64 }
+		let results = s.map { try! $0.value(at: 0) as Int64 }
 
 		XCTAssertEqual(results, [1, 3, 6, 9, 12, 15, 18, 21, 24, 17])
 
@@ -946,7 +946,7 @@ class FeistyDBTests: XCTestCase {
 		try! db.prepare(sql: "insert into t1(a) values (?);").bind(parameterValues: ["lazy dog"]).execute()
 
 		let s = try! db.prepare(sql: "select count(*) from t1 where t1 match 'o*';")
-		let count: Int = try! s.front()
+		let count: Int = try! s.scalar()
 		XCTAssertEqual(count, 2)
 
 		let statement = try! db.prepare(sql: "select * from t1 where t1 match 'o*';")
@@ -963,13 +963,13 @@ class FeistyDBTests: XCTestCase {
 		try db.execute(sql: "insert into t1(a) values ('Hello World'), ('Grüße an die Welt');")
 
 		// highlight() uses the token offsets, so it marks the wrong text if they are incorrect
-		let english: String = try db.prepare(sql: "select highlight(t1, 0, '[', ']') from t1 where t1 match 'world';").front()
+		let english: String = try db.prepare(sql: "select highlight(t1, 0, '[', ']') from t1 where t1 match 'world';").scalar()
 		XCTAssertEqual(english, "Hello [World]")
 
 		// Offsets are byte offsets into UTF-8, so non-ASCII text before the token matters
-		let german: String = try db.prepare(sql: "select highlight(t1, 0, '[', ']') from t1 where t1 match 'welt';").front()
+		let german: String = try db.prepare(sql: "select highlight(t1, 0, '[', ']') from t1 where t1 match 'welt';").scalar()
 		XCTAssertEqual(german, "Grüße an die [Welt]")
-		let umlaut: String = try db.prepare(sql: "select highlight(t1, 0, '[', ']') from t1 where t1 match 'grüße';").front()
+		let umlaut: String = try db.prepare(sql: "select highlight(t1, 0, '[', ']') from t1 where t1 match 'grüße';").scalar()
 		XCTAssertEqual(umlaut, "[Grüße] an die Welt")
 	}
 
@@ -1004,7 +1004,7 @@ class FeistyDBTests: XCTestCase {
 
 		// Queries
 		LocaleRecordingTokenizer.requests.removeAll()
-		let _: Int = try db.prepare(sql: "select count(*) from t1(fts5_locale('en_US', 'hello'));").front()
+		let _: Int = try db.prepare(sql: "select count(*) from t1(fts5_locale('en_US', 'hello'));").scalar()
 		let queryLocales = LocaleRecordingTokenizer.requests.filter { $0.reason == .query }.map(\.locale)
 		XCTAssertEqual(queryLocales, ["en_US"])
 	}
@@ -1015,7 +1015,7 @@ class FeistyDBTests: XCTestCase {
 		try db.execute(sql: "create virtual table t1 USING fts5(a, tokenize = 'synonym');")
 		try db.execute(sql: "insert into t1(a) values ('Favorite color');")
 
-		let highlighted: String = try db.prepare(sql: "select highlight(t1, 0, '[', ']') from t1 where t1 match 'colour';").front()
+		let highlighted: String = try db.prepare(sql: "select highlight(t1, 0, '[', ']') from t1 where t1 match 'colour';").scalar()
 		XCTAssertEqual(highlighted, "Favorite [color]")
 	}
 
@@ -1103,18 +1103,18 @@ class FeistyDBTests: XCTestCase {
 
 		// Result path: an empty .blob result must be a BLOB, not NULL
 		try db.addFunction("empty_blob", arity: 0) { _ in .blob(Data()) }
-		let type: String = try db.prepare(sql: "select typeof(empty_blob());").front()
+		let type: String = try db.prepare(sql: "select typeof(empty_blob());").scalar()
 		XCTAssertEqual(type, "blob")
 
 		// Argument path (sqlite3_value_blob) plus result path
 		try db.addFunction("echo", arity: 1) { $0[0] }
-		let value: DatabaseValue = try db.prepare(sql: "select echo(x'');").front()
+		let value: DatabaseValue = try db.prepare(sql: "select echo(x'');").scalar()
 		XCTAssertEqual(value, .blob(Data()))
 	}
 
 	func testEmptyBLOBDecodableThrows() throws {
 		let db = try Database()
-		XCTAssertThrowsError(try db.prepare(sql: "select x'';").front() as DecodablePayload)
+		XCTAssertThrowsError(try db.prepare(sql: "select x'';").scalar() as DecodablePayload)
 	}
 
 	func testStatementColumns() {
@@ -1136,7 +1136,7 @@ class FeistyDBTests: XCTestCase {
 		try SQLite.registerExtensions(.uuid)
 		let db = try Database()
 		let statement = try db.prepare(sql: "select uuid();")
-		let s: String = try statement.front()
+		let s: String = try statement.scalar()
 		let u = UUID(uuidString: s)
 		XCTAssertEqual(u?.uuidString.lowercased(), s.lowercased())
 	}
@@ -1201,9 +1201,9 @@ class FeistyDBTests: XCTestCase {
 		try SQLite.registerExtensions([.sha3, .decimal])
 		try SQLite.registerExtensions(.sha3)
 		let after = try Database()
-		let hash: Data = try after.prepare(sql: "select sha3('abc');").front()
+		let hash: Data = try after.prepare(sql: "select sha3('abc');").scalar()
 		XCTAssertEqual(hash.count, 32)
-		let sum: String = try after.prepare(sql: "select decimal_add('0.1', '0.2');").front()
+		let sum: String = try after.prepare(sql: "select decimal_add('0.1', '0.2');").scalar()
 		XCTAssertEqual(sum, "0.3")
 		XCTAssertThrowsError(try after.prepare(sql: "select uuid();"))
 		XCTAssertThrowsError(try before.prepare(sql: "select sha3('abc');"))
@@ -1770,7 +1770,7 @@ class FeistyDBTests: XCTestCase {
 			.abort
 		}
 
-		let count: Int = try! db2.prepare(sql: "select count(*) from birds;").front()
+		let count: Int = try! db2.prepare(sql: "select count(*) from birds;").scalar()
 		XCTAssert(count == 0)
 	}
 #endif

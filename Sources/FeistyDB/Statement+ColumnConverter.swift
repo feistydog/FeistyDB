@@ -18,7 +18,7 @@ extension Statement {
 	}
 
 	/// Returns the value of the leftmost column in the first row, converted using `converter`, or `nil` if there are no rows or the value is null.
-	public func front<T>(using converter: ColumnConverter<T>) throws -> T? {
+	public func scalar<T>(using converter: ColumnConverter<T>) throws -> T? {
 		guard let row = try firstRow() else {
 			return nil
 		}

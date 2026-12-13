@@ -220,7 +220,7 @@ extension SQLite {
 	/// ```swift
 	/// try SQLite.registerExtensions([.uuid, .sha3])
 	/// let db = try Database()
-	/// let uuid: String = try db.prepare(sql: "SELECT uuid();").front()
+	/// let uuid: String = try db.prepare(sql: "SELECT uuid();").scalar()
 	/// ```
 	///
 	/// - Parameter extensions: The extensions to register.

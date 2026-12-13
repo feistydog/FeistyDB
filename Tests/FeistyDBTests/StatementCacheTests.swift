@@ -21,7 +21,7 @@ final class StatementCacheTests: XCTestCase {
 		do {
 			let db = try Database()
 			try db.cacheStatement(sql: "select 1;", forKey: "one")
-			let one: Int = try db.withCachedStatement(forKey: "one") { try $0.front() }
+			let one: Int = try db.withCachedStatement(forKey: "one") { try $0.scalar() }
 			XCTAssertEqual(one, 1)
 			weakDatabase = db
 		}
@@ -42,7 +42,7 @@ final class StatementCacheTests: XCTestCase {
 		}
 		XCTAssertEqual(try rawStatement(db, forKey: "insert"), stmt)
 
-		let count: Int = try db.prepare(sql: "select count(*) from t1;").front()
+		let count: Int = try db.prepare(sql: "select count(*) from t1;").scalar()
 		XCTAssertEqual(count, 3)
 	}
 
@@ -63,7 +63,7 @@ final class StatementCacheTests: XCTestCase {
 		try db.cacheStatement(sql: "select ?;", forKey: "select")
 		try db.withCachedStatement(forKey: "select") { try $0.bind(value: 42, toParameter: 1) }
 
-		let value: Int = try db.withCachedStatement(forKey: "select") { try $0.front() }
+		let value: Int = try db.withCachedStatement(forKey: "select") { try $0.scalar() }
 		XCTAssertEqual(value, 42)
 	}
 
@@ -94,7 +94,7 @@ final class StatementCacheTests: XCTestCase {
 			XCTAssertTrue(db.removeCachedStatement(forKey: "one"))
 			XCTAssertFalse(db.removeCachedStatement(forKey: "one"))
 			// The removed statement remains usable and is finalized afterwards
-			return try statement.front()
+			return try statement.scalar()
 		}
 		XCTAssertEqual(one, 1)
 		XCTAssertThrowsError(try db.withCachedStatement(forKey: "one") { _ in })
@@ -106,11 +106,11 @@ final class StatementCacheTests: XCTestCase {
 
 		let original: Int = try db.withCachedStatement(forKey: "key") { statement in
 			try db.cacheStatement(sql: "select 2;", forKey: "key")
-			return try statement.front()
+			return try statement.scalar()
 		}
 		XCTAssertEqual(original, 1)
 
-		let replacement: Int = try db.withCachedStatement(forKey: "key") { try $0.front() }
+		let replacement: Int = try db.withCachedStatement(forKey: "key") { try $0.scalar() }
 		XCTAssertEqual(replacement, 2)
 	}
 
@@ -132,14 +132,14 @@ final class StatementCacheTests: XCTestCase {
 		}
 		XCTAssertEqual(Set(statements).count, 1)
 
-		let count: Int = try db.withCachedStatement(sql: Self.countSQL) { try $0.front() }
+		let count: Int = try db.withCachedStatement(sql: Self.countSQL) { try $0.scalar() }
 		XCTAssertEqual(count, 3)
 	}
 
 	func testStaticSQLLiteralsAreCachedSeparately() throws {
 		let db = try Database()
-		let one: Int = try db.withCachedStatement(sql: "select 1;") { try $0.front() }
-		let two: Int = try db.withCachedStatement(sql: "select 2;") { try $0.front() }
+		let one: Int = try db.withCachedStatement(sql: "select 1;") { try $0.scalar() }
+		let two: Int = try db.withCachedStatement(sql: "select 2;") { try $0.scalar() }
 		XCTAssertEqual(one, 1)
 		XCTAssertEqual(two, 2)
 	}
@@ -168,13 +168,13 @@ final class StatementCacheTests: XCTestCase {
 		XCTAssertTrue(db.removeCachedStatement(sql: "select 5;"))
 
 		// The statement is compiled again when next used
-		let four: Int = try db.withCachedStatement(sql: "select 4;") { try $0.front() }
+		let four: Int = try db.withCachedStatement(sql: "select 4;") { try $0.scalar() }
 		XCTAssertEqual(four, 4)
 
 		// A statement in use remains usable
 		let value: Int = try db.withCachedStatement(sql: "select 4;") { statement in
 			XCTAssertTrue(db.removeCachedStatement(sql: "select 4;"))
-			return try statement.front()
+			return try statement.scalar()
 		}
 		XCTAssertEqual(value, 4)
 		XCTAssertFalse(db.removeCachedStatement(sql: "select 4;"))
@@ -210,7 +210,7 @@ final class StatementCacheTests: XCTestCase {
 	func testStaticSQLKeysAreSeparateFromCallerKeys() throws {
 		let db = try Database()
 		try db.batch(sql: "create table t1(a); insert into t1(a) values (1);")
-		let count: Int = try db.withCachedStatement(sql: Self.countSQL) { try $0.front() }
+		let count: Int = try db.withCachedStatement(sql: Self.countSQL) { try $0.scalar() }
 		XCTAssertEqual(count, 1)
 
 		// A caller's key with the same text is a different key
@@ -219,7 +219,7 @@ final class StatementCacheTests: XCTestCase {
 
 		// Removing all cached statements includes static SQL, which is compiled again when next used
 		db.removeAllCachedStatements()
-		let recount: Int = try db.withCachedStatement(sql: Self.countSQL) { try $0.front() }
+		let recount: Int = try db.withCachedStatement(sql: Self.countSQL) { try $0.scalar() }
 		XCTAssertEqual(recount, 1)
 	}
 
@@ -250,7 +250,7 @@ final class StatementCacheTests: XCTestCase {
 		let two: Int = try db.withCachedStatement(forKey: "two") { statement in
 			db.removeAllCachedStatements()
 			// A statement in use remains usable
-			return try statement.front()
+			return try statement.scalar()
 		}
 		XCTAssertEqual(two, 2)
 

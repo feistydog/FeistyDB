@@ -25,7 +25,7 @@ public typealias SQLiteDatabaseConnection = OpaquePointer
 /// let db = try Database()
 /// try db.execute(sql: "create table t1(a);")
 /// try db.execute(sql: "insert into t1 default values;")
-/// let rowCount: Int = db.prepare(sql: "select count(*) from t1;").front()
+/// let rowCount: Int = db.prepare(sql: "select count(*) from t1;").scalar()
 /// print("t1 has \(rowCount) rows")
 /// ```
 public final class Database {
@@ -495,7 +495,7 @@ extension Database {
 	/// ```swift
 	/// let count: Int = try db.withCachedStatement(sql: "SELECT count(*) FROM t1 WHERE a = ?;") { statement in
 	///     try statement.bind(value: 42, toParameter: 1)
-	///     return try statement.front()
+	///     return try statement.scalar()
 	/// }
 	/// ```
 	///

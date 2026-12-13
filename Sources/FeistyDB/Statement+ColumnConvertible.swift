@@ -65,7 +65,7 @@ extension Statement {
 	/// - Throws: An error if there are no columns or the column contains an illegal value.
 	///
 	/// - Returns: The value of the leftmost column in the first row.
-	public func front<T: ColumnConvertible>() throws -> T? {
+	public func scalar<T: ColumnConvertible>() throws -> T? {
 		return try firstRow()?.value(at: 0)
 	}
 
@@ -74,7 +74,7 @@ extension Statement {
 	/// - Throws: An error if there are no rows, no columns, or the column contains a null or illegal value.
 	///
 	/// - Returns: The value of the leftmost column in the first row.
-	public func front<T: ColumnConvertible>() throws -> T {
+	public func scalar<T: ColumnConvertible>() throws -> T {
 		guard let row = try firstRow() else {
 			throw DatabaseError("Statement returned no rows")
 		}
