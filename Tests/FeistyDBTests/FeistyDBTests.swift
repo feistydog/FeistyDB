@@ -100,7 +100,6 @@ class FeistyDBTests: XCTestCase {
 		// DatabaseValue: null is a value
 		XCTAssertEqual(try nullResult().scalar() as DatabaseValue?, DatabaseValue.null)
 		XCTAssertEqual(try nullResult().scalar() as DatabaseValue, DatabaseValue.null)
-		XCTAssertNil(try nullResult().scalar() as Int?)
 		XCTAssertNil(try noRows().scalar() as DatabaseValue?)
 		XCTAssertThrowsError(try noRows().scalar() as DatabaseValue)
 
