@@ -17,12 +17,7 @@ extension Database {
 	///
 	/// - Returns: The result rows converted to `type`.
 	public func query<T>(_ converter: RowConverter<T>, sql: String) throws -> [T] {
-		let statement = try prepare(sql: sql)
-		var results = [T]()
-		try statement.results(converter) { object in
-			results.append(object)
-		}
-		return results
+		try prepare(sql: sql).query(converter)
 	}
 
 	/// Returns all result rows from `sql` converted to `type` using `converter`.
@@ -35,13 +30,7 @@ extension Database {
 	///
 	/// - Returns: The result rows converted to `type`.
 	public func query<T, C: Collection>(_ converter: RowConverter<T>, sql: String, parameterValues: C) throws -> [T] where C.Element: ParameterBindable {
-		let statement = try prepare(sql: sql)
-		try statement.bind(parameterValues: parameterValues)
-		var results = [T]()
-		try statement.results(converter) { object in
-			results.append(object)
-		}
-		return results
+		try prepare(sql: sql).bind(parameterValues: parameterValues).query(converter)
 	}
 
 	/// Returns all result rows from `sql` converted to `type` using `converter`.
@@ -54,13 +43,7 @@ extension Database {
 	///
 	/// - Returns: The result rows converted to `type`.
 	public func query<T, C: Collection, V: ParameterBindable>(_ converter: RowConverter<T>, sql: String, parameters: C) throws -> [T] where C.Element == (key: String, value: V) {
-		let statement = try prepare(sql: sql)
-		try statement.bind(parameters: parameters)
-		var results = [T]()
-		try statement.results(converter) { object in
-			results.append(object)
-		}
-		return results
+		try prepare(sql: sql).bind(parameters: parameters).query(converter)
 	}
 }
 
@@ -75,13 +58,7 @@ extension Database {
 	///
 	/// - Returns: The result rows converted to `type`.
 	public func query<T>(_ converter: RowConverter<T>, sql: String, parameterValues: [ParameterBindable?]) throws -> [T] {
-		let statement = try prepare(sql: sql)
-		try statement.bind(parameterValues: parameterValues)
-		var results = [T]()
-		try statement.results(converter) { object in
-			results.append(object)
-		}
-		return results
+		try prepare(sql: sql).bind(parameterValues: parameterValues).query(converter)
 	}
 
 	/// Returns all result rows from `sql` converted to `type` using `converter`.
@@ -94,12 +71,6 @@ extension Database {
 	///
 	/// - Returns: The result rows converted to `type`.
 	public func query<T>(_ converter: RowConverter<T>, sql: String, parameters: [String: ParameterBindable?]) throws -> [T] {
-		let statement = try prepare(sql: sql)
-		try statement.bind(parameters: parameters)
-		var results = [T]()
-		try statement.results(converter) { object in
-			results.append(object)
-		}
-		return results
+		try prepare(sql: sql).bind(parameters: parameters).query(converter)
 	}
 }

@@ -106,6 +106,16 @@ final class RowConverterTests: XCTestCase {
 		XCTAssertEqual(names, ["Ada", "Alan", "Grace"])
 	}
 
+	func testStatementQuery() throws {
+		let db = try makeDatabase()
+		let statement = try db.prepare(sql: "select first_name, last_name from person where last_name is not null order by rowid;")
+		let people = try statement.query(.person)
+		XCTAssertEqual(people, [
+			Person(firstName: "Ada", lastName: "Lovelace"),
+			Person(firstName: "Alan", lastName: "Turing"),
+		])
+	}
+
 	func testConverterErrorPropagates() throws {
 		let db = try makeDatabase()
 		// first_name is read as non-optional, so a NULL in column 0 must throw

@@ -20,4 +20,19 @@ extension Statement {
 			try block(converter.convert(row))
 		}
 	}
+
+	/// Executes the statement and returns the result rows converted to `type` using `converter`.
+	///
+	/// - Parameter converter: A `RowConverter` object to use for converting result rows to `type`.
+	///
+	/// - Throws: An error if the statement did not successfully run to completion or object initialization fails.
+	///
+	/// - Returns: The result rows converted to `type`.
+	public func query<T>(_ converter: RowConverter<T>) throws -> [T] {
+		var objects = [T]()
+		try results(converter) { object in
+			objects.append(object)
+		}
+		return objects
+	}
 }
