@@ -346,6 +346,15 @@ final class ConverterTests: XCTestCase {
 		}
 		let values = try db.prepare(sql: "select a from t1 order by rowid;").column(0, using: ColumnConverter<Money>.cents)
 		XCTAssertEqual(values, [Money(cents: 100), Money(cents: 250), Money(cents: 999)])
+
+		let leftmost = try db.prepare(sql: "select a from t1 order by rowid;").leftmostColumn(using: ColumnConverter<Money>.cents)
+		XCTAssertEqual(leftmost, values)
+
+		let columns = try db.prepare(sql: "select a, a * 2 from t1 order by rowid;").columns([1, 0], using: ColumnConverter<Money>.cents)
+		XCTAssertEqual(columns, [
+			[Money(cents: 200), Money(cents: 500), Money(cents: 1998)],
+			[Money(cents: 100), Money(cents: 250), Money(cents: 999)],
+		])
 	}
 
 	// MARK: - ParameterValue
