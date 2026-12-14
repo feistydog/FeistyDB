@@ -29,7 +29,7 @@ extension Database {
 	/// - Parameter name: The name of the savepoint.
 	///
 	/// - Throws: An error if the savepoint could not be rolled back or does not exist.
-	public func rollback(to name: String) throws {
+	public func rollback(toSavepoint name: String) throws {
 		guard sqlite3_exec(db, "ROLLBACK TO '\(name)';", nil, nil, nil) == SQLITE_OK else {
 			throw SQLiteError("Error rolling back savepoint", takingDescriptionFromDatabase: db)
 		}
@@ -106,7 +106,7 @@ extension Database {
 				try rollback()
 			}
 		} else {
-			try rollback(to: name)
+			try rollback(toSavepoint: name)
 			try release(savepoint: name)
 		}
 	}

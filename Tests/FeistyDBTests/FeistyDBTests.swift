@@ -168,7 +168,7 @@ class FeistyDBTests: XCTestCase {
 		do {
 			let blob = try db.openBLOB("main", table: "t", column: "b", row: rowid, readOnly: false)
 			XCTAssertEqual(blob.length, 4)
-			try bytes.withUnsafeBytes { try blob.write($0.baseAddress!, length: 4, from: 0) }
+			try bytes.withUnsafeBytes { try blob.write($0.baseAddress!, length: 4, at: 0) }
 		}
 
 		let stored: Data = try db.prepare(sql: "select b from t;").scalar()
@@ -176,11 +176,18 @@ class FeistyDBTests: XCTestCase {
 
 		let blob = try db.openBLOB("main", table: "t", column: "b", row: rowid, readOnly: true)
 		var read = [UInt8](repeating: 0, count: 2)
-		try read.withUnsafeMutableBytes { try blob.read($0.baseAddress!, length: 2, from: 2) }
+		try read.withUnsafeMutableBytes { try blob.read($0.baseAddress!, length: 2, at: 2) }
 		XCTAssertEqual(read, [3, 4])
 
 		// A read-only BLOB can't be written
-		XCTAssertThrowsError(try bytes.withUnsafeBytes { try blob.write($0.baseAddress!, length: 4, from: 0) })
+		XCTAssertThrowsError(try bytes.withUnsafeBytes { try blob.write($0.baseAddress!, length: 4, at: 0) })
+
+		// Move the BLOB to another row
+		try db.execute(sql: "insert into t(b) values (x'0506');")
+		try blob.reopen(row: db.lastInsertRowid)
+		XCTAssertEqual(blob.length, 2)
+		try read.withUnsafeMutableBytes { try blob.read($0.baseAddress!, length: 2, at: 0) }
+		XCTAssertEqual(read, [5, 6])
 	}
 
 	func testDatabase() {
