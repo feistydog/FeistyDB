@@ -194,12 +194,13 @@ public struct Changeset: Sendable {
 		guard let byteCount = Int32(exactly: data.count) else {
 			throw DatabaseError("Changeset of \(data.count) bytes exceeds the maximum supported size")
 		}
-		guard let otherByteCount = Int32(exactly: other.data.count) else {
-			throw DatabaseError("Changeset of \(other.data.count) bytes exceeds the maximum supported size")
+		let otherData = other.data
+		guard let otherByteCount = Int32(exactly: otherData.count) else {
+			throw DatabaseError("Changeset of \(otherData.count) bytes exceeds the maximum supported size")
 		}
 		let rc = data.withUnsafeBytes { buf -> Int32 in
 			let ptr = UnsafeMutableRawPointer(mutating: buf.baseAddress)
-			return other.data.withUnsafeBytes { other_buf in
+			return otherData.withUnsafeBytes { other_buf in
 				let other_ptr = UnsafeMutableRawPointer(mutating: other_buf.baseAddress)
 				return sqlite3changeset_concat(byteCount, ptr, otherByteCount, other_ptr, &size, &changeset)
 			}
@@ -400,14 +401,15 @@ public final class ChangesetIterator {
 	///
 	/// - SeeAlso: [Create An Iterator To Traverse A Changeset](https://www.sqlite.org/session/sqlite3changeset_start.html).
 	public init(_ changeset: Changeset, options: Options = []) throws {
-		guard let byteCount = Int32(exactly: changeset.data.count) else {
-			throw DatabaseError("Changeset of \(changeset.data.count) bytes exceeds the maximum supported size")
+		let data = changeset.data
+		guard let byteCount = Int32(exactly: data.count) else {
+			throw DatabaseError("Changeset of \(data.count) bytes exceeds the maximum supported size")
 		}
 
 		// SQLite reads the changeset in place until the iterator is finalized, so it needs
 		// storage that outlives this initializer
-		let bytes = UnsafeMutableRawPointer.allocate(byteCount: changeset.data.count, alignment: 1)
-		changeset.data.copyBytes(to: bytes.assumingMemoryBound(to: UInt8.self), count: changeset.data.count)
+		let bytes = UnsafeMutableRawPointer.allocate(byteCount: data.count, alignment: 1)
+		data.copyBytes(to: bytes.assumingMemoryBound(to: UInt8.self), count: data.count)
 
 		var newIterator: SQLiteChangesetIterator?
 		let rc = sqlite3changeset_start_v2(&newIterator, byteCount, bytes, options.rawValue)
@@ -489,10 +491,11 @@ public final class Changegroup {
 	///
 	/// - SeeAlso: [Add A Changeset To A Changegroup](https://www.sqlite.org/session/sqlite3changegroup_add.html).
 	public func add(_ changeset: Changeset) throws {
-		guard let byteCount = Int32(exactly: changeset.data.count) else {
-			throw DatabaseError("Changeset of \(changeset.data.count) bytes exceeds the maximum supported size")
+		let data = changeset.data
+		guard let byteCount = Int32(exactly: data.count) else {
+			throw DatabaseError("Changeset of \(data.count) bytes exceeds the maximum supported size")
 		}
-		let rc = changeset.data.withUnsafeBytes { buf -> Int32 in
+		let rc = data.withUnsafeBytes { buf -> Int32 in
 			let ptr = UnsafeMutableRawPointer(mutating: buf.baseAddress)
 			return sqlite3changegroup_add(changegroup, byteCount, ptr)
 		}
@@ -618,10 +621,11 @@ extension Database {
 			context_ptr.deallocate()
 		}
 
-		guard let byteCount = Int32(exactly: changeset.data.count) else {
-			throw DatabaseError("Changeset of \(changeset.data.count) bytes exceeds the maximum supported size")
+		let data = changeset.data
+		guard let byteCount = Int32(exactly: data.count) else {
+			throw DatabaseError("Changeset of \(data.count) bytes exceeds the maximum supported size")
 		}
-		let rc = changeset.data.withUnsafeBytes { buf -> Int32 in
+		let rc = data.withUnsafeBytes { buf -> Int32 in
 			let ptr = UnsafeMutableRawPointer(mutating: buf.baseAddress)
 			return sqlite3changeset_apply_v2(db, byteCount, ptr, { (context, table_name) -> Int32 in
 				let context_ptr = context.unsafelyUnwrapped.assumingMemoryBound(to: ChangesetApplyContext.self)
@@ -673,8 +677,8 @@ extension Database {
 
 		// Rebaser is experimental
 		if rebaser != nil {
-			let data = size > 0 ? Data(bytes: rebaser!, count: Int(size)) : Data()
-			/*return */_ = Rebaser(data: data)
+			let rebaserData = size > 0 ? Data(bytes: rebaser!, count: Int(size)) : Data()
+			/*return */_ = Rebaser(data: rebaserData)
 		}
 	}
 }
