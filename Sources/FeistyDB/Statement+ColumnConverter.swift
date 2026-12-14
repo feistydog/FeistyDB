@@ -19,8 +19,20 @@ extension Statement {
 
 	/// Returns the value of the leftmost column in the first row, converted using `converter`, or `nil` if there are no rows or the value is null.
 	public func scalar<T>(using converter: ColumnConverter<T>) throws -> T? {
+		try firstRow()?.value(at: 0, using: converter)
+	}
+
+	/// Returns the value of the leftmost column in the first row, converted using `converter`.
+	///
+	/// - Throws: An error if there are no rows, no columns, the value is null, or `converter` throws.
+	///
+	/// - Note: This overload is disfavored so that when both overloads match, such as
+	///   with an optional result and a converter like `.json()` that also applies to
+	///   `Optional`, the optional-returning overload is chosen.
+	@_disfavoredOverload
+	public func scalar<T>(using converter: ColumnConverter<T>) throws -> T {
 		guard let row = try firstRow() else {
-			return nil
+			throw DatabaseError("Statement returned no rows")
 		}
 		return try row.value(at: 0, using: converter)
 	}

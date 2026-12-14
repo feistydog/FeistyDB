@@ -55,7 +55,7 @@ extension Statement {
 	///
 	/// - Returns: An array containing the leftmost column's values.
 	public func leftmostColumn<T: ColumnConvertible>() throws -> [T] {
-		return try column(0)
+		try column(0)
 	}
 }
 
@@ -64,9 +64,9 @@ extension Statement {
 	///
 	/// - Throws: An error if there are no columns or the column contains an illegal value.
 	///
-	/// - Returns: The value of the leftmost column in the first row.
+	/// - Returns: The value of the leftmost column in the first row, or `nil` if there are no rows or the value is null.
 	public func scalar<T: ColumnConvertible>() throws -> T? {
-		return try firstRow()?.value(at: 0)
+		try firstRow()?.value(at: 0)
 	}
 
 	/// Returns the value of the leftmost column in the first row.

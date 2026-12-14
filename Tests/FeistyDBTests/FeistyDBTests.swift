@@ -92,6 +92,31 @@ class FeistyDBTests: XCTestCase {
 		XCTAssertEqual(try statement.firstRow()?.value(at: 0), DatabaseValue.null)
 	}
 
+	func testScalarNullAndNoRows() throws {
+		let db = try Database()
+		func nullResult() throws -> Statement { try db.prepare(sql: "SELECT NULL;") }
+		func noRows() throws -> Statement { try db.prepare(sql: "SELECT 1 WHERE 0;") }
+
+		// DatabaseValue: null is a value
+		XCTAssertEqual(try nullResult().scalar() as DatabaseValue?, DatabaseValue.null)
+		XCTAssertEqual(try nullResult().scalar() as DatabaseValue, DatabaseValue.null)
+		XCTAssertNil(try nullResult().scalar() as Int?)
+		XCTAssertNil(try noRows().scalar() as DatabaseValue?)
+		XCTAssertThrowsError(try noRows().scalar() as DatabaseValue)
+
+		// ColumnConvertible: null is nil
+		XCTAssertNil(try nullResult().scalar() as Int?)
+		XCTAssertThrowsError(try nullResult().scalar() as Int)
+		XCTAssertNil(try noRows().scalar() as Int?)
+		XCTAssertThrowsError(try noRows().scalar() as Int)
+
+		// ColumnConverter: null is nil
+		XCTAssertNil(try nullResult().scalar(using: ColumnConverter<Int>.default) as Int?)
+		XCTAssertThrowsError(try nullResult().scalar(using: ColumnConverter<Int>.default) as Int)
+		XCTAssertNil(try noRows().scalar(using: ColumnConverter<Int>.default) as Int?)
+		XCTAssertThrowsError(try noRows().scalar(using: ColumnConverter<Int>.default) as Int)
+	}
+
 	func testRowAfterReset() throws {
 		let db = try Database()
 		let statement = try db.prepare(sql: "SELECT 42 AS a;")
