@@ -38,6 +38,8 @@ extension Row {
 	}
 
 	/// Returns the value of the column named `name` converted using `converter`, or `nil` if null.
+	///
+	/// - Throws: An error if the column does not exist or converter throws.
 	public func value<T>(named name: String, using converter: ColumnConverter<T>) throws -> T? {
 		try value(at: statement.index(ofColumn: name), using: converter)
 	}
