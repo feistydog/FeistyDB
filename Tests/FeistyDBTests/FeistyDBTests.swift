@@ -595,8 +595,8 @@ class FeistyDBTests: XCTestCase {
 		db.setWALCommitHook { db, schema, pageCount in
 			commits.append((schema, pageCount))
 			// Checkpointing from inside the hook is permitted
-			checkpointed = (try? db.walCheckpoint(schema: schema)) != nil
-			return SQLITE_OK
+			try db.walCheckpoint(schema: schema)
+			checkpointed = true
 		}
 
 		try db.execute(sql: "insert into t1(a) values (1);")
@@ -613,7 +613,6 @@ class FeistyDBTests: XCTestCase {
 		var replacementCalled = false
 		db.setWALCommitHook { _, _, _ in
 			replacementCalled = true
-			return SQLITE_OK
 		}
 		try db.execute(sql: "insert into t1(a) values (2);")
 		XCTAssertTrue(replacementCalled)
@@ -631,7 +630,6 @@ class FeistyDBTests: XCTestCase {
 		replacementCalled = false
 		db.setWALCommitHook { _, _, _ in
 			replacementCalled = true
-			return SQLITE_OK
 		}
 		try db.setWALAutocheckpoint(1000)
 		autocheckpoint = try db.prepare(sql: "pragma wal_autocheckpoint;").scalar()
@@ -640,10 +638,47 @@ class FeistyDBTests: XCTestCase {
 		XCTAssertFalse(replacementCalled)
 
 		// Setting the pragma replaces the hook; removing it afterward must not crash
-		db.setWALCommitHook { _, _, _ in SQLITE_OK }
+		db.setWALCommitHook { _, _, _ in }
 		autocheckpoint = try db.prepare(sql: "pragma wal_autocheckpoint=200;").scalar()
 		XCTAssertEqual(autocheckpoint, 200)
 		db.removeWALCommitHook()
+	}
+
+	func testWALCommitHookErrors() throws {
+		let url = temporaryFileURL()
+		addTeardownBlock {
+			try? FileManager.default.removeItem(atPath: url.path + "-wal")
+			try? FileManager.default.removeItem(atPath: url.path + "-shm")
+		}
+
+		let db = try Database(url: url)
+		let _: String = try db.prepare(sql: "pragma journal_mode=wal;").scalar()
+		try db.execute(sql: "create table t1(a);")
+
+		// A thrown SQLiteError's result code is reported when the statement is reset
+		db.setWALCommitHook { _, _, _ in
+			throw SQLiteError("Hook failed", code: SQLITE_FULL)
+		}
+		let statement = try db.prepare(sql: "insert into t1(a) values (1);")
+		XCTAssertThrowsError(try statement.execute())
+		XCTAssertThrowsError(try statement.reset()) { error in
+			guard case .full = (error as? SQLiteError)?.code else {
+				return XCTFail("Unexpected error \(error)")
+			}
+		}
+
+		// Other errors are reported as SQLITE_ERROR
+		struct HookError: Error {}
+		db.setWALCommitHook { _, _, _ in
+			throw HookError()
+		}
+		XCTAssertThrowsError(try db.execute(sql: "insert into t1(a) values (2);"))
+
+		// The commits took place
+		db.removeWALCommitHook()
+		let count: Int = try db.prepare(sql: "select count(*) from t1;").scalar()
+		XCTAssertEqual(count, 2)
+		XCTAssertTrue(db.isInAutocommitMode)
 	}
 
 	func testWALCommitHookDoesNotRetainDatabase() throws {
@@ -660,8 +695,7 @@ class FeistyDBTests: XCTestCase {
 			let _: String = try db.prepare(sql: "pragma journal_mode=wal;").scalar()
 			db.setWALCommitHook { db, schema, _ in
 				commits += 1
-				_ = try? db.walCheckpoint(schema: schema)
-				return SQLITE_OK
+				try db.walCheckpoint(schema: schema)
 			}
 			try db.execute(sql: "create table t1(a);")
 			weakDatabase = db
