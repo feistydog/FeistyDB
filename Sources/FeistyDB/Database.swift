@@ -187,22 +187,22 @@ public final class Database {
 		sqlite3_is_interrupted(db) != 0
 	}
 
-	/// Returns the location of the file associated with database `name`.
+	/// Returns the location of the file associated with database schema `schema`.
 	///
-	/// - Note: The main database file has the name *main*.
+	/// - Note: The main database has the schema name *main*.
 	///
-	/// - Parameter name: The name of the attached database whose location is desired.
+	/// - Parameter schema: The name of the database schema whose location is desired.
 	///
-	/// - Throws: An error if there is no attached database with the specified name, or if `name` is a temporary or in-memory database.
+	/// - Throws: An error if there is no database schema with the specified name, or if `schema` is a temporary or in-memory database.
 	///
-	/// - Returns: The URL for the file associated with database `name`.
-	public func url(forDatabase name: String = "main") throws -> URL {
-		guard let path = sqlite3_db_filename(db, name) else {
-			throw DatabaseError("The database \"\(name)\" does not exist")
+	/// - Returns: The URL for the file associated with database schema `schema`.
+	public func url(forSchema schema: String = "main") throws -> URL {
+		guard let path = sqlite3_db_filename(db, schema) else {
+			throw DatabaseError("The database schema \"\(schema)\" does not exist")
 		}
 		let pathString = String(cString: path)
 		guard !pathString.isEmpty else {
-			throw DatabaseError("The database \"\(name)\" is a temporary or in-memory database")
+			throw DatabaseError("The database schema \"\(schema)\" is a temporary or in-memory database")
 		}
 		return URL(fileURLWithPath: pathString)
 	}

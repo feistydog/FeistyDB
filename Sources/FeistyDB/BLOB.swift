@@ -124,16 +124,16 @@ extension Database {
 	///
 	/// - Note: This is the BLOB that would be selected by `SELECT column FROM schema.table WHERE rowid = row;`.
 	///
-	/// - Parameter schema: The symbolic name of the database such as `main` or `temp`.
 	/// - Parameter table: The name of the desired table in `schema`.
 	/// - Parameter column: The name of the desired column in `table`.
 	/// - Parameter row: The desired rowid.
+	/// - Parameter schema: The symbolic name of the database such as `main` or `temp`.
 	/// - Parameter readOnly: Whether the BLOB should be opened read-only.
 	///
 	/// - Throws: An error if the BLOB could not be created.
 	///
 	/// - Returns: An initialized `BLOB` for incremental reading and, unless `readOnly` is `true`, writing.
-	public func openBLOB(_ schema: String, table: String, column: String, row: Int64, readOnly: Bool) throws -> BLOB {
+	public func openBLOB(table: String, column: String, row: Int64, schema: String = "main", readOnly: Bool) throws -> BLOB {
 		return try BLOB(self, schema: schema, table: table, column: column, row: row, readOnly: readOnly)
 	}
 }

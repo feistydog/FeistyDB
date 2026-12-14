@@ -166,7 +166,7 @@ class FeistyDBTests: XCTestCase {
 
 		let bytes: [UInt8] = [1, 2, 3, 4]
 		do {
-			let blob = try db.openBLOB("main", table: "t", column: "b", row: rowid, readOnly: false)
+			let blob = try db.openBLOB(table: "t", column: "b", row: rowid, readOnly: false)
 			XCTAssertEqual(blob.length, 4)
 			try bytes.withUnsafeBytes { try blob.write($0.baseAddress!, length: 4, at: 0) }
 		}
@@ -174,7 +174,7 @@ class FeistyDBTests: XCTestCase {
 		let stored: Data = try db.prepare(sql: "select b from t;").scalar()
 		XCTAssertEqual(stored, Data(bytes))
 
-		let blob = try db.openBLOB("main", table: "t", column: "b", row: rowid, readOnly: true)
+		let blob = try db.openBLOB(table: "t", column: "b", row: rowid, schema: "main", readOnly: true)
 		var read = [UInt8](repeating: 0, count: 2)
 		try read.withUnsafeMutableBytes { try blob.read($0.baseAddress!, length: 2, at: 2) }
 		XCTAssertEqual(read, [3, 4])

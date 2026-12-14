@@ -26,7 +26,7 @@ extension Database {
 	/// - Parameter schema: The name of the database schema to query or `nil`.
 	///
 	/// - Throws: An error if `schema` is not the name of a known schema.
-	public func transactionState(_ schema: String? = nil) throws -> TransactionState {
+	public func transactionState(schema: String? = nil) throws -> TransactionState {
 		switch sqlite3_txn_state(db, schema) {
 		case SQLITE_TXN_NONE:
 			return .none
