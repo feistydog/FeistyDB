@@ -158,6 +158,31 @@ class FeistyDBTests: XCTestCase {
 		assertThrowsNoCurrentRow({ () throws -> Int? in try row.value(at: 0, using: ColumnConverter<Int>.default) }, "Optional ColumnConverter")
 	}
 
+	func testIncrementalBLOB() throws {
+		let db = try Database()
+		try db.execute(sql: "create table t(b);")
+		try db.execute(sql: "insert into t(b) values (zeroblob(4));")
+		let rowid = db.lastInsertRowid
+
+		let bytes: [UInt8] = [1, 2, 3, 4]
+		do {
+			let blob = try db.openBLOB("main", table: "t", column: "b", row: rowid, readOnly: false)
+			XCTAssertEqual(blob.length, 4)
+			try bytes.withUnsafeBytes { try blob.write($0.baseAddress!, length: 4, from: 0) }
+		}
+
+		let stored: Data = try db.prepare(sql: "select b from t;").scalar()
+		XCTAssertEqual(stored, Data(bytes))
+
+		let blob = try db.openBLOB("main", table: "t", column: "b", row: rowid, readOnly: true)
+		var read = [UInt8](repeating: 0, count: 2)
+		try read.withUnsafeMutableBytes { try blob.read($0.baseAddress!, length: 2, from: 2) }
+		XCTAssertEqual(read, [3, 4])
+
+		// A read-only BLOB can't be written
+		XCTAssertThrowsError(try bytes.withUnsafeBytes { try blob.write($0.baseAddress!, length: 4, from: 0) })
+	}
+
 	func testDatabase() {
 		let db = try! Database()
 
