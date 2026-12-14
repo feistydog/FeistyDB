@@ -23,15 +23,12 @@ extension Row {
 	/// - Returns: The column's value or `nil` if null.
 	public func value<T: ColumnConvertible>(at index: Int) throws -> T? {
 		try validateColumnIndex(index)
-
 		let stmt = statement.stmt
 		let idx = Int32(index)
-		switch sqlite3_column_type(stmt, idx) {
-		case SQLITE_NULL:
+		guard sqlite3_column_type(stmt, idx) != SQLITE_NULL else {
 			return nil
-		default:
-			return try T(stmt, column: idx)
 		}
+		return try T(stmt, column: idx)
 	}
 
 	/// Returns the value of the column at `index`.
