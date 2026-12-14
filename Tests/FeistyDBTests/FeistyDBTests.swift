@@ -279,7 +279,7 @@ class FeistyDBTests: XCTestCase {
 		XCTAssertEqual(statement.columnCount, 2)
 		XCTAssertEqual(try statement.index(ofColumn: "b"), 1)
 
-		try statement.explain(.explainQueryPlan)
+		try statement.setExplainMode(.explainQueryPlan)
 		XCTAssertEqual(statement.explainMode, .explainQueryPlan)
 		// EXPLAIN QUERY PLAN returns id, parent, notused, and detail
 		XCTAssertEqual(statement.columnCount, 4)
@@ -292,11 +292,11 @@ class FeistyDBTests: XCTestCase {
 		XCTAssertFalse(details.isEmpty)
 
 		try statement.reset()
-		try statement.explain(.explain)
+		try statement.setExplainMode(.explain)
 		// EXPLAIN returns addr, opcode, p1, p2, p3, p4, p5, and comment
 		XCTAssertEqual(statement.columnCount, 8)
 
-		try statement.explain(.normal)
+		try statement.setExplainMode(.normal)
 		XCTAssertEqual(statement.explainMode, .normal)
 		XCTAssertEqual(statement.columnCount, 2)
 		XCTAssertEqual(try statement.index(ofColumn: "b"), 1)
