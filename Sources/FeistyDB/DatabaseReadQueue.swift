@@ -90,13 +90,13 @@ public final class DatabaseReadQueue: @unchecked Sendable {
 
 	/// A block called with a database instance.
 	///
-	/// - Parameter database: A `Database` used for database access within the block.
+	/// - Parameter database: A ``Database`` used for database access within the block.
 	public typealias DatabaseBlock<T> = @Sendable (_ database: Database) throws -> sending T
 
 	/// Performs a synchronous read operation on the database.
 	///
 	/// - Parameter block: A closure performing the database operation.
-	/// - Parameter database: A `Database` used for database access within `block`.
+	/// - Parameter database: A ``Database`` used for database access within `block`.
 	///
 	/// - Throws: Any error thrown in `block`.
 	///
@@ -115,7 +115,7 @@ public final class DatabaseReadQueue: @unchecked Sendable {
 	/// - Parameter group: An optional `DispatchGroup` with which to associate `block`.
 	/// - Parameter qos: The quality of service for `block`.
 	/// - Parameter block: A closure performing the database operation.
-	/// - Parameter database: A `Database` used for database access within `block`.
+	/// - Parameter database: A ``Database`` used for database access within `block`.
 	/// - Parameter completion: A closure called with the result of the operation.
 	public func async<T>(group: DispatchGroup? = nil, qos: DispatchQoS = .default, _ block: @escaping DatabaseBlock<T>, completion: @escaping CompletionHandler<T>) {
 		queue.async(group: group, qos: qos) {
@@ -132,7 +132,7 @@ public final class DatabaseReadQueue: @unchecked Sendable {
 	/// Performs a synchronous read operation on the database.
 	///
 	/// - Parameter block: A closure performing the database operation.
-	/// - Parameter database: A `Database` used for database access within `block`.
+	/// - Parameter database: A ``Database`` used for database access within `block`.
 	///
 	/// - Throws: Any error thrown in `block`.
 	///
@@ -145,7 +145,7 @@ public final class DatabaseReadQueue: @unchecked Sendable {
 
 	/// A series of database read actions grouped into a read transaction.
 	///
-	/// - Parameter database: A `Database` used for database access within the block.
+	/// - Parameter database: A ``Database`` used for database access within the block.
 	///
 	/// - Returns: The value to return from the transaction.
 	public typealias ReadTransactionBlock<T> = @Sendable (_ database: Database) throws -> sending T

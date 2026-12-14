@@ -19,35 +19,35 @@ public protocol VirtualTableCursor {
 	///
 	/// - Returns: The value of column `index` in the current row.
 	///
-	/// - Throws: `SQLiteError` if an error occurs.
+	/// - Throws: ``SQLiteError`` if an error occurs.
 	func column(_ index: Int32) throws -> DatabaseValue
 
 	/// Advances the cursor to the next row of output.
 	///
-	/// - Throws: `SQLiteError` if an error occurs.
+	/// - Throws: ``SQLiteError`` if an error occurs.
 	func next() throws
 
 	/// Returns the rowid for the current row.
 	///
 	/// - Returns: The rowid of the current row.
 	///
-	/// - Throws: `SQLiteError` if an error occurs.
+	/// - Throws: ``SQLiteError`` if an error occurs.
 	func rowid() throws -> Int64
 
 	/// Applies a filter to the virtual table.
 	///
-	/// - Parameter arguments: Arguments applicable to the query plan made in `VirtualTableModule.bestIndex()`.
-	/// - Parameter indexNumber: The index number returned by `VirtualTableModule.bestIndex()`.
-	/// - Parameter indexName: The index name returned by `VirtualTableModule.bestIndex()`.
+	/// - Parameter arguments: Arguments applicable to the query plan made in ``VirtualTableModule/bestIndex(_:)``.
+	/// - Parameter indexNumber: The index number returned by ``VirtualTableModule/bestIndex(_:)``.
+	/// - Parameter indexName: The index name returned by ``VirtualTableModule/bestIndex(_:)``.
 	///
-	/// - Throws: `SQLiteError` if an error occurs.
+	/// - Throws: ``SQLiteError`` if an error occurs.
 	func filter(_ arguments: [DatabaseValue], indexNumber: Int32, indexName: String?) throws
 
 	/// `true` if the cursor has been moved off the last row of output.
 	var eof: Bool { get }
 }
 
-/// Possible results for the `VirtualTableModule.bestIndex()` function.
+/// Possible results for the ``VirtualTableModule/bestIndex(_:)`` function.
 public enum VirtualTableModuleBestIndexResult: Sendable {
 	/// Success.
 	case ok
@@ -75,12 +75,12 @@ public struct VirtualTableModuleOptions: OptionSet, Sendable {
 
 /// An SQLite virtual table module.
 ///
-/// In the context of SQLite modules, `init(arguments:create:)` is conceptually equivalent
+/// In the context of SQLite modules, ``init(database:arguments:create:)`` is conceptually equivalent
 /// to `xConnect` when `create` is `false` and to `xCreate` when `create` is true.
 /// That is, `create` is `true` if the module instance is being constructed as part of a `CREATE VIRTUAL TABLE` statement.
 ///
-/// `deinit` is conceptually equivalent to `xDisconnect` while `destroy` is conceptually equivalent to `xDestroy`.
-/// `destroy()` is invoked by a `DROP TABLE` statement.
+/// `deinit` is conceptually equivalent to `xDisconnect` while ``destroy()`` is conceptually equivalent to `xDestroy`.
+/// ``destroy()`` is invoked by a `DROP TABLE` statement.
 ///
 /// - SeeAlso: [Register A Virtual Table Implementation](https://www.sqlite.org/c3ref/create_module.html).
 /// - SeeAlso: [Virtual Table Object](https://www.sqlite.org/c3ref/module.html).
@@ -98,7 +98,7 @@ public protocol VirtualTableModule {
 	///   happen until the database connection is closed. Keeping a strong reference to `database`
 	///   creates a reference cycle.
 	///
-	/// - Throws: `SQLiteError` if the module could not be created.
+	/// - Throws: ``SQLiteError`` if the module could not be created.
 	init(database: Database, arguments: [String], create: Bool) throws
 
 	/// The options supported by this virtual table module.
@@ -118,16 +118,16 @@ public protocol VirtualTableModule {
 	///
 	/// - Parameter indexInfo: An `sqlite3_index_info` struct containing information on the query.
 	///
-	/// - Returns: `.ok` on success or `.constraint` if the configuration of unusable flags in `indexInfo` cannot result in a usable query plan.
+	/// - Returns: ``VirtualTableModuleBestIndexResult/ok`` on success or ``VirtualTableModuleBestIndexResult/constraint`` if the configuration of unusable flags in `indexInfo` cannot result in a usable query plan.
 	///
-	/// - Throws: `SQLiteError` if an error occurs.
+	/// - Throws: ``SQLiteError`` if an error occurs.
 	func bestIndex(_ indexInfo: inout sqlite3_index_info) throws -> VirtualTableModuleBestIndexResult
 
 	/// Opens and returns a cursor for the virtual table.
 	///
 	/// - Returns: An initialized cursor for the virtual table.
 	///
-	/// - Throws: `SQLiteError` error if the cursor could not be created.
+	/// - Throws: ``SQLiteError`` error if the cursor could not be created.
 	func openCursor() throws -> VirtualTableCursor
 }
 
@@ -157,7 +157,7 @@ public protocol EponymousVirtualTableModule: VirtualTableModule {
 	///   happen until the database connection is closed. Keeping a strong reference to `database`
 	///   creates a reference cycle.
 	///
-	/// - Throws: `SQLiteError` if the module could not be created.
+	/// - Throws: ``SQLiteError`` if the module could not be created.
 	init(database: Database, arguments: [String]) throws
 }
 

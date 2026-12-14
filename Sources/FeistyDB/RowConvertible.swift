@@ -7,7 +7,7 @@
 
 /// A type that can be initialized from a result row.
 ///
-/// `RowConvertible` gives a type a single conversion from a result row.
+/// ``RowConvertible`` gives a type a single conversion from a result row.
 /// Use ``RowConverter`` directly when a type needs more than one conversion.
 ///
 /// ```swift
@@ -33,7 +33,7 @@ public protocol RowConvertible: SendableMetatype {
 }
 
 extension RowConverter where T: RowConvertible {
-	/// The type's own `RowConvertible` conversion.
+	/// The type's own ``RowConvertible`` conversion.
 	public static var `default`: Self {
 		Self { row in
 			try T(row: row)

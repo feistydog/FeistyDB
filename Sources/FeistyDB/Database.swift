@@ -375,7 +375,7 @@ extension Database {
 	///
 	/// - Parameter key: The key used to identify the statement.
 	/// - Parameter block: A closure performing the statement operation.
-	/// - Parameter statement: A `Statement` used for statement access within `block`.
+	/// - Parameter statement: A ``Statement`` used for statement access within `block`.
 	///
 	/// - Throws: An error if no statement for the specified key was found or the statement is in use,
 	///   any error thrown by `block`, or an error if the statement could not be reset.
@@ -501,7 +501,7 @@ extension Database {
 	///
 	/// - Parameter sql: The SQL statement to execute.
 	/// - Parameter block: A closure performing the statement operation.
-	/// - Parameter statement: A `Statement` used for statement access within `block`.
+	/// - Parameter statement: A ``Statement`` used for statement access within `block`.
 	///
 	/// - Throws: An error if `sql` could not be compiled or the statement is in use, any error
 	///   thrown by `block`, or an error if the statement could not be reset.

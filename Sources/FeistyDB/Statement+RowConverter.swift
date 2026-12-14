@@ -10,7 +10,7 @@ import Foundation
 extension Statement {
 	/// Executes the statement, converts each result row to `type` using `converter`, and applies `block` to each resultant object.
 	///
-	/// - Parameter converter: A `RowConverter` object to use for converting result rows to `type`.
+	/// - Parameter converter: A ``RowConverter`` object to use for converting result rows to `type`.
 	/// - Parameter block: A closure applied to each resultant object.
 	/// - Parameter object: A resultant object.
 	///
@@ -25,7 +25,7 @@ extension Statement {
 	///
 	/// Unlike mapping the statement as a `Sequence`, this reports errors that occur while stepping the statement.
 	///
-	/// - Parameter converter: A `RowConverter` object to use for converting result rows to `type`.
+	/// - Parameter converter: A ``RowConverter`` object to use for converting result rows to `type`.
 	///
 	/// - Throws: An error if the statement did not successfully run to completion or object initialization fails.
 	///

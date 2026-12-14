@@ -10,7 +10,7 @@ import CSQLite
 
 /// A type that may be serialized to and deserialized from a database.
 ///
-/// This is a more general method for database storage than `ParameterBindable` and `ColumnConvertible`
+/// This is a more general method for database storage than ``ParameterBindable`` and ``ColumnConvertible``
 /// because it allows types to customize their behavior based on the database value's data type.
 /// A database value's data type is the value returned by the `sqlite3_column_type()` before any
 /// type conversions have taken place.
@@ -79,7 +79,7 @@ extension DatabaseSerializable {
 /// the archive are permitted when `init(coder:)` decodes them using class-restricted methods such as
 /// `decodeObject(of:forKey:)`, so no additional configuration is required for them.
 ///
-/// Implement `deserialize(from:)` only if the archive's root object may be of a different class,
+/// Implement ``DatabaseSerializable/deserialize(from:)`` only if the archive's root object may be of a different class,
 /// for example a collection, and use `NSKeyedUnarchiver.unarchivedObject(ofClasses:from:)`
 /// with the allowed classes.
 extension DatabaseSerializable where Self: NSObject & NSSecureCoding {

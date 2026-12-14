@@ -132,7 +132,7 @@ extension Database {
 	///
 	/// - Throws: An error if the BLOB could not be created.
 	///
-	/// - Returns: An initialized `BLOB` for incremental reading and, unless `readOnly` is `true`, writing.
+	/// - Returns: An initialized ``BLOB`` for incremental reading and, unless `readOnly` is `true`, writing.
 	public func openBLOB(table: String, column: String, row: Int64, schema: String = "main", readOnly: Bool) throws -> BLOB {
 		return try BLOB(self, schema: schema, table: table, column: column, row: row, readOnly: readOnly)
 	}

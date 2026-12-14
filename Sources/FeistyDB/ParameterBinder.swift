@@ -16,7 +16,7 @@ import CSQLite
 /// try statement.bind(value: date, using: .timeIntervalSince1970, toParameter: 1)
 /// ```
 ///
-/// Most binders convert to a type that is already `ParameterBindable`:
+/// Most binders convert to a type that is already ``ParameterBindable``:
 ///
 /// ```swift
 /// extension ParameterBinder where T == Money {
@@ -44,7 +44,7 @@ public struct ParameterBinder<T>: Sendable {
 }
 
 extension ParameterBinder where T: ParameterBindable {
-	/// The type's own `ParameterBindable` binding.
+	/// The type's own ``ParameterBindable`` binding.
 	public static var `default`: Self {
 		Self(raw: { value, stmt, idx in try value.bind(to: stmt, parameter: idx) })
 	}
