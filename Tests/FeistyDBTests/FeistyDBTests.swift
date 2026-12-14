@@ -351,6 +351,40 @@ class FeistyDBTests: XCTestCase {
 		XCTAssertEqual(try statement.scalar() as UInt, UInt.max)
 	}
 
+	func testConfiguration() throws {
+		let db = try Database()
+
+		let flags: [ReferenceWritableKeyPath<Database, Bool>] = [
+			\.enforcesForeignKeyConstraints,
+			\.triggersAreEnabled,
+			\.viewsAreEnabled,
+			\.extensionLoadingIsEnabled,
+			\.checkpointOnCloseIsDisabled,
+			\.guaranteesQueryPlannerStability,
+			\.isDefensive,
+			\.schemaIsWritable,
+			\.usesLegacyAlterTable,
+			\.doubleQuotedStringsInDMLAreEnabled,
+			\.doubleQuotedStringsInDDLAreEnabled,
+			\.schemaIsTrusted,
+			\.reversesScanOrder,
+		]
+		for flag in flags {
+			let original = db[keyPath: flag]
+			db[keyPath: flag] = !original
+			XCTAssertEqual(db[keyPath: flag], !original, "\(flag)")
+			db[keyPath: flag] = original
+			XCTAssertEqual(db[keyPath: flag], original, "\(flag)")
+		}
+
+#if ENABLE_STMT_SCANSTATUS
+		db.statementScanStatusIsEnabled = false
+		XCTAssertFalse(db.statementScanStatusIsEnabled)
+		db.statementScanStatusIsEnabled = true
+		XCTAssertTrue(db.statementScanStatusIsEnabled)
+#endif
+	}
+
 	func testLimits() throws {
 		let db = try Database()
 		let original = db.limit(of: .variableNumber)
