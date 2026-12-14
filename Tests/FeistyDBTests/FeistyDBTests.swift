@@ -890,101 +890,117 @@ class FeistyDBTests: XCTestCase {
 		XCTAssertThrowsError(try db.prepare(sql: "select rot13(a) from t1;"))
 	}
 
-	func testCustomAggregateFunction() {
-		let db = try! Database()
+	func testCustomAggregateFunction() throws {
+		let db = try Database()
 
-		class IntegerSumAggregateFunction: SQLAggregateFunction {
-			func step(_ values: [DatabaseValue]) throws {
-			let value = values.first.unsafelyUnwrapped
-				switch value {
-				case .integer(let i):
-					sum += i
-				default:
+		struct IntegerSum: SQLAggregateFunction {
+			var sum: Int64 = 0
+
+			mutating func step(_ values: [DatabaseValue]) throws {
+				guard case .integer(let i) = values.first.unsafelyUnwrapped else {
 					throw DatabaseError("Only integer values supported")
 				}
+				sum += i
 			}
 
 			func final() throws -> DatabaseValue {
-				defer {
-					sum = 0
-				}
-				return .integer(sum)
+				.integer(sum)
 			}
-
-			var sum: Int64 = 0
 		}
 
-		try! db.addAggregateFunction("integer_sum", arity: 1, IntegerSumAggregateFunction())
+		try db.addAggregateFunction("integer_sum", arity: 1, type: IntegerSum.self)
 
-		try! db.execute(sql: "create table t1(a);")
+		try db.execute(sql: "create table t1(a, b, g);")
+
+		// No rows
+		let empty: Int64 = try db.prepare(sql: "select integer_sum(a) from t1;").scalar()
+		XCTAssertEqual(empty, 0)
 
 		for i in 0..<10 {
-			try! db.execute(sql: "insert into t1(a) values (?);", parameterValues: [i])
+			try db.execute(sql: "insert into t1(a, b, g) values (?, ?, ?);", parameterValues: [i, i * 10, i % 2])
 		}
 
-		let s: Int64 = try! db.prepare(sql: "select integer_sum(a) from t1;").scalar()
+		let s: Int64 = try db.prepare(sql: "select integer_sum(a) from t1;").scalar()
 		XCTAssertEqual(s, 45)
 
-		let ss: Int64 = try! db.prepare(sql: "select integer_sum(a) from t1;").scalar()
-		XCTAssertEqual(ss, 45)
+		// Each aggregate is computed separately
+		do {
+			// The row keeps its statement active, which prevents removing the function, so release it here
+			let row = try XCTUnwrap(db.prepare(sql: "select integer_sum(a), integer_sum(b) from t1;").firstRow())
+			XCTAssertEqual(try row.value(at: 0) as Int64, 45)
+			XCTAssertEqual(try row.value(at: 1) as Int64, 450)
+		}
 
-		try! db.removeFunction("integer_sum", arity: 1)
+		let groups: [Int64] = try db.prepare(sql: "select integer_sum(a) from t1 group by g order by g;").column(0)
+		XCTAssertEqual(groups, [20, 25])
+
+		// A nested aggregate evaluated for each row while the outer aggregate is in progress
+		let nested: Int64 = try db.prepare(sql: "select integer_sum(a + (select integer_sum(b) from t1 as u where u.a = t1.a)) from t1;").scalar()
+		XCTAssertEqual(nested, 495)
+
+		// An error is reported and does not affect later use
+		try db.execute(sql: "insert into t1(a, b, g) values ('x', 0, 2);")
+		XCTAssertThrowsError(try db.prepare(sql: "select integer_sum(a) from t1;").scalar() as Int64)
+		let filtered: Int64 = try db.prepare(sql: "select integer_sum(a) from t1 where g < 2;").scalar()
+		XCTAssertEqual(filtered, 45)
+
+		try db.removeFunction("integer_sum", arity: 1)
 		XCTAssertThrowsError(try db.prepare(sql: "select integer_sum(a) from t1;"))
 	}
 
-	func testCustomAggregateWindowFunction() {
-		let db = try! Database()
+	func testCustomAggregateWindowFunction() throws {
+		let db = try Database()
 
-		class IntegerSumAggregateWindowFunction: SQLAggregateWindowFunction {
-			func step(_ values: [DatabaseValue]) throws {
-				let value = values.first.unsafelyUnwrapped
-				switch value {
-				case .integer(let i):
-					sum += i
-				default:
+		struct IntegerSum: SQLAggregateWindowFunction {
+			var sum: Int64 = 0
+
+			mutating func step(_ values: [DatabaseValue]) throws {
+				guard case .integer(let i) = values.first.unsafelyUnwrapped else {
 					throw DatabaseError("Only integer values supported")
 				}
+				sum += i
 			}
 
-			func inverse(_ values: [DatabaseValue]) throws {
-				let value = values.first.unsafelyUnwrapped
-				switch value {
-				case .integer(let i):
-					sum -= i
-				default:
+			mutating func inverse(_ values: [DatabaseValue]) throws {
+				guard case .integer(let i) = values.first.unsafelyUnwrapped else {
 					throw DatabaseError("Only integer values supported")
 				}
+				sum -= i
 			}
 
 			func value() throws -> DatabaseValue {
-				return .integer(sum)
+				.integer(sum)
 			}
 
 			func final() throws -> DatabaseValue {
-				defer {
-					sum = 0
-				}
-				return .integer(sum)
+				.integer(sum)
 			}
-
-			var sum: Int64 = 0
 		}
 
-		try! db.addAggregateWindowFunction("integer_sum", arity: 1, IntegerSumAggregateWindowFunction())
+		try db.addAggregateWindowFunction("integer_sum", arity: 1, type: IntegerSum.self)
 
-		try! db.execute(sql: "create table t1(a);")
+		try db.execute(sql: "create table t1(a);")
 
 		for i in 0..<10 {
-			try! db.execute(sql: "insert into t1(a) values (?);", parameterValues: [i])
+			try db.execute(sql: "insert into t1(a) values (?);", parameterValues: [i])
 		}
 
-		let s = try! db.prepare(sql: "select integer_sum(a) OVER (ORDER BY a ROWS BETWEEN 1 PRECEDING AND 1 FOLLOWING) from t1;")
-		let results = s.map { try! $0.value(at: 0) as Int64 }
-
+		let s = try db.prepare(sql: "select integer_sum(a) OVER (ORDER BY a ROWS BETWEEN 1 PRECEDING AND 1 FOLLOWING) from t1;")
+		let results = try s.map { try $0.value(at: 0) as Int64 }
 		XCTAssertEqual(results, [1, 3, 6, 9, 12, 15, 18, 21, 24, 17])
 
-		try! db.removeFunction("integer_sum", arity: 1)
-		XCTAssertThrowsError(try db.prepare(sql: "select integer_sum(a) OVER (ORDER BY a ROWS BETWEEN 1 PRECEDING AND 1 FOLLOWING) from t1;"))	}
+		// Two windows in the same query are computed separately
+		let statement = try db.prepare(sql: "select integer_sum(a) OVER (ORDER BY a ROWS BETWEEN 1 PRECEDING AND 1 FOLLOWING), integer_sum(a) OVER (ORDER BY a ROWS BETWEEN CURRENT ROW AND CURRENT ROW) from t1;")
+		var pairs = [[Int64]]()
+		try statement.results { row in
+			pairs.append([try row.value(at: 0), try row.value(at: 1)])
+		}
+		XCTAssertEqual(pairs.map { $0[0] }, [1, 3, 6, 9, 12, 15, 18, 21, 24, 17])
+		XCTAssertEqual(pairs.map { $0[1] }, Array<Int64>(0..<10))
+
+		try db.removeFunction("integer_sum", arity: 1)
+		XCTAssertThrowsError(try db.prepare(sql: "select integer_sum(a) OVER (ORDER BY a ROWS BETWEEN 1 PRECEDING AND 1 FOLLOWING) from t1;"))
+	}
 
 	func testFTS5() {
 		let db = try! Database()
