@@ -299,8 +299,8 @@ extension Database {
 		/// The name of the table being changed.
 		public let table: String
 
-		/// Returns the number of columns in the row that is being inserted, updated, or deleted.
-		public var count: Int {
+		/// The number of columns in the row that is being inserted, updated, or deleted.
+		public var columnCount: Int {
 			Int(sqlite3_preupdate_count(db))
 		}
 
@@ -314,7 +314,7 @@ extension Database {
 		/// - Note: Column indexes are 0-based. The leftmost column in a row has index 0.
 		///
 		/// - Requires: `index >= 0`.
-		/// - Requires: `index < self.count`.
+		/// - Requires: `index < self.columnCount`.
 		///
 		/// - Note: This is only valid for `.update` and `.delete` row change types.
 		///
@@ -340,7 +340,7 @@ extension Database {
 		/// - Note: Column indexes are 0-based. The leftmost column in a row has index 0.
 		///
 		/// - Requires: `index >= 0`.
-		/// - Requires: `index < self.count`.
+		/// - Requires: `index < self.columnCount`.
 		///
 		/// - Note: This is only valid for `.update` and `.insert` row change types.
 		///

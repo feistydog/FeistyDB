@@ -271,7 +271,7 @@ public struct ChangesetOperation {
 	/// - Note: Column indexes are 0-based. The leftmost column in a row has index 0.
 	///
 	/// - Requires: `index >= 0`.
-	/// - Requires: `index < self.count`.
+	/// - Requires: `index < self.columnCount`.
 	///
 	/// - Note: This is only valid for ``Database/RowChangeType/update`` and ``Database/RowChangeType/delete`` row change types.
 	///
@@ -297,7 +297,7 @@ public struct ChangesetOperation {
 	/// - Note: Column indexes are 0-based. The leftmost column in a row has index 0.
 	///
 	/// - Requires: `index >= 0`.
-	/// - Requires: `index < self.count`.
+	/// - Requires: `index < self.columnCount`.
 	///
 	/// - Note: This is only valid for ``Database/RowChangeType/update`` and ``Database/RowChangeType/insert`` row change types.
 	///
@@ -323,7 +323,7 @@ public struct ChangesetOperation {
 	/// - Note: Column indexes are 0-based. The leftmost column in a row has index 0.
 	///
 	/// - Requires: `index >= 0`.
-	/// - Requires: `index < self.count`.
+	/// - Requires: `index < self.columnCount`.
 	///
 	/// - Note: Unless invoked from an object passed to a conflict handler `nil` is returned.
 	///

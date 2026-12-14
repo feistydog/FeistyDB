@@ -1809,6 +1809,8 @@ class FeistyDBTests: XCTestCase {
 				return
 			}
 
+			XCTAssertEqual(change.columnCount, 2)
+
 			let value = try! change.newValue(at: 0)
 			guard case .text(let s) = value, s == "skeleton" else {
 				XCTFail("pre-update hook insert fail")
