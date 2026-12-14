@@ -88,14 +88,20 @@ extension Database {
 	/// The hook is called after the commit completes and may use the database, for example
 	/// to run a checkpoint.
 	///
+	/// If the hook throws, the statement that committed the transaction reports an error, although the
+	/// commit has already taken place. SQLite reports a generic error from the step that committed;
+	/// the hook's result code is reported when the statement is next reset. That code is the code of a
+	/// thrown ``SQLiteError``, or `SQLITE_ERROR` for other errors and for an ``SQLiteError`` whose code
+	/// is not an error, such as `SQLITE_OK`, `SQLITE_ROW`, or `SQLITE_DONE`.
+	///
 	/// - Parameter database: The database connection that committed the transaction.
 	/// - Parameter schema: The name of the database that was written to, such as `main`.
 	/// - Parameter pageCount: The number of pages in the write-ahead log file.
 	///
-	/// - Returns: Normally `SQLITE_OK`.
+	/// - Throws: Any error, which causes the committing statement to report an error.
 	///
 	/// - SeeAlso: [Write-Ahead Log Commit Hook](https://www.sqlite.org/c3ref/wal_hook.html).
-	public typealias WALCommitHook = (_ database: Database, _ schema: String, _ pageCount: Int) -> Int32
+	public typealias WALCommitHook = (_ database: Database, _ schema: String, _ pageCount: Int) throws -> Void
 
 	/// Sets the hook called when a database transaction is committed in write-ahead log mode.
 	///
@@ -104,9 +110,8 @@ extension Database {
 	/// ```swift
 	/// db.setWALCommitHook { database, schema, pageCount in
 	/// 	if pageCount >= 1_000 {
-	/// 		try? database.walCheckpoint(schema: schema)
+	/// 		try database.walCheckpoint(schema: schema)
 	/// 	}
-	/// 	return SQLITE_OK
 	/// }
 	/// ```
 	///
@@ -130,7 +135,20 @@ extension Database {
 				return SQLITE_OK
 			}
 			let schema = String(cString: db_name.unsafelyUnwrapped)
-			return walCommitHook.block(database, schema, Int(pageCount))
+			do {
+				try walCommitHook.block(database, schema, Int(pageCount))
+				return SQLITE_OK
+			} catch let error as SQLiteError {
+				// An error code is required; a result code that isn't an error would hide the failure
+				switch error.code {
+				case .ok, .row, .done:
+					return SQLITE_ERROR
+				default:
+					return error.code.code
+				}
+			} catch {
+				return SQLITE_ERROR
+			}
 		}, Unmanaged.passUnretained(self).toOpaque())
 	}
 
