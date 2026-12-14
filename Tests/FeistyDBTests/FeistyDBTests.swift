@@ -166,7 +166,7 @@ class FeistyDBTests: XCTestCase {
 
 		let bytes: [UInt8] = [1, 2, 3, 4]
 		do {
-			let blob = try db.openBLOB("main", table: "t", column: "b", row: rowid, readOnly: false)
+			let blob = try db.openBLOB(table: "t", column: "b", row: rowid, readOnly: false)
 			XCTAssertEqual(blob.length, 4)
 			try bytes.withUnsafeBytes { try blob.write($0.baseAddress!, length: 4, from: 0) }
 		}
@@ -174,7 +174,7 @@ class FeistyDBTests: XCTestCase {
 		let stored: Data = try db.prepare(sql: "select b from t;").scalar()
 		XCTAssertEqual(stored, Data(bytes))
 
-		let blob = try db.openBLOB("main", table: "t", column: "b", row: rowid, readOnly: true)
+		let blob = try db.openBLOB(table: "t", column: "b", row: rowid, schema: "main", readOnly: true)
 		var read = [UInt8](repeating: 0, count: 2)
 		try read.withUnsafeMutableBytes { try blob.read($0.baseAddress!, length: 2, from: 2) }
 		XCTAssertEqual(read, [3, 4])
@@ -1926,13 +1926,13 @@ class FeistyDBTests: XCTestCase {
 
 		let statement = try db.prepare(sql: "select kind as k, id + 1 from birds;")
 
-		XCTAssertEqual(try statement.databaseName(ofColumn: 0), "main")
+		XCTAssertEqual(try statement.schemaName(ofColumn: 0), "main")
 		XCTAssertEqual(try statement.tableName(ofColumn: 0), "birds")
 		XCTAssertEqual(try statement.originName(ofColumn: 0), "kind")
 		XCTAssertEqual(try statement.name(ofColumn: 0), "k")
 
 		// An expression has no source table column
-		XCTAssertThrowsError(try statement.databaseName(ofColumn: 1))
+		XCTAssertThrowsError(try statement.schemaName(ofColumn: 1))
 		XCTAssertThrowsError(try statement.tableName(ofColumn: 1))
 		XCTAssertThrowsError(try statement.originName(ofColumn: 1))
 
