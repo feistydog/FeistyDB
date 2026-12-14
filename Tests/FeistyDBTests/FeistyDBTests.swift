@@ -674,10 +674,22 @@ class FeistyDBTests: XCTestCase {
 		}
 		XCTAssertThrowsError(try db.execute(sql: "insert into t1(a) values (2);"))
 
+		// An SQLiteError whose code isn't an error is reported as SQLITE_ERROR
+		db.setWALCommitHook { _, _, _ in
+			throw SQLiteError("Not an error", code: SQLITE_DONE)
+		}
+		let done = try db.prepare(sql: "insert into t1(a) values (3);")
+		XCTAssertThrowsError(try done.execute())
+		XCTAssertThrowsError(try done.reset()) { error in
+			guard case .error = (error as? SQLiteError)?.code else {
+				return XCTFail("Unexpected error \(error)")
+			}
+		}
+
 		// The commits took place
 		db.removeWALCommitHook()
 		let count: Int = try db.prepare(sql: "select count(*) from t1;").scalar()
-		XCTAssertEqual(count, 2)
+		XCTAssertEqual(count, 3)
 		XCTAssertTrue(db.isInAutocommitMode)
 	}
 

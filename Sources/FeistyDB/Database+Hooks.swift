@@ -90,8 +90,9 @@ extension Database {
 	///
 	/// If the hook throws, the statement that committed the transaction reports an error, although the
 	/// commit has already taken place. SQLite reports a generic error from the step that committed;
-	/// the hook's result code, `SQLITE_ERROR` or the code of a thrown ``SQLiteError``, is reported when
-	/// the statement is next reset.
+	/// the hook's result code is reported when the statement is next reset. That code is the code of a
+	/// thrown ``SQLiteError``, or `SQLITE_ERROR` for other errors and for an ``SQLiteError`` whose code
+	/// is not an error, such as `SQLITE_OK`, `SQLITE_ROW`, or `SQLITE_DONE`.
 	///
 	/// - Parameter database: The database connection that committed the transaction.
 	/// - Parameter schema: The name of the database that was written to, such as `main`.
@@ -138,9 +139,13 @@ extension Database {
 				try walCommitHook.block(database, schema, Int(pageCount))
 				return SQLITE_OK
 			} catch let error as SQLiteError {
-				// An error code is required; a result code of SQLITE_OK would report success
-				let code = error.code.code
-				return code & 0xff == SQLITE_OK ? SQLITE_ERROR : code
+				// An error code is required; a result code that isn't an error would hide the failure
+				switch error.code {
+				case .ok, .row, .done:
+					return SQLITE_ERROR
+				default:
+					return error.code.code
+				}
 			} catch {
 				return SQLITE_ERROR
 			}
