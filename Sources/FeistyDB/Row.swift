@@ -53,11 +53,15 @@ public struct Row {
 	/// - Parameter statement: The owning statement.
 	init(statement: Statement) {
 		self.statement = statement
-		self.columnCount = Int(sqlite3_data_count(statement.stmt))
 	}
 
 	/// The number of columns in the row.
-	public let columnCount: Int
+	///
+	/// This is `0` if the owning statement does not have a current row, for example
+	/// after it has been stepped past the last row or reset.
+	public var columnCount: Int {
+		Int(sqlite3_data_count(statement.stmt))
+	}
 
 	/// Returns the name of the column at `index`.
 	///
@@ -88,5 +92,22 @@ public struct Row {
 	/// - Returns: The index of the column.
 	public func index(ofColumn name: String) throws -> Int {
 		return try statement.index(ofColumn: name)
+	}
+}
+
+extension Row {
+	/// Throws an error if `index` is not a valid column index for the current row.
+	///
+	/// - Parameter index: The column index to validate.
+	///
+	/// - Throws: An error if the statement has no current row or `index` is out of bounds.
+	func validateColumnIndex(_ index: Int) throws {
+		let columnCount = self.columnCount
+		guard columnCount > 0 else {
+			throw DatabaseError("Statement has no current row")
+		}
+		guard index >= 0, index < columnCount else {
+			throw DatabaseError("Column index \(index) out of bounds")
+		}
 	}
 }

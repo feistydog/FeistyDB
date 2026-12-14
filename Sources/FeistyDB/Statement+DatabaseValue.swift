@@ -54,16 +54,16 @@ extension Statement {
 	///
 	/// - Returns: An array containing the leftmost column's values.
 	public func leftmostColumn() throws -> [DatabaseValue] {
-		return try column(0)
+		try column(0)
 	}
 
 	/// Returns the value of the leftmost column in the first result row.
 	///
 	/// - Throws: An error if there are no columns.
 	///
-	/// - Returns: The value of the leftmost column in the first result row.
+	/// - Returns: The value of the leftmost column in the first result row, or `nil` if there are no rows.
 	public func scalar() throws -> DatabaseValue? {
-		return try firstRow()?.value(at: 0)
+		try firstRow()?.value(at: 0)
 	}
 
 	/// Returns the value of the leftmost column in the first result row.
