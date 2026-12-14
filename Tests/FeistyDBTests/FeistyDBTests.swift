@@ -1944,6 +1944,39 @@ class FeistyDBTests: XCTestCase {
 		let birds: [String] = try db2.prepare(sql: "select kind from birds order by id;").column(0)
 		XCTAssertEqual(birds, ["robin", "finch"])
 	}
+
+	func testChangesetOperationsAndFilter() throws {
+		let db1 = try Database()
+		let db2 = try Database()
+
+		let sql = "CREATE TABLE birds(id integer primary key, kind); CREATE TABLE fish(id integer primary key, kind);"
+		try db1.batch(sql: sql)
+		try db2.batch(sql: sql)
+
+		let session = try Session(database: db1)
+		try session.attachAll()
+		try db1.execute(sql: "insert into birds(kind) values ('robin');")
+		try db1.execute(sql: "insert into fish(kind) values ('trout');")
+		let changeset = try session.changeset()
+
+		var operations = [(table: String, changeType: Database.RowChangeType, isIndirect: Bool)]()
+		try changeset.operations { operation in
+			operations.append((operation.table, operation.changeType, operation.isIndirect))
+		}
+		XCTAssertEqual(operations.map(\.table).sorted(), ["birds", "fish"])
+		XCTAssertTrue(operations.allSatisfy { $0.changeType == .insert && !$0.isIndirect })
+
+		var inverted = [Database.RowChangeType]()
+		try changeset.operations(options: .invert) { operation in
+			inverted.append(operation.changeType)
+		}
+		XCTAssertEqual(inverted, [.delete, .delete])
+
+		// Apply only the changes to birds
+		try db2.apply(changeset, isIncluded: { $0 == "birds" }, onConflict: { _ in .abort })
+		XCTAssertEqual(try db2.prepare(sql: "select count(*) from birds;").scalar() as Int, 1)
+		XCTAssertEqual(try db2.prepare(sql: "select count(*) from fish;").scalar() as Int, 0)
+	}
 #endif
 
 #if ENABLE_COLUMN_METADATA

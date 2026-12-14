@@ -219,7 +219,7 @@ public struct Changeset: Sendable {
 	/// - Parameter operation: A changeset operation.
 	///
 	/// - Throws: Any error thrown in `block` or an error if the iteratation did not successfully run to completion.
-	public func operations(_ options: ChangesetIterator.Options = [], _ block: ((_ operation: ChangesetOperation) throws -> ())) throws {
+	public func operations(options: ChangesetIterator.Options = [], _ block: ((_ operation: ChangesetOperation) throws -> ())) throws {
 		let iterator = try ChangesetIterator(self, options: options)
 		var operation = try iterator.nextOperation()
 		while operation != nil {
@@ -253,18 +253,18 @@ public struct ChangesetOperation {
 		self.isConflict = isConflict
 		self.table = String(cString: table_name.unsafelyUnwrapped)
 		self.columnCount = Int(cols)
-		self.operation = Database.RowChangeType(op)
-		self.indirect = indirect != 0
+		self.changeType = Database.RowChangeType(op)
+		self.isIndirect = indirect != 0
 	}
 
 	/// The name of the table.
 	public let table: String
 	/// The number of columns in `table`.
 	public let columnCount: Int
-	/// The operation being performed.
-	public let operation: Database.RowChangeType
-	/// True for an indirect change.
-	public let indirect: Bool
+	/// The type of change made to the row.
+	public let changeType: Database.RowChangeType
+	/// Whether the change is indirect.
+	public let isIndirect: Bool
 
 	/// Returns the old value for the column at `index` in the current change.
 	///
@@ -273,7 +273,7 @@ public struct ChangesetOperation {
 	/// - Requires: `index >= 0`.
 	/// - Requires: `index < self.count`.
 	///
-	/// - Note: This is only valid for `.update` and `.delete` row change types.
+	/// - Note: This is only valid for ``Database/RowChangeType/update`` and ``Database/RowChangeType/delete`` row change types.
 	///
 	/// - Parameter index: The index of the desired column.
 	///
@@ -299,7 +299,7 @@ public struct ChangesetOperation {
 	/// - Requires: `index >= 0`.
 	/// - Requires: `index < self.count`.
 	///
-	/// - Note: This is only valid for `.update` and `.insert` row change types.
+	/// - Note: This is only valid for ``Database/RowChangeType/update`` and ``Database/RowChangeType/insert`` row change types.
 	///
 	/// - Parameter index: The index of the desired column.
 	///
@@ -448,7 +448,7 @@ extension ChangesetIterator: IteratorProtocol {
 	/// Returns the next changeset operation or `nil` if none.
 	///
 	/// Because the iterator discards errors, the preferred way of accessing changeset operations
-	/// is via `nextOperation()` or `operations(_:)`.
+	/// is via ``nextOperation()`` or ``Changeset/operations(options:_:)``.
 	///
 	/// - Returns: The next changeset operation.
 	public func next() -> ChangesetOperation? {
@@ -542,10 +542,10 @@ struct Rebaser {
 /// - Returns: `true` if `table` should be included in the operation, `false` otherwise.
 public typealias ChangesetTableFilter = (_ table: String) -> Bool
 
-/// Possible results for a changeset conflict handler.
+/// Possible resolutions returned by a changeset conflict handler.
 ///
 /// - SeeAlso: [Constants Returned By The Conflict Handler](https://www.sqlite.org/session/c_changeset_abort.html).
-public enum ChangesetConflictHandlerResult {
+public enum ChangesetConflictResolution {
 	/// The change that caused the conflict is not applied.
 	case omit
 	/// The conflicting row is replaced.
@@ -557,7 +557,7 @@ public enum ChangesetConflictHandlerResult {
 /// Possible conflicts passed to a changeset conflict handler.
 ///
 /// - SeeAlso: [Constants Passed To The Conflict Handler](https://www.sqlite.org/session/c_changeset_conflict.html).
-public enum ChangesetConflictHandlerConflict {
+public enum ChangesetConflict {
 	/// One or more primary key fields do not contain the expected "before" data.
 	case data(ChangesetOperation)
 	/// The required primary key field was not found in the database.
@@ -575,7 +575,7 @@ public enum ChangesetConflictHandlerConflict {
 /// - Parameter conflict: A conflict that occurred during changeset application.
 ///
 /// - Returns: The action that should be taken to resolve the conflict.
-public typealias ChangesetConflictHandler = (_ conflict: ChangesetConflictHandlerConflict) -> ChangesetConflictHandlerResult
+public typealias ChangesetConflictHandler = (_ conflict: ChangesetConflict) -> ChangesetConflictResolution
 
 /// Flags affecting application of changesets.
 ///
@@ -604,7 +604,7 @@ extension Database {
 	/// - Throws: An error if the changeset could not be applied.
 	///
 	/// - SeeAlso: [Apply A Changeset To A Database](https://www.sqlite.org/session/sqlite3changeset_apply.html).
-	public func apply(_ changeset: Changeset, options: ChangesetApplyOptions = [], _ isIncluded: ChangesetTableFilter? = nil, _ onConflict: @escaping ChangesetConflictHandler) throws {
+	public func apply(_ changeset: Changeset, options: ChangesetApplyOptions = [], isIncluded: ChangesetTableFilter? = nil, onConflict: @escaping ChangesetConflictHandler) throws {
 		var rebaser: SQLiteRebaser? = nil
 		var size: Int32 = 0
 
@@ -640,7 +640,7 @@ extension Database {
 				let context_ptr = context.unsafelyUnwrapped.assumingMemoryBound(to: ChangesetApplyContext.self)
 				let onConflict = context_ptr.pointee.onConflict
 
-				let conflict: ChangesetConflictHandlerConflict
+				let conflict: ChangesetConflict
 				do {
 					switch raw_conflict {
 					case SQLITE_CHANGESET_DATA:
@@ -683,7 +683,7 @@ extension Database {
 	}
 }
 
-extension ChangesetConflictHandlerResult: RawRepresentable {
+extension ChangesetConflictResolution: RawRepresentable {
 	public init?(rawValue: Int32) {
 		switch rawValue {
 		case SQLITE_CHANGESET_OMIT: 	self = .omit
