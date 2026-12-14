@@ -391,16 +391,11 @@ extension Database {
 		cachedStatement.isInUse = true
 		statementCache[key] = cachedStatement
 
-		// The statement is returned to the cache when deallocated
+		// The statement is returned to the cache and reset when deallocated, including when an error is thrown.
+		// Resetting here as well reports any error from the last step or from finishing the statement.
 		var statement = Statement(database: self, stmt: cachedStatement.stmt, ownership: .cached(key: key))
-		let result: T
-		do {
-			result = try block(statement)
-			try statement.reset()
-		} catch {
-			try? statement.reset()
-			throw error
-		}
+		let result = try block(statement)
+		try statement.reset()
 
 #if DEBUG
 		// A retained statement would remain in use after this method returns
