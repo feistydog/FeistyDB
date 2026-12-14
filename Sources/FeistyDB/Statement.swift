@@ -288,6 +288,12 @@ public final class Statement {
 extension Statement {
 	/// Returns the first result row or `nil` if none.
 	///
+	/// This steps the statement once and does not reset it first, so it returns the first row
+	/// only if the statement has not been stepped since it was prepared or reset. Statements
+	/// provided by ``Database.withCachedStatement(forKey:_:)`` are always reset.
+	///
+	/// - Requires: The statement has not been stepped since it was prepared or reset.
+	///
 	/// - Throws: An error if the statement encountered an execution error.
 	///
 	/// - Returns: The first result row.
