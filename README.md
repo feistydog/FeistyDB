@@ -1,5 +1,8 @@
 # FeistyDB
 
+[![](https://img.shields.io/endpoint?url=https%3A%2F%2Fswiftpackageindex.com%2Fapi%2Fpackages%2Ffeistydog%2FFeistyDB%2Fbadge%3Ftype%3Dswift-versions)](https://swiftpackageindex.com/feistydog/FeistyDB)
+[![](https://img.shields.io/endpoint?url=https%3A%2F%2Fswiftpackageindex.com%2Fapi%2Fpackages%2Ffeistydog%2FFeistyDB%2Fbadge%3Ftype%3Dplatforms)](https://swiftpackageindex.com/feistydog/FeistyDB)
+
 A powerful and performant Swift interface to [SQLite](https://sqlite.org) featuring:
 
 - Type-safe and type-agnostic database values.
