@@ -46,10 +46,10 @@ extension Database {
 	/// - Parameter parameter: The desired database parameter.
 	/// - Parameter resetHighwater: If `true` the highwater mark, if applicable, is reset to the current value.
 	///
-	/// - Returns: A tuple containing the current and highwater values of the requested parameter, as applicable.
+	/// - Returns: The current and highwater values of the requested parameter, as applicable.
 	///
 	/// - SeeAlso: [Database Connection Status](https://www.sqlite.org/c3ref/db_status.html).
-	public func status(ofParameter parameter: StatusParameter, resetHighwater: Bool = false) throws -> (Int, Int) {
+	public func status(of parameter: StatusParameter, resetHighwater: Bool = false) throws -> (current: Int, highwater: Int) {
 		let op: Int32
 		switch parameter {
 		case .lookasideUsed: 		op = SQLITE_DBSTATUS_LOOKASIDE_USED
@@ -73,6 +73,6 @@ extension Database {
 			throw SQLiteError("Error retrieving database status", takingDescriptionFromDatabase: db)
 		}
 
-		return (Int(current), Int(highwater))
+		return (current: Int(current), highwater: Int(highwater))
 	}
 }
