@@ -46,6 +46,14 @@ class FeistyDBTests: XCTestCase {
 		XCTAssertFalse(SQLite.isKeyword("BEGINNING"))
 	}
 
+	func testSQLiteCompileOptions() {
+		// SQLite always reports its threading mode
+		XCTAssertTrue(SQLite.isCompileOptionUsed("THREADSAFE"))
+		XCTAssertTrue(SQLite.isCompileOptionUsed("SQLITE_THREADSAFE"))
+		XCTAssertFalse(SQLite.isCompileOptionUsed("NOT_A_COMPILE_OPTION"))
+		XCTAssertTrue(SQLite.compileOptions.contains { $0.hasPrefix("THREADSAFE=") })
+	}
+
 	func testDatabaseValueLiterals() {
 		var v: DatabaseValue
 		v = nil
