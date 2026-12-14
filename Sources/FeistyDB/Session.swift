@@ -33,11 +33,15 @@ public final class Session {
 
 	/// Initializes a new session for `schema` on `database`.
 	///
+	/// No tables are tracked until they are attached using ``attach(_:)`` or ``attachAll()``.
+	///
 	/// - Parameter database: The owning database.
 	/// - Parameter schema: The database schema to track.
 	///
 	/// - Throws: An error if the session could not be created.
-	init(database: Database, schema: String) throws {
+	///
+	/// - SeeAlso: [Create A New Session Object](https://www.sqlite.org/session/sqlite3session_create.html).
+	public init(database: Database, schema: String = "main") throws {
 		self.database = database
 
 		var session: SQLiteSession? = nil
@@ -53,10 +57,10 @@ public final class Session {
 		sqlite3session_delete(session)
 	}
 
-	/// The indirect change flag.
+	/// Whether changes recorded by the session are flagged as indirect.
 	///
 	/// - SeeAlso: [Set Or Clear the Indirect Change Flag](https://www.sqlite.org/session/sqlite3session_indirect.html).
-	var indirect: Bool {
+	public var isIndirect: Bool {
 		get {
 			sqlite3session_indirect(session, -1) != 0
 		}
@@ -68,14 +72,14 @@ public final class Session {
 	/// Returns `true` if the session contains no changes.
 	///
 	/// - SeeAlso: [Test if a changeset has recorded any changes](https://www.sqlite.org/session/sqlite3session_isempty.html).
-	var isEmpty: Bool {
+	public var isEmpty: Bool {
 		sqlite3session_isempty(session) != 0
 	}
 
 	/// Returns the total amount of heap memory in bytes currently used by the session.
 	///
 	/// - SeeAlso: [Query for the amount of heap memory used by a session object](https://www.sqlite.org/session/sqlite3session_memory_used.html).
-	var memoryUsed: Int {
+	public var memoryUsed: Int {
 		Int(sqlite3session_memory_used(session))
 	}
 
@@ -86,7 +90,7 @@ public final class Session {
 	/// - Throws: An error if the table could not be attached to the session.
 	///
 	/// - SeeAlso: [Attach A Table To A Session Object](https://www.sqlite.org/session/sqlite3session_attach.html).
-	func attach(_ table: String) throws {
+	public func attach(_ table: String) throws {
 		let rc = sqlite3session_attach(session, table)
 		guard rc == SQLITE_OK else {
 			throw SQLiteError("Error attaching table \"\(table)\" to database session", code: rc)
@@ -98,17 +102,19 @@ public final class Session {
 	/// - Throws: An error if the tables could not be attached to the session.
 	///
 	/// - SeeAlso: [Attach A Table To A Session Object](https://www.sqlite.org/session/sqlite3session_attach.html).
-	func attachAll() throws {
+	public func attachAll() throws {
 		let rc = sqlite3session_attach(session, nil)
 		guard rc == SQLITE_OK else {
 			throw SQLiteError("Error attaching all tables to database session", code: rc)
 		}
 	}
 
-	/// Creates and returns a changeset.
+	/// Creates and returns a changeset containing the changes recorded by the session.
 	///
 	/// - Throws: An error if the changeset could not be created.
-	func changeset() throws -> Changeset {
+	///
+	/// - SeeAlso: [Generate A Changeset From A Session Object](https://www.sqlite.org/session/sqlite3session_changeset.html).
+	public func changeset() throws -> Changeset {
 		var changeset: SQLiteChangeset? = nil
 		var size: Int32 = 0
 		defer {
@@ -135,6 +141,15 @@ typealias SQLiteChangeset = UnsafeMutableRawPointer
 public struct Changeset: Sendable {
 	/// The raw changeset data.
 	public let data: Data
+
+	/// Creates a changeset from raw changeset data, such as the ``data`` of a saved changeset.
+	///
+	/// The data is not validated until the changeset is used.
+	///
+	/// - Parameter data: The raw changeset data.
+	public init(data: Data) {
+		self.data = data
+	}
 
 	/// Returns an inverted version of `self`.
 	///
@@ -179,12 +194,13 @@ public struct Changeset: Sendable {
 		guard let byteCount = Int32(exactly: data.count) else {
 			throw DatabaseError("Changeset of \(data.count) bytes exceeds the maximum supported size")
 		}
-		guard let otherByteCount = Int32(exactly: other.data.count) else {
-			throw DatabaseError("Changeset of \(other.data.count) bytes exceeds the maximum supported size")
+		let otherData = other.data
+		guard let otherByteCount = Int32(exactly: otherData.count) else {
+			throw DatabaseError("Changeset of \(otherData.count) bytes exceeds the maximum supported size")
 		}
 		let rc = data.withUnsafeBytes { buf -> Int32 in
 			let ptr = UnsafeMutableRawPointer(mutating: buf.baseAddress)
-			return other.data.withUnsafeBytes { other_buf in
+			return otherData.withUnsafeBytes { other_buf in
 				let other_ptr = UnsafeMutableRawPointer(mutating: other_buf.baseAddress)
 				return sqlite3changeset_concat(byteCount, ptr, otherByteCount, other_ptr, &size, &changeset)
 			}
@@ -204,7 +220,7 @@ public struct Changeset: Sendable {
 	///
 	/// - Throws: Any error thrown in `block` or an error if the iteratation did not successfully run to completion.
 	public func operations(_ options: ChangesetIterator.Options = [], _ block: ((_ operation: ChangesetOperation) throws -> ())) throws {
-		let iterator = try ChangesetIterator(self, options)
+		let iterator = try ChangesetIterator(self, options: options)
 		var operation = try iterator.nextOperation()
 		while operation != nil {
 			try block(operation!)
@@ -373,23 +389,43 @@ public final class ChangesetIterator {
 	/// The underlying iterator.
 	var iterator: SQLiteChangesetIterator
 
-	init(_ changeset: Changeset, _ options: Options) throws {
-		guard let byteCount = Int32(exactly: changeset.data.count) else {
-			throw DatabaseError("Changeset of \(changeset.data.count) bytes exceeds the maximum supported size")
+	/// A copy of the changeset data, which SQLite reads until the iterator is finalized.
+	let bytes: UnsafeMutableRawPointer
+
+	/// Creates an iterator over the operations in `changeset`.
+	///
+	/// - Parameter changeset: The changeset to iterate.
+	/// - Parameter options: Options affecting the iteration.
+	///
+	/// - Throws: An error if the iteration could not be started.
+	///
+	/// - SeeAlso: [Create An Iterator To Traverse A Changeset](https://www.sqlite.org/session/sqlite3changeset_start.html).
+	public init(_ changeset: Changeset, options: Options = []) throws {
+		let data = changeset.data
+		guard let byteCount = Int32(exactly: data.count) else {
+			throw DatabaseError("Changeset of \(data.count) bytes exceeds the maximum supported size")
 		}
-		var iterator: OpaquePointer?
-		let rc = changeset.data.withUnsafeBytes { buf -> Int32 in
-			let ptr = UnsafeMutableRawPointer(mutating: buf.baseAddress)
-			return sqlite3changeset_start_v2(&iterator, byteCount, ptr, options.rawValue)
-		}
-		guard rc == SQLITE_OK else {
+
+		// SQLite reads the changeset in place until the iterator is finalized, so it needs
+		// storage that outlives this initializer
+		let bytes = UnsafeMutableRawPointer.allocate(byteCount: data.count, alignment: 1)
+		data.copyBytes(to: bytes.assumingMemoryBound(to: UInt8.self), count: data.count)
+
+		var newIterator: SQLiteChangesetIterator?
+		let rc = sqlite3changeset_start_v2(&newIterator, byteCount, bytes, options.rawValue)
+		// SQLite doesn't return an iterator on failure
+		guard rc == SQLITE_OK, let iterator = newIterator else {
+			bytes.deallocate()
 			throw SQLiteError("Error starting changeset iteration", code: rc)
 		}
-		self.iterator = iterator!
+
+		self.iterator = iterator
+		self.bytes = bytes
 	}
 
 	deinit {
 		sqlite3changeset_finalize(iterator)
+		bytes.deallocate()
 	}
 
 	/// Advances the iterator and returns the next changeset operation or `nil` if none.
@@ -433,7 +469,7 @@ public final class Changegroup {
 	/// Initializes a new changegroup.
 	///
 	/// - Throws: An error if the changegroup could not be created.
-	init() throws {
+	public init() throws {
 		var changegroup: SQLiteChangegroup? = nil
 		let rc = sqlite3changegroup_new(&changegroup)
 		guard rc == SQLITE_OK else {
@@ -455,10 +491,11 @@ public final class Changegroup {
 	///
 	/// - SeeAlso: [Add A Changeset To A Changegroup](https://www.sqlite.org/session/sqlite3changegroup_add.html).
 	public func add(_ changeset: Changeset) throws {
-		guard let byteCount = Int32(exactly: changeset.data.count) else {
-			throw DatabaseError("Changeset of \(changeset.data.count) bytes exceeds the maximum supported size")
+		let data = changeset.data
+		guard let byteCount = Int32(exactly: data.count) else {
+			throw DatabaseError("Changeset of \(data.count) bytes exceeds the maximum supported size")
 		}
-		let rc = changeset.data.withUnsafeBytes { buf -> Int32 in
+		let rc = data.withUnsafeBytes { buf -> Int32 in
 			let ptr = UnsafeMutableRawPointer(mutating: buf.baseAddress)
 			return sqlite3changegroup_add(changegroup, byteCount, ptr)
 		}
@@ -470,7 +507,9 @@ public final class Changegroup {
 	/// Creates and returns a changeset containing the changes in `self`.
 	///
 	/// - Throws: An error if the changeset could not be created.
-	func changeset() throws -> Changeset {
+	///
+	/// - SeeAlso: [Obtain A Composite Changeset From A Changegroup](https://www.sqlite.org/session/sqlite3changegroup_output.html).
+	public func changeset() throws -> Changeset {
 		var changeset: SQLiteChangeset? = nil
 		var size: Int32 = 0
 		defer {
@@ -582,10 +621,11 @@ extension Database {
 			context_ptr.deallocate()
 		}
 
-		guard let byteCount = Int32(exactly: changeset.data.count) else {
-			throw DatabaseError("Changeset of \(changeset.data.count) bytes exceeds the maximum supported size")
+		let data = changeset.data
+		guard let byteCount = Int32(exactly: data.count) else {
+			throw DatabaseError("Changeset of \(data.count) bytes exceeds the maximum supported size")
 		}
-		let rc = changeset.data.withUnsafeBytes { buf -> Int32 in
+		let rc = data.withUnsafeBytes { buf -> Int32 in
 			let ptr = UnsafeMutableRawPointer(mutating: buf.baseAddress)
 			return sqlite3changeset_apply_v2(db, byteCount, ptr, { (context, table_name) -> Int32 in
 				let context_ptr = context.unsafelyUnwrapped.assumingMemoryBound(to: ChangesetApplyContext.self)
@@ -637,8 +677,8 @@ extension Database {
 
 		// Rebaser is experimental
 		if rebaser != nil {
-			let data = size > 0 ? Data(bytes: rebaser!, count: Int(size)) : Data()
-			/*return */_ = Rebaser(data: data)
+			let rebaserData = size > 0 ? Data(bytes: rebaser!, count: Int(size)) : Data()
+			/*return */_ = Rebaser(data: rebaserData)
 		}
 	}
 }

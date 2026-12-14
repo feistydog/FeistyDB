@@ -1875,6 +1875,48 @@ class FeistyDBTests: XCTestCase {
 		let count: Int = try! db2.prepare(sql: "select count(*) from birds;").scalar()
 		XCTAssert(count == 0)
 	}
+
+	func testChangegroupAndSavedChangeset() throws {
+		let db1 = try Database()
+		let db2 = try Database()
+
+		let sql = "CREATE TABLE birds(id integer primary key, kind);"
+		try db1.execute(sql: sql)
+		try db2.execute(sql: sql)
+
+		let first = try Session(database: db1)
+		XCTAssertTrue(first.isEmpty)
+		try first.attachAll()
+		try db1.execute(sql: "insert into birds(kind) values ('robin');")
+		let firstChangeset = try first.changeset()
+
+		let second = try Session(database: db1, schema: "main")
+		try second.attach("birds")
+		try db1.execute(sql: "insert into birds(kind) values ('finch');")
+		let secondChangeset = try second.changeset()
+
+		let group = try Changegroup()
+		try group.add(firstChangeset)
+		try group.add(secondChangeset)
+
+		// A changeset can be saved and restored from its data
+		let restored = Changeset(data: try group.changeset().data)
+
+		// The iterator keeps its own copy of the changeset, so a temporary changeset may be used
+		let iterator = try ChangesetIterator(Changeset(data: Data(restored.data)))
+		var operationCount = 0
+		while try iterator.nextOperation() != nil {
+			operationCount += 1
+		}
+		XCTAssertEqual(operationCount, 2)
+
+		try db2.apply(restored) { _ in
+			.abort
+		}
+
+		let birds: [String] = try db2.prepare(sql: "select kind from birds order by id;").column(0)
+		XCTAssertEqual(birds, ["robin", "finch"])
+	}
 #endif
 
 #if ENABLE_COLUMN_METADATA
