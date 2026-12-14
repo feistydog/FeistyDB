@@ -1926,13 +1926,13 @@ class FeistyDBTests: XCTestCase {
 
 		let statement = try db.prepare(sql: "select kind as k, id + 1 from birds;")
 
-		XCTAssertEqual(try statement.schemaName(ofColumn: 0), "main")
+		XCTAssertEqual(try statement.databaseName(ofColumn: 0), "main")
 		XCTAssertEqual(try statement.tableName(ofColumn: 0), "birds")
 		XCTAssertEqual(try statement.originName(ofColumn: 0), "kind")
 		XCTAssertEqual(try statement.name(ofColumn: 0), "k")
 
 		// An expression has no source table column
-		XCTAssertThrowsError(try statement.schemaName(ofColumn: 1))
+		XCTAssertThrowsError(try statement.databaseName(ofColumn: 1))
 		XCTAssertThrowsError(try statement.tableName(ofColumn: 1))
 		XCTAssertThrowsError(try statement.originName(ofColumn: 1))
 
