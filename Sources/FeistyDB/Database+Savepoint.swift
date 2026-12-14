@@ -15,11 +15,12 @@ extension Database {
 	///
 	/// - Parameter name: The name of the savepoint.
 	///
-	/// - Throws: An error if the savepoint could not be started.
+	/// - Throws: An error if `name` contains a null character or the savepoint could not be started.
 	///
 	/// - SeeAlso: [SAVEPOINT](https://sqlite.org/lang_savepoint.html).
 	public func begin(savepoint name: String) throws {
-		guard sqlite3_exec(db, "SAVEPOINT '\(name)';", nil, nil, nil) == SQLITE_OK else {
+		let identifier = try savepointIdentifier(name)
+		guard sqlite3_exec(db, "SAVEPOINT \(identifier);", nil, nil, nil) == SQLITE_OK else {
 			throw SQLiteError("Error creating savepoint", takingDescriptionFromDatabase: db)
 		}
 	}
@@ -28,9 +29,10 @@ extension Database {
 	///
 	/// - Parameter name: The name of the savepoint.
 	///
-	/// - Throws: An error if the savepoint could not be rolled back or does not exist.
+	/// - Throws: An error if `name` contains a null character or the savepoint could not be rolled back or does not exist.
 	public func rollback(toSavepoint name: String) throws {
-		guard sqlite3_exec(db, "ROLLBACK TO '\(name)';", nil, nil, nil) == SQLITE_OK else {
+		let identifier = try savepointIdentifier(name)
+		guard sqlite3_exec(db, "ROLLBACK TO \(identifier);", nil, nil, nil) == SQLITE_OK else {
 			throw SQLiteError("Error rolling back savepoint", takingDescriptionFromDatabase: db)
 		}
 	}
@@ -41,9 +43,10 @@ extension Database {
 	///
 	/// - Parameter name: The name of the savepoint.
 	///
-	/// - Throws: An error if the savepoint could not be released or does not exist.
+	/// - Throws: An error if `name` contains a null character or the savepoint could not be released or does not exist.
 	public func release(savepoint name: String) throws {
-		guard sqlite3_exec(db, "RELEASE '\(name)';", nil, nil, nil) == SQLITE_OK else {
+		let identifier = try savepointIdentifier(name)
+		guard sqlite3_exec(db, "RELEASE \(identifier);", nil, nil, nil) == SQLITE_OK else {
 			throw SQLiteError("Error releasing savepoint", takingDescriptionFromDatabase: db)
 		}
 	}
@@ -110,4 +113,19 @@ extension Database {
 			try release(savepoint: name)
 		}
 	}
+}
+
+/// Returns `name` as a quoted SQL identifier for use as a savepoint name.
+///
+/// The name is enclosed in double quotes with any double quotes it contains doubled, so it
+/// can't end the identifier and add SQL of its own.
+///
+/// - Parameter name: The savepoint name.
+///
+/// - Throws: An error if `name` contains a null character.
+private func savepointIdentifier(_ name: String) throws -> String {
+	guard !name.utf8.contains(0) else {
+		throw DatabaseError("Savepoint name contains a null character")
+	}
+	return "\"" + name.replacingOccurrences(of: "\"", with: "\"\"") + "\""
 }

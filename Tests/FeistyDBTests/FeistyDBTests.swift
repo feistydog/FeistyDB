@@ -190,6 +190,25 @@ class FeistyDBTests: XCTestCase {
 		XCTAssertEqual(read, [5, 6])
 	}
 
+	func testSavepointNamesAreQuoted() throws {
+		let db = try Database()
+		try db.execute(sql: "create table t1(a);")
+
+		for name in ["plain", "it's", "say \"hi\"", "x'; DROP TABLE t1; --", "y\"; DROP TABLE t1; --"] {
+			try db.begin(savepoint: name)
+			try db.execute(sql: "insert into t1(a) values (1);")
+			try db.rollback(toSavepoint: name)
+			try db.release(savepoint: name)
+		}
+
+		// The names were not interpreted as SQL and every insert was rolled back
+		let count: Int = try db.prepare(sql: "select count(*) from t1;").scalar()
+		XCTAssertEqual(count, 0)
+		XCTAssertTrue(db.isInAutocommitMode)
+
+		XCTAssertThrowsError(try db.begin(savepoint: "a\0b"))
+	}
+
 	func testDatabase() {
 		let db = try! Database()
 
