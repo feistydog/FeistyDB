@@ -289,7 +289,7 @@ class FeistyDBTests: XCTestCase {
 		XCTAssertThrowsError(try db.addFunction("f", arity: Int.max) { _ in .null })
 
 		// A very long busy timeout is clamped
-		XCTAssertNoThrow(try db.setBusyTimeout(Int.max))
+		XCTAssertNoThrow(try db.setBusyTimeout(milliseconds: Int.max))
 
 		// Non-positive counts produce empty randomness
 		XCTAssertEqual(try SQLite.randomness(-1), Data())
@@ -555,7 +555,7 @@ class FeistyDBTests: XCTestCase {
 			var updates = 0
 			db.setCommitHook { commits += 1; return true }
 			db.setUpdateHook { _, _, _, _ in updates += 1 }
-			try db.setBusyTimeout(10)
+			try db.setBusyTimeout(milliseconds: 10)
 			XCTAssertNotNil(replaced)   // still held by the rollback hook
 			db.removeRollbackHook()
 			XCTAssertNil(replaced)

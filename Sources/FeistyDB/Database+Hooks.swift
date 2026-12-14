@@ -251,14 +251,14 @@ extension Database {
 
 	/// Sets a busy handler that sleeps when an attempt is made to access a locked database table.
 	///
-	/// - Parameter ms: The minimum time in milliseconds to sleep.
+	/// - Parameter milliseconds: The minimum time in milliseconds to sleep. A value of zero or less removes the busy handler.
 	///
 	/// - Throws: An error if the busy timeout could not be set.
 	///
 	/// - SeeAlso: [Set A Busy Timeout](https://www.sqlite.org/c3ref/busy_timeout.html).
-	public func setBusyTimeout(_ ms: Int) throws {
+	public func setBusyTimeout(milliseconds: Int) throws {
 		// Values beyond Int32.max ms (about 24.8 days) mean "as long as possible"
-		guard sqlite3_busy_timeout(db, Int32(clamping: ms)) == SQLITE_OK else {
+		guard sqlite3_busy_timeout(db, Int32(clamping: milliseconds)) == SQLITE_OK else {
 			throw DatabaseError("Error setting busy timeout")
 		}
 		// sqlite3_busy_timeout() replaces any custom busy handler
