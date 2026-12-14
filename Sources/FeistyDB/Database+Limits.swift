@@ -15,9 +15,9 @@ extension Database {
 	public enum LimitParameter {
 		/// The maximum size of any string or BLOB or table row, in bytes.
 		case length
-		/// The maximum number of columns in a table definition or in the result set of a `SELECT` or the maximum number of columns in an index or in an `ORDER BY` or `GROUP BY` clause.
+		/// The maximum length of an SQL statement, in bytes.
 		case sqlLength
-		/// The approximate number of bytes of heap memory used to store the schema for all databases.
+		/// The maximum number of columns in a table definition or in the result set of a `SELECT` or the maximum number of columns in an index or in an `ORDER BY` or `GROUP BY` clause.
 		case column
 		/// The maximum depth of the parse tree on any expression.
 		case exprDepth
@@ -52,19 +52,44 @@ extension Database {
 		case ctes
 	}
 
+	/// Returns the current limit for `parameter`.
+	///
+	/// - Parameter parameter: The desired limit category.
+	///
+	/// - Returns: The current value of the limit.
+	///
+	/// - SeeAlso: [Run-time Limits](https://www.sqlite.org/c3ref/limit.html).
+	public func limit(of parameter: LimitParameter) -> Int {
+		Int(sqlite3_limit(db, parameter.sqliteLimit, -1))
+	}
+
 	/// Sets a new limit for `parameter` and returns the previous limit.
 	///
-	/// - Parameter parameter: The desired database parameter.
+	/// SQLite may lower `value` to its compile-time upper bound for `parameter`.
+	///
+	/// - Parameter parameter: The desired limit category.
 	/// - Parameter value: The new limit value.
+	///
+	/// - Throws: An error if `value` is negative.
 	///
 	/// - Returns: The previous value of the limit.
 	///
-	/// - Note: To query the current value of a limt, pass `-1` for `value`.
-	///
 	/// - SeeAlso: [Run-time Limits](https://www.sqlite.org/c3ref/limit.html).
-	public func limit(ofParameter parameter: LimitParameter, value: Int = -1) -> Int {
+	@discardableResult
+	public func setLimit(_ parameter: LimitParameter, to value: Int) throws -> Int {
+		// A negative value would leave the limit unchanged
+		guard value >= 0 else {
+			throw DatabaseError("Limit value \(value) is negative")
+		}
+		return Int(sqlite3_limit(db, parameter.sqliteLimit, Int32(clamping: value)))
+	}
+}
+
+extension Database.LimitParameter {
+	/// The corresponding `SQLITE_LIMIT_` value.
+	var sqliteLimit: Int32 {
 		let op: Int32
-		switch parameter {
+		switch self {
 		case .length:
 			op = SQLITE_LIMIT_LENGTH
 		case .sqlLength:
@@ -98,7 +123,6 @@ extension Database {
 		case .ctes:
 			op = SQLITE_LIMIT_CTES
 		}
-
-		return Int(sqlite3_limit(db, op, Int32(clamping: value)))
+		return op
 	}
 }

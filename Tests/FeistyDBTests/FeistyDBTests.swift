@@ -325,13 +325,33 @@ class FeistyDBTests: XCTestCase {
 		XCTAssertEqual(try statement.scalar() as UInt, UInt.max)
 	}
 
+	func testLimits() throws {
+		let db = try Database()
+		let original = db.limit(of: .variableNumber)
+		XCTAssertGreaterThan(original, 10)
+
+		XCTAssertEqual(try db.setLimit(.variableNumber, to: 10), original)
+		XCTAssertEqual(db.limit(of: .variableNumber), 10)
+		XCTAssertThrowsError(try db.prepare(sql: "SELECT ?11;"))
+
+		XCTAssertThrowsError(try db.setLimit(.variableNumber, to: -1))
+		XCTAssertEqual(db.limit(of: .variableNumber), 10)
+	}
+
+	func testStatus() throws {
+		let db = try Database()
+		let status = try db.status(of: .schemaUsed)
+		XCTAssertGreaterThanOrEqual(status.current, 0)
+		XCTAssertGreaterThanOrEqual(status.highwater, 0)
+	}
+
 	func testParameterNamesInBindingErrors() throws {
 		let db = try Database()
 		// Parameter 1 is named, parameter 2 is anonymous, and parameter 3 is numbered
 		let statement = try db.prepare(sql: "SELECT :name, ?, ?3;")
 
 		// Strings longer than the length limit fail to bind with SQLITE_TOOBIG
-		_ = db.limit(ofParameter: .length, value: 10)
+		try db.setLimit(.length, to: 10)
 		let tooLong = String(repeating: "x", count: 100)
 		func message(_ block: () throws -> Void) -> String? {
 			do {
