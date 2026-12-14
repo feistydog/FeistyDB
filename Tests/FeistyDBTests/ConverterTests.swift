@@ -241,6 +241,57 @@ final class ConverterTests: XCTestCase {
 		XCTAssertThrowsError(try db.prepare(sql: "select 'not json';").scalar(using: ColumnConverter<Payload>.json(decoder: decoder)))
 	}
 
+	/// `.json()` also applies to `Optional`, so an optional result matches both the optional and
+	/// throwing converter overloads. These must resolve without ambiguity to the optional overload,
+	/// while non-optional results still use the throwing overload.
+	func testJSONOverloadResolution() throws {
+		let encoder = JSONEncoder()
+		encoder.dateEncodingStrategy = .iso8601
+		let decoder = JSONDecoder()
+		decoder.dateDecodingStrategy = .iso8601
+
+		let db = try makeDatabase()
+		let payload = Payload(name: "Lu", date: date)
+		try insert(payload, using: ParameterBinder<Payload>.json(encoder: encoder), into: db)
+		try insert(nil, using: ParameterBinder<Payload>.json(encoder: encoder), into: db)
+
+		let valueSQL = "select a from t1 where a is not null;"
+		let nullSQL = "select a from t1 where a is null;"
+		let noRowsSQL = "select a from t1 where 0;"
+
+		// Row, non-null
+		let valueRow = try XCTUnwrap(db.prepare(sql: valueSQL).firstRow())
+		let optional: Payload? = try valueRow.value(at: 0, using: .json(decoder: decoder))
+		XCTAssertEqual(optional, payload)
+		let optionalNamed: Payload? = try valueRow.value(named: "a", using: .json(decoder: decoder))
+		XCTAssertEqual(optionalNamed, payload)
+		let required: Payload = try valueRow.value(at: 0, using: .json(decoder: decoder))
+		XCTAssertEqual(required, payload)
+		let requiredNamed: Payload = try valueRow.value(named: "a", using: .json(decoder: decoder))
+		XCTAssertEqual(requiredNamed, payload)
+
+		// Row, null: nil when optional, throws otherwise
+		let nullRow = try XCTUnwrap(db.prepare(sql: nullSQL).firstRow())
+		let null: Payload? = try nullRow.value(at: 0, using: .json(decoder: decoder))
+		XCTAssertNil(null)
+		let nullNamed: Payload? = try nullRow.value(named: "a", using: .json(decoder: decoder))
+		XCTAssertNil(nullNamed)
+		XCTAssertThrowsError(try nullRow.value(at: 0, using: .json(decoder: decoder)) as Payload)
+		XCTAssertThrowsError(try nullRow.value(named: "a", using: .json(decoder: decoder)) as Payload)
+
+		// Statement
+		let scalar: Payload? = try db.prepare(sql: valueSQL).scalar(using: .json(decoder: decoder))
+		XCTAssertEqual(scalar, payload)
+		let requiredScalar: Payload = try db.prepare(sql: valueSQL).scalar(using: .json(decoder: decoder))
+		XCTAssertEqual(requiredScalar, payload)
+		let nullScalar: Payload? = try db.prepare(sql: nullSQL).scalar(using: .json(decoder: decoder))
+		XCTAssertNil(nullScalar)
+		XCTAssertThrowsError(try db.prepare(sql: nullSQL).scalar(using: .json(decoder: decoder)) as Payload)
+		let noRowsScalar: Payload? = try db.prepare(sql: noRowsSQL).scalar(using: .json(decoder: decoder))
+		XCTAssertNil(noRowsScalar)
+		XCTAssertThrowsError(try db.prepare(sql: noRowsSQL).scalar(using: .json(decoder: decoder)) as Payload)
+	}
+
 	// MARK: - NULL handling
 
 	func testNullHandling() throws {
@@ -261,7 +312,7 @@ final class ConverterTests: XCTestCase {
 		XCTAssertNil(scalar)
 	}
 
-	func testFrontWithNoRows() throws {
+	func testScalarWithNoRows() throws {
 		let db = try makeDatabase()
 		let value: Date? = try db.prepare(sql: "select a from t1;").scalar(using: .timeIntervalSince1970)
 		XCTAssertNil(value)
