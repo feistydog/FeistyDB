@@ -37,9 +37,7 @@ extension Row {
 	}
 
 	private func optionalValue<T>(at index: Int, _ converter: ColumnConverter<T>) throws -> T? {
-		guard index >= 0, index < self.columnCount else {
-			throw DatabaseError("Column index \(index) out of bounds")
-		}
+		try validateColumnIndex(index)
 		let stmt = statement.stmt
 		let idx = Int32(index)
 		guard sqlite3_column_type(stmt, idx) != SQLITE_NULL else {

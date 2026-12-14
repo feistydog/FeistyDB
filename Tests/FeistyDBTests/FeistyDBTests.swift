@@ -92,6 +92,48 @@ class FeistyDBTests: XCTestCase {
 		XCTAssertEqual(try statement.firstRow()?.value(at: 0), DatabaseValue.null)
 	}
 
+	func testRowAfterReset() throws {
+		let db = try Database()
+		let statement = try db.prepare(sql: "SELECT 42 AS a;")
+		let row = try XCTUnwrap(statement.nextRow())
+		XCTAssertEqual(row.columnCount, 1)
+		XCTAssertEqual(try row.value(at: 0), DatabaseValue.integer(42))
+
+		try statement.reset()
+		assertNoCurrentRow(row)
+	}
+
+	func testRowAfterLastRow() throws {
+		let db = try Database()
+		let statement = try db.prepare(sql: "SELECT 42 AS a;")
+		let row = try XCTUnwrap(statement.nextRow())
+		XCTAssertEqual(row.columnCount, 1)
+		XCTAssertEqual(try row.value(at: 0), DatabaseValue.integer(42))
+
+		XCTAssertNil(try statement.nextRow())
+		assertNoCurrentRow(row)
+	}
+
+	/// Asserts that `row` reports no columns and that every indexed read throws because
+	/// the statement has no current row, rather than treating the absent row as SQL NULL.
+	private func assertNoCurrentRow(_ row: Row, file: StaticString = #filePath, line: UInt = #line) {
+		XCTAssertEqual(row.columnCount, 0, file: file, line: line)
+		XCTAssertTrue(row.values().isEmpty, file: file, line: line)
+		XCTAssertTrue(row.isEmpty, file: file, line: line)
+
+		func assertThrowsNoCurrentRow<T>(_ read: () throws -> T, _ description: String) {
+			XCTAssertThrowsError(try read(), description, file: file, line: line) { error in
+				XCTAssertEqual((error as? DatabaseError)?.message, "Statement has no current row", description, file: file, line: line)
+			}
+		}
+
+		assertThrowsNoCurrentRow({ () throws -> DatabaseValue in try row.value(at: 0) }, "DatabaseValue")
+		assertThrowsNoCurrentRow({ () throws -> Int in try row.value(at: 0) }, "ColumnConvertible")
+		assertThrowsNoCurrentRow({ () throws -> Int? in try row.value(at: 0) }, "Optional ColumnConvertible")
+		assertThrowsNoCurrentRow({ () throws -> Int in try row.value(at: 0, using: ColumnConverter<Int>.default) }, "ColumnConverter")
+		assertThrowsNoCurrentRow({ () throws -> Int? in try row.value(at: 0, using: ColumnConverter<Int>.default) }, "Optional ColumnConverter")
+	}
+
 	func testDatabase() {
 		let db = try! Database()
 
