@@ -17,7 +17,7 @@ extension Database {
 	///
 	/// - Returns: The result rows converted to `type`.
 	public func query<T>(_ converter: RowConverter<T>, sql: String) throws -> [T] {
-		try prepare(sql: sql).query(converter)
+		try prepare(sql: sql).rows(using: converter)
 	}
 
 	/// Returns all result rows from `sql` converted to `type` using `converter`.
@@ -30,7 +30,7 @@ extension Database {
 	///
 	/// - Returns: The result rows converted to `type`.
 	public func query<T, C: Collection>(_ converter: RowConverter<T>, sql: String, parameterValues: C) throws -> [T] where C.Element: ParameterBindable {
-		try prepare(sql: sql).bind(parameterValues: parameterValues).query(converter)
+		try prepare(sql: sql).bind(parameterValues: parameterValues).rows(using: converter)
 	}
 
 	/// Returns all result rows from `sql` converted to `type` using `converter`.
@@ -43,7 +43,7 @@ extension Database {
 	///
 	/// - Returns: The result rows converted to `type`.
 	public func query<T, C: Collection, V: ParameterBindable>(_ converter: RowConverter<T>, sql: String, parameters: C) throws -> [T] where C.Element == (key: String, value: V) {
-		try prepare(sql: sql).bind(parameters: parameters).query(converter)
+		try prepare(sql: sql).bind(parameters: parameters).rows(using: converter)
 	}
 }
 
@@ -58,7 +58,7 @@ extension Database {
 	///
 	/// - Returns: The result rows converted to `type`.
 	public func query<T>(_ converter: RowConverter<T>, sql: String, parameterValues: [ParameterBindable?]) throws -> [T] {
-		try prepare(sql: sql).bind(parameterValues: parameterValues).query(converter)
+		try prepare(sql: sql).bind(parameterValues: parameterValues).rows(using: converter)
 	}
 
 	/// Returns all result rows from `sql` converted to `type` using `converter`.
@@ -71,6 +71,6 @@ extension Database {
 	///
 	/// - Returns: The result rows converted to `type`.
 	public func query<T>(_ converter: RowConverter<T>, sql: String, parameters: [String: ParameterBindable?]) throws -> [T] {
-		try prepare(sql: sql).bind(parameters: parameters).query(converter)
+		try prepare(sql: sql).bind(parameters: parameters).rows(using: converter)
 	}
 }

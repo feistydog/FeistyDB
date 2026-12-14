@@ -106,10 +106,10 @@ final class RowConverterTests: XCTestCase {
 		XCTAssertEqual(names, ["Ada", "Alan", "Grace"])
 	}
 
-	func testStatementQuery() throws {
+	func testStatementRows() throws {
 		let db = try makeDatabase()
 		let statement = try db.prepare(sql: "select first_name, last_name from person where last_name is not null order by rowid;")
-		let people = try statement.query(.person)
+		let people = try statement.rows(using: .person)
 		XCTAssertEqual(people, [
 			Person(firstName: "Ada", lastName: "Lovelace"),
 			Person(firstName: "Alan", lastName: "Turing"),
