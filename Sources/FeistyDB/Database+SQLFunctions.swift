@@ -69,32 +69,46 @@ extension Database.SQLFunctionFlags {
 }
 
 /// A custom SQL aggregate function.
+///
+/// SQLite creates a new instance using `init()` for each use of the function in a query, such as
+/// each group of a `GROUP BY` or each occurrence of the function in the result columns, and
+/// discards it after calling `final()`. An instance therefore only needs to hold the state of
+/// a single aggregate.
 public protocol SQLAggregateFunction {
+	/// Creates an aggregate function with its initial state.
+	init()
+
 	/// Invokes the aggregate function for one or more values in a row.
 	///
 	/// - Parameter values: The SQL function parameters.
 	///
 	/// - Throws: `Error`.
-	func step(_ values: [DatabaseValue]) throws
+	mutating func step(_ values: [DatabaseValue]) throws
 
-	/// Returns the current value of the aggregate function.
+	/// Returns the final value of the aggregate function.
 	///
-	/// - Note: This should also reset any function context to defaults.
+	/// This is called once, after which the instance is discarded. If no rows were aggregated,
+	/// it is called on a newly created instance.
 	///
 	/// - Throws: `Error`.
 	///
-	/// - Returns: The current value of the aggregate function.
+	/// - Returns: The final value of the aggregate function.
 	func final() throws -> DatabaseValue
 }
 
 /// A custom SQL aggregate window function.
+///
+/// SQLite creates a new instance using `init()` for each window function evaluation, such as
+/// each partition, and discards it after calling `final()`. The same instance receives every
+/// `step(_:)`, `inverse(_:)`, and `value()` call for that evaluation, including `value()` calls
+/// for frames that contain no rows.
 public protocol SQLAggregateWindowFunction: SQLAggregateFunction {
 	/// Invokes the inverse aggregate function for one or more values in a row.
 	///
 	/// - Parameter values: The SQL function parameters.
 	///
 	/// - Throws: `Error`.
-	func inverse(_ values: [DatabaseValue]) throws
+	mutating func inverse(_ values: [DatabaseValue]) throws
 
 	/// Returns the current value of the aggregate window function.
 	///
@@ -164,75 +178,76 @@ extension Database {
 	///
 	/// For example, an integer sum aggregate function could be implemented as:
 	/// ```swift
-	/// class IntegerSumAggregateFunction: SQLAggregateFunction {
-	///     func step(_ values: [DatabaseValue]) throws {
-	///         let value = values.first.unsafelyUnwrapped
-	///         switch value {
-	///             case .integer(let i):
-	///                 sum += i
-	///             default:
-	///                 throw DatabaseError("Only integer values supported")
+	/// struct IntegerSum: SQLAggregateFunction {
+	///     var sum: Int64 = 0
+	///
+	///     mutating func step(_ values: [DatabaseValue]) throws {
+	///         guard case .integer(let i) = values.first.unsafelyUnwrapped else {
+	///             throw DatabaseError("Only integer values supported")
 	///         }
+	///         sum += i
 	///     }
 	///
 	///     func final() throws -> DatabaseValue {
-	///         defer {
-	///             sum = 0
-	///         }
-	///         return DatabaseValue(sum)
+	///         .integer(sum)
 	///     }
-	///
-	///     var sum: Int64 = 0
 	/// }
+	///
+	/// try db.addAggregateFunction("integer_sum", arity: 1, type: IntegerSum.self)
 	/// ```
+	///
+	/// A new instance of `type` is created for each aggregate, so the function may be used more than
+	/// once in a query.
 	///
 	/// - Parameter name: The name of the aggregate function.
 	/// - Parameter arity: The number of arguments the function accepts.
 	/// - Parameter flags: Flags affecting the function's use by SQLite.
-	/// - Parameter function: An object defining the aggregate function.
-	///
-	/// - Important: SQLite keeps the function until it is removed or the database connection is closed,
-	///   so a function holding a strong reference to the database creates a reference cycle.
+	/// - Parameter type: The type implementing the aggregate function.
 	///
 	/// - Throws: An error if the SQL aggregate function cannot be added.
 	///
 	/// - SeeAlso: [Create Or Redefine SQL Functions](https://sqlite.org/c3ref/create_function.html).
-	public func addAggregateFunction(_ name: String, arity: Int = -1, flags: SQLFunctionFlags = [.deterministic, .directOnly], _ function: SQLAggregateFunction) throws {
+	public func addAggregateFunction<T: SQLAggregateFunction>(_ name: String, arity: Int = -1, flags: SQLFunctionFlags = [.deterministic, .directOnly], type: T.Type) throws {
 		guard let nArg = Int32(exactly: arity) else {
 			throw DatabaseError("Function arity \(arity) out of range")
 		}
-		// function must live until the xDelete function is invoked
-		let context_ptr = UnsafeMutablePointer<SQLAggregateFunction>.allocate(capacity: 1)
-		context_ptr.initialize(to: function)
+		// The type must live until the xDestroy function is invoked
+		let type_ptr = UnsafeMutablePointer<any SQLAggregateFunction.Type>.allocate(capacity: 1)
+		type_ptr.initialize(to: type)
 
 		let function_flags = SQLITE_UTF8 | flags.asSQLiteFlags()
-		guard sqlite3_create_function_v2(db, name, nArg, function_flags, context_ptr, nil, { sqlite_context, argc, argv in
-			let context = sqlite3_user_data(sqlite_context)
-			let context_ptr = context.unsafelyUnwrapped.assumingMemoryBound(to: SQLAggregateFunction.self)
-			let function = context_ptr.pointee
+		guard sqlite3_create_function_v2(db, name, nArg, function_flags, type_ptr, nil, { sqlite_context, argc, argv in
+			let type = sqlite3_user_data(sqlite_context).unsafelyUnwrapped.assumingMemoryBound(to: (any SQLAggregateFunction.Type).self).pointee
+			guard let function = aggregateFunction(sqlite_context, create: true, { type.init() }) else {
+				sqlite3_result_error_nomem(sqlite_context)
+				return
+			}
 
 			let args = UnsafeBufferPointer(start: argv, count: Int(argc))
 			let arguments = args.map { DatabaseValue($0.unsafelyUnwrapped) }
 
 			do {
-				try function.step(arguments)
+				try function.pointee.step(arguments)
 			} catch {
 				sqlite3_result_error(sqlite_context, "\(error)", -1)
 			}
 		}, { sqlite_context in
-			let context = sqlite3_user_data(sqlite_context)
-			let context_ptr = context.unsafelyUnwrapped.assumingMemoryBound(to: SQLAggregateFunction.self)
-			let function = context_ptr.pointee
+			let type = sqlite3_user_data(sqlite_context).unsafelyUnwrapped.assumingMemoryBound(to: (any SQLAggregateFunction.Type).self).pointee
+			defer {
+				releaseAggregateFunction(sqlite_context, (any SQLAggregateFunction).self)
+			}
 
 			do {
+				// The function has no instance if no rows were aggregated
+				let function = aggregateFunction(sqlite_context, create: false, { type.init() })?.pointee ?? type.init()
 				set_sqlite3_result(sqlite_context, value: try function.final())
 			} catch {
 				sqlite3_result_error(sqlite_context, "\(error)", -1)
 			}
 		}, { context in
-			let context_ptr = context.unsafelyUnwrapped.assumingMemoryBound(to: SQLAggregateFunction.self)
-			context_ptr.deinitialize(count: 1)
-			context_ptr.deallocate()
+			let type_ptr = context.unsafelyUnwrapped.assumingMemoryBound(to: (any SQLAggregateFunction.Type).self)
+			type_ptr.deinitialize(count: 1)
+			type_ptr.deallocate()
 		}) == SQLITE_OK else {
 			throw SQLiteError("Error adding SQL aggregate function \"\(name)\"", takingDescriptionFromDatabase: db)
 		}
@@ -242,111 +257,116 @@ extension Database {
 	///
 	/// For example, an integer sum aggregate window function could be implemented as:
 	/// ```swift
-	/// class IntegerSumAggregateWindowFunction: SQLAggregateWindowFunction {
-	///     func step(_ values: [DatabaseValue]) throws {
-	///         let value = values.first.unsafelyUnwrapped
-	///         switch value {
-	///             case .integer(let i):
-	///                 sum += i
-	///             default:
-	///                 throw DatabaseError("Only integer values supported")
+	/// struct IntegerSum: SQLAggregateWindowFunction {
+	///     var sum: Int64 = 0
+	///
+	///     mutating func step(_ values: [DatabaseValue]) throws {
+	///         guard case .integer(let i) = values.first.unsafelyUnwrapped else {
+	///             throw DatabaseError("Only integer values supported")
 	///         }
+	///         sum += i
 	///     }
 	///
-	///     func inverse(_ values: [DatabaseValue]) throws {
-	///         let value = values.first.unsafelyUnwrapped
-	///         switch value {
-	///             case .integer(let i):
-	///                 sum -= i
-	///             default:
-	///                 throw DatabaseError("Only integer values supported")
+	///     mutating func inverse(_ values: [DatabaseValue]) throws {
+	///         guard case .integer(let i) = values.first.unsafelyUnwrapped else {
+	///             throw DatabaseError("Only integer values supported")
 	///         }
+	///         sum -= i
 	///     }
 	///
 	///     func value() throws -> DatabaseValue {
-	///         return DatabaseValue(sum)
+	///         .integer(sum)
 	///     }
 	///
 	///     func final() throws -> DatabaseValue {
-	///         defer {
-	///             sum = 0
-	///         }
-	///         return DatabaseValue(sum)
+	///         .integer(sum)
 	///     }
-	///
-	///     var sum: Int64 = 0
 	/// }
+	///
+	/// try db.addAggregateWindowFunction("integer_sum", arity: 1, type: IntegerSum.self)
 	/// ```
+	///
+	/// A new instance of `type` is created for each window function evaluation, so the function
+	/// may be used more than once in a query.
 	///
 	/// - Parameter name: The name of the aggregate window function.
 	/// - Parameter arity: The number of arguments the function accepts.
 	/// - Parameter flags: Flags affecting the function's use by SQLite.
-	/// - Parameter function: An object defining the aggregate window function.
-	///
-	/// - Important: SQLite keeps the function until it is removed or the database connection is closed,
-	///   so a function holding a strong reference to the database creates a reference cycle.
+	/// - Parameter type: The type implementing the aggregate window function.
 	///
 	/// - Throws: An error if the SQL aggregate window function cannot be added.
 	///
 	/// - SeeAlso: [User-Defined Aggregate Window Functions](https://sqlite.org/windowfunctions.html#udfwinfunc).
-	public func addAggregateWindowFunction(_ name: String, arity: Int = -1, flags: SQLFunctionFlags = [.deterministic, .directOnly], _ function: SQLAggregateWindowFunction) throws {
+	public func addAggregateWindowFunction<T: SQLAggregateWindowFunction>(_ name: String, arity: Int = -1, flags: SQLFunctionFlags = [.deterministic, .directOnly], type: T.Type) throws {
 		guard let nArg = Int32(exactly: arity) else {
 			throw DatabaseError("Function arity \(arity) out of range")
 		}
-		let context_ptr = UnsafeMutablePointer<SQLAggregateWindowFunction>.allocate(capacity: 1)
-		context_ptr.initialize(to: function)
+		// The type must live until the xDestroy function is invoked
+		let type_ptr = UnsafeMutablePointer<any SQLAggregateWindowFunction.Type>.allocate(capacity: 1)
+		type_ptr.initialize(to: type)
 
 		let function_flags = SQLITE_UTF8 | flags.asSQLiteFlags()
-		guard sqlite3_create_window_function(db, name, nArg, function_flags, context_ptr, { sqlite_context, argc, argv in
-			let context = sqlite3_user_data(sqlite_context)
-			let context_ptr = context.unsafelyUnwrapped.assumingMemoryBound(to: SQLAggregateWindowFunction.self)
-			let function = context_ptr.pointee
+		guard sqlite3_create_window_function(db, name, nArg, function_flags, type_ptr, { sqlite_context, argc, argv in
+			let type = sqlite3_user_data(sqlite_context).unsafelyUnwrapped.assumingMemoryBound(to: (any SQLAggregateWindowFunction.Type).self).pointee
+			guard let function = aggregateFunction(sqlite_context, create: true, { type.init() }) else {
+				sqlite3_result_error_nomem(sqlite_context)
+				return
+			}
 
 			let args = UnsafeBufferPointer(start: argv, count: Int(argc))
 			let arguments = args.map { DatabaseValue($0.unsafelyUnwrapped) }
 
 			do {
-				try function.step(arguments)
+				try function.pointee.step(arguments)
 			} catch {
 				sqlite3_result_error(sqlite_context, "\(error)", -1)
 			}
 		}, { sqlite_context in
-			let context = sqlite3_user_data(sqlite_context)
-			let context_ptr = context.unsafelyUnwrapped.assumingMemoryBound(to: SQLAggregateWindowFunction.self)
-			let function = context_ptr.pointee
+			let type = sqlite3_user_data(sqlite_context).unsafelyUnwrapped.assumingMemoryBound(to: (any SQLAggregateWindowFunction.Type).self).pointee
+			defer {
+				releaseAggregateFunction(sqlite_context, (any SQLAggregateWindowFunction).self)
+			}
 
 			do {
+				// The function has no instance if no rows were aggregated
+				let function = aggregateFunction(sqlite_context, create: false, { type.init() })?.pointee ?? type.init()
 				set_sqlite3_result(sqlite_context, value: try function.final())
 			} catch {
 				sqlite3_result_error(sqlite_context, "\(error)", -1)
 			}
 		}, { sqlite_context in
-			let context = sqlite3_user_data(sqlite_context)
-			let context_ptr = context.unsafelyUnwrapped.assumingMemoryBound(to: SQLAggregateWindowFunction.self)
-			let function = context_ptr.pointee
+			let type = sqlite3_user_data(sqlite_context).unsafelyUnwrapped.assumingMemoryBound(to: (any SQLAggregateWindowFunction.Type).self).pointee
+
+			// The window may not have included any rows yet; the instance created then is used for later callbacks
+			guard let function = aggregateFunction(sqlite_context, create: true, { type.init() }) else {
+				sqlite3_result_error_nomem(sqlite_context)
+				return
+			}
 
 			do {
-				set_sqlite3_result(sqlite_context, value: try function.value())
+				set_sqlite3_result(sqlite_context, value: try function.pointee.value())
 			} catch {
 				sqlite3_result_error(sqlite_context, "\(error)", -1)
 			}
 		}, { sqlite_context, argc, argv in
-			let context = sqlite3_user_data(sqlite_context)
-			let context_ptr = context.unsafelyUnwrapped.assumingMemoryBound(to: SQLAggregateWindowFunction.self)
-			let function = context_ptr.pointee
+			let type = sqlite3_user_data(sqlite_context).unsafelyUnwrapped.assumingMemoryBound(to: (any SQLAggregateWindowFunction.Type).self).pointee
+			guard let function = aggregateFunction(sqlite_context, create: true, { type.init() }) else {
+				sqlite3_result_error_nomem(sqlite_context)
+				return
+			}
 
 			let args = UnsafeBufferPointer(start: argv, count: Int(argc))
 			let arguments = args.map { DatabaseValue($0.unsafelyUnwrapped) }
 
 			do {
-				try function.inverse(arguments)
+				try function.pointee.inverse(arguments)
 			} catch {
 				sqlite3_result_error(sqlite_context, "\(error)", -1)
 			}
 		}, { context in
-			let context_ptr = context.unsafelyUnwrapped.assumingMemoryBound(to: SQLAggregateWindowFunction.self)
-			context_ptr.deinitialize(count: 1)
-			context_ptr.deallocate()
+			let type_ptr = context.unsafelyUnwrapped.assumingMemoryBound(to: (any SQLAggregateWindowFunction.Type).self)
+			type_ptr.deinitialize(count: 1)
+			type_ptr.deallocate()
 		}) == SQLITE_OK else {
 			throw SQLiteError("Error adding SQL aggregate window function \"\(name)\"", takingDescriptionFromDatabase: db)
 		}
@@ -392,4 +412,45 @@ func set_sqlite3_result(_ sqlite_context: OpaquePointer!, value: DatabaseValue) 
 	case .null:
 		sqlite3_result_null(sqlite_context)
 	}
+}
+
+/// Returns the aggregate function instance stored in the aggregate context of `sqlite_context`.
+///
+/// SQLite provides a separate, zero-initialized aggregate context for each aggregate, which holds
+/// a pointer to that aggregate's instance.
+///
+/// - Parameter sqlite_context: An `sqlite3_context *` object.
+/// - Parameter create: Whether to create the instance using `make` if it doesn't exist.
+/// - Parameter make: A closure creating a new instance.
+///
+/// - Returns: The instance, or `nil` if it doesn't exist and `create` is `false`, or memory could not be allocated.
+private func aggregateFunction<F>(_ sqlite_context: OpaquePointer!, create: Bool, _ make: () -> F) -> UnsafeMutablePointer<F>? {
+	// Passing 0 returns the existing context without allocating one
+	let byteCount = create ? Int32(MemoryLayout<UnsafeMutablePointer<F>?>.size) : 0
+	guard let slot = sqlite3_aggregate_context(sqlite_context, byteCount)?.assumingMemoryBound(to: UnsafeMutablePointer<F>?.self) else {
+		return nil
+	}
+	if let function = slot.pointee {
+		return function
+	}
+	guard create else {
+		return nil
+	}
+	let function = UnsafeMutablePointer<F>.allocate(capacity: 1)
+	function.initialize(to: make())
+	slot.pointee = function
+	return function
+}
+
+/// Destroys the aggregate function instance stored in the aggregate context of `sqlite_context`, if any.
+///
+/// - Parameter sqlite_context: An `sqlite3_context *` object.
+/// - Parameter type: The type of the stored instance.
+private func releaseAggregateFunction<F>(_ sqlite_context: OpaquePointer!, _ type: F.Type) {
+	guard let slot = sqlite3_aggregate_context(sqlite_context, 0)?.assumingMemoryBound(to: UnsafeMutablePointer<F>?.self), let function = slot.pointee else {
+		return
+	}
+	function.deinitialize(count: 1)
+	function.deallocate()
+	slot.pointee = nil
 }
