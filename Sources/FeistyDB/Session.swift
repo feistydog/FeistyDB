@@ -273,7 +273,7 @@ public struct ChangesetOperation {
 	/// - Requires: `index >= 0`.
 	/// - Requires: `index < self.count`.
 	///
-	/// - Note: This is only valid for `.update` and `.delete` row change types.
+	/// - Note: This is only valid for ``Database/RowChangeType/update`` and ``Database/RowChangeType/delete`` row change types.
 	///
 	/// - Parameter index: The index of the desired column.
 	///
@@ -299,7 +299,7 @@ public struct ChangesetOperation {
 	/// - Requires: `index >= 0`.
 	/// - Requires: `index < self.count`.
 	///
-	/// - Note: This is only valid for `.update` and `.insert` row change types.
+	/// - Note: This is only valid for ``Database/RowChangeType/update`` and ``Database/RowChangeType/insert`` row change types.
 	///
 	/// - Parameter index: The index of the desired column.
 	///
@@ -448,7 +448,7 @@ extension ChangesetIterator: IteratorProtocol {
 	/// Returns the next changeset operation or `nil` if none.
 	///
 	/// Because the iterator discards errors, the preferred way of accessing changeset operations
-	/// is via `nextOperation()` or `Changeset.operations(options:_:)`.
+	/// is via ``nextOperation()`` or ``Changeset/operations(options:_:)``.
 	///
 	/// - Returns: The next changeset operation.
 	public func next() -> ChangesetOperation? {
