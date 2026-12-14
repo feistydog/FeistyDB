@@ -6,14 +6,16 @@
 A powerful and performant Swift interface to [SQLite](https://sqlite.org) featuring:
 
 - Type-safe and type-agnostic database values.
-- Thread-safe synchronous and asynchronous database access.
--  Full support for [transactions](#perform-a-transaction) and savepoints.
+- [Conversion](#fetch-objects) of result rows and columns to your own types, including JSON.
+- Thread-safe synchronous, asynchronous, and `async`/`await` database access.
+- Full support for [transactions](#perform-a-transaction) and savepoints.
+- Prepared statement caching.
 - [Custom SQL functions](#custom-sql-functions), including aggregate and window functions.
 - [Custom collating sequences](#custom-collating-sequences).
-- Custom commit, rollback, update, and busy handler hooks.
+- Custom commit, rollback, update, WAL commit, and busy handler hooks.
 - Custom virtual tables.
 - Custom FTS5 tokenizers.
-- Optional support for pre-update hooks and [sessions](https://www.sqlite.org/sessionintro.html)
+- Optional support for pre-update hooks and [sessions](https://www.sqlite.org/sessionintro.html).
 
 FeistyDB allows fast, easy database access with robust error handling.  It is not a general-purpose object-relational mapper.
 
@@ -87,7 +89,7 @@ try db.execute(sql: "INSERT INTO t1(a,b) VALUES (?,?);",
                parameterValues: [33, "lulu"])
 
 // Retrieve the values
-try db.execute(sql: "SELECT a,b FROM t1;") { row in
+try db.results(sql: "SELECT a,b FROM t1;") { row in
     let a: Int = try row.value(at: 0)
     let b: String = try row.value(at: 1)
 }
@@ -95,16 +97,30 @@ try db.execute(sql: "SELECT a,b FROM t1;") { row in
 
 ### Segue to Thread Safety
 
-FeistyDB uses SQLite with thread safety disabled for improved performance. While this increases performance, it also means a `Database` instance may only be accessed from a single thread or dispatch queue at a time.
+By default FeistyDB builds SQLite in [multi-thread mode](https://sqlite.org/threadsafe.html), which avoids the cost of locking inside SQLite. Separate `Database` instances may be used on different threads at the same time, but a single `Database` instance may only be accessed from one thread or dispatch queue at a time.
 
-Most applications should not create a `Database` directly but instead should use a thread-safe `DatabaseQueue`.
+Most applications should not create a `Database` directly but instead should use a `DatabaseActor` or a `DatabaseQueue`, both of which serialize access to a database.
+
+```swift
+// Create an actor serializing access to an in-memory database
+let dbActor = try DatabaseActor()
+
+// Perform a database access
+let count = try await dbActor.perform { db in
+    try db.prepare(sql: "SELECT count(*) FROM t1;").scalar() as Int
+}
+```
+
+Database work inside the actor should not suspend because an `await` during an open transaction allows other tasks to execute statements as part of that transaction. For this reason `perform`, `transaction`, `readTransaction`, and `savepoint` take synchronous blocks.
+
+`DatabaseQueue` provides the same serialization using a dispatch queue.
 
 ```swift
 // Create a queue serializing access to an in-memory database
 let dbQueue = try DatabaseQueue(label: "myapp.database-isolation-queue")
 ```
 
-This creates a queue which may be used from multiple threads or dispatch queues safely.  The queue serializes access to the database ensuring only a single operation occurs at a time. Database operations may be performed synchronously or asynchronously.
+This creates a queue which may be used from multiple threads or dispatch queues safely. The queue serializes access to the database ensuring only a single operation occurs at a time. Database operations may be performed synchronously or asynchronously.
 
 ```swift
 // Perform a synchronous database access
@@ -134,24 +150,31 @@ The core of FeistyDB is the types `Database`, `Statement`, and `Row`.
 
 The fundamental type for native database values is `DatabaseValue`.
 
-- `DatabaseValue` contains an integer, floating-point, textual, or blob value.
+- `DatabaseValue` contains an integer, floating-point, text, BLOB, or null value.
 
-Type-safe access to database values is provided by classes implementing the `ColumnConvertible` protocol.
+Type-safe access to database values is provided by types adopting the `ColumnConvertible` protocol.
 
 - `ColumnConvertible` is a type that can be initialized from a column in a result row.
 
-SQL parameter binding is provided by classes implementing the `ParameterBindable` protocol.
+SQL parameter binding is provided by types adopting the `ParameterBindable` protocol.
 
-- `ParameterBindable ` is a type that can bind its value to an SQL parameter.
+- `ParameterBindable` is a type that can bind its value to an SQL parameter.
 
-General object storage is provided by classes implementing the `DatabaseSerializable` protocol.
+General object storage is provided by types adopting the `DatabaseSerializable` protocol.
 
-- `DatabaseSerializable ` is a type that can be serialized to and deserialized from a database column.
+- `DatabaseSerializable` is a type that can be serialized to and deserialized from a database column.
 
-Thread-safe access to a database is provided by `DatabaseQueue`.
+Conversions that are not a type's own, or for types you don't control, are provided by converter values.
 
-- `DatabaseQueue` serializes work items on a database.
-- `DatabaseReadQueue` serializes read operations on a database.
+- `ColumnConverter` converts a column to a type, for example a `Date` stored as seconds since 1970 or a `Codable` type stored as JSON.
+- `ParameterBinder` binds a value of a type to an SQL parameter.
+- `RowConverter` converts a result row to a type. A type adopting `RowConvertible` provides its own `RowConverter`.
+
+Serialized access to a database is provided by `DatabaseActor` and `DatabaseQueue`.
+
+- `DatabaseActor` serializes work on a database using Swift concurrency.
+- `DatabaseQueue` serializes work items on a database using a dispatch queue.
+- `DatabaseReadQueue` serializes read operations on a database using a dispatch queue.
 
 ## Examples
 
@@ -202,16 +225,47 @@ for i in 0..<5 {
 
 ### Fetch Data
 
-The closure passed to `execute()` will be called with each result row.
+The closure passed to `results(sql:)` will be called with each result row.
 
 ```swift
-try db.execute(sql: "SELECT * FROM t1;") { row in
+try db.results(sql: "SELECT * FROM t1;") { row in
     let x: Int = try row.value(at: 0)
     let y: Int? = try row.value(at: 1)
 }
 ```
 
 *row* is a `Row` instance.
+
+A statement returning a single value may use `scalar()`.
+
+```swift
+let count: Int = try db.prepare(sql: "SELECT count(*) FROM t1;").scalar()
+```
+
+### Fetch Objects
+
+A type adopting `RowConvertible` can be created directly from result rows.
+
+```swift
+struct Point: RowConvertible {
+    let x: Int
+    let y: Int?
+
+    init(row: Row) throws {
+        x = try row.value(at: 0)
+        y = try row.value(at: 1)
+    }
+}
+
+let points = try db.query(RowConverter<Point>.default, sql: "SELECT a,b FROM t1;")
+```
+
+Columns may be converted using a `ColumnConverter`.
+
+```swift
+let created: Date = try row.value(named: "created", using: .timeIntervalSince1970)
+let settings: Settings? = try row.value(named: "settings", using: .json())
+```
 
 ### Perform a Transaction
 

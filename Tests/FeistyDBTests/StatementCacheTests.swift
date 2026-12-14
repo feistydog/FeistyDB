@@ -67,6 +67,29 @@ final class StatementCacheTests: XCTestCase {
 		XCTAssertEqual(value, 42)
 	}
 
+	func testCachedStatementIsResetWhenBlockThrows() throws {
+		struct SentinelError: Error {}
+
+		let db = try Database()
+		try db.batch(sql: "create table t1(a); insert into t1(a) values (1), (2);")
+		try db.cacheStatement(sql: "select a from t1 order by a;", forKey: "select")
+		let stmt = try rawStatement(db, forKey: "select")
+
+		// Partially consume the results, then throw
+		XCTAssertThrowsError(try db.withCachedStatement(forKey: "select") { statement in
+			let first: Int = try XCTUnwrap(statement.nextRow()).value(at: 0)
+			XCTAssertEqual(first, 1)
+			throw SentinelError()
+		}) { error in
+			XCTAssertTrue(error is SentinelError, "Unexpected error \(error)")
+		}
+
+		// The same statement is available again and starts from its first row
+		let values: [Int] = try db.withCachedStatement(forKey: "select") { try $0.leftmostColumn() }
+		XCTAssertEqual(values, [1, 2])
+		XCTAssertEqual(try rawStatement(db, forKey: "select"), stmt)
+	}
+
 	func testCachedStatementInUseThrows() throws {
 		let db = try Database()
 		try db.batch(sql: "create table t1(a); insert into t1(a) values (1), (2), (3);")

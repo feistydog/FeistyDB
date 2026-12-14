@@ -204,7 +204,7 @@ extension DatabaseReadQueue {
 	/// - Throws: An error if the database could not be opened.
 	public convenience init(writeQueue: DatabaseQueue, label: String, qos: DispatchQoS, target: DispatchQueue? = nil) throws {
 		let url = try writeQueue.sync { db in
-			return try db.url(forDatabase: "main")
+			return try db.url(forSchema: "main")
 		}
 		try self.init(url: url, label: label, qos: qos, target: target)
 	}

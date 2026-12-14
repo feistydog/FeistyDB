@@ -65,10 +65,10 @@ public final class BLOB {
 	///
 	/// - Parameter buffer: A buffer to hold the bytes.
 	/// - Parameter length: The number of bytes to read.
-	/// - Parameter offset: The starting offset in the BLOB to start reading.
+	/// - Parameter offset: The offset in the BLOB at which to start reading.
 	///
 	/// - Throws: An error if insufficient bytes are available or a read error occurs.
-	public func read(_ buffer: UnsafeMutableRawPointer, length: Int, from offset: Int) throws {
+	public func read(_ buffer: UnsafeMutableRawPointer, length: Int, at offset: Int) throws {
 		guard let n = Int32(exactly: length) else {
 			throw DatabaseError("BLOB length \(length) out of range")
 		}
@@ -91,10 +91,10 @@ public final class BLOB {
 	///
 	/// - Parameter buffer: A buffer holding the bytes.
 	/// - Parameter length: The number of bytes to write.
-	/// - Parameter offset: The starting offset in the BLOB to start writing.
+	/// - Parameter offset: The offset in the BLOB at which to start writing.
 	///
-	/// - Throws: An error if insufficient bytes are available or a read error occurs.
-	public func write(_ buffer: UnsafeRawPointer, length: Int, from offset: Int) throws {
+	/// - Throws: An error if insufficient bytes are available, the BLOB is read-only, or a write error occurs.
+	public func write(_ buffer: UnsafeRawPointer, length: Int, at offset: Int) throws {
 		guard let n = Int32(exactly: length) else {
 			throw DatabaseError("BLOB length \(length) out of range")
 		}
@@ -112,7 +112,7 @@ public final class BLOB {
 	/// - Parameter row: The rowid of the desired row.
 	///
 	/// - Throws: An error if the BLOB could not be moved to the specified row.
-	public func reopen(_ row: Int64) throws {
+	public func reopen(row: Int64) throws {
 		guard sqlite3_blob_reopen(blob, row) == SQLITE_OK else {
 			throw SQLiteError("Error reopening BLOB for row \(row)", takingDescriptionFromDatabase: database.db)
 		}
@@ -124,16 +124,16 @@ extension Database {
 	///
 	/// - Note: This is the BLOB that would be selected by `SELECT column FROM schema.table WHERE rowid = row;`.
 	///
-	/// - Parameter schema: The symbolic name of the database such as `main` or `temp`.
 	/// - Parameter table: The name of the desired table in `schema`.
 	/// - Parameter column: The name of the desired column in `table`.
 	/// - Parameter row: The desired rowid.
+	/// - Parameter schema: The symbolic name of the database such as `main` or `temp`.
 	/// - Parameter readOnly: Whether the BLOB should be opened read-only.
 	///
 	/// - Throws: An error if the BLOB could not be created.
 	///
-	/// - Returns: An initialized `BLOB` for incremental reading.
-	public func openBLOB(_ schema: String, table: String, column: String, row: Int64, readOny: Bool) throws -> BLOB {
-		return try BLOB(self, schema: schema, table: table, column: column, row: row, readOnly: true)
+	/// - Returns: An initialized `BLOB` for incremental reading and, unless `readOnly` is `true`, writing.
+	public func openBLOB(table: String, column: String, row: Int64, schema: String = "main", readOnly: Bool) throws -> BLOB {
+		return try BLOB(self, schema: schema, table: table, column: column, row: row, readOnly: readOnly)
 	}
 }

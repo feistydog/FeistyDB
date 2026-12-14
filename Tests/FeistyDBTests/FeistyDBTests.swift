@@ -158,6 +158,38 @@ class FeistyDBTests: XCTestCase {
 		assertThrowsNoCurrentRow({ () throws -> Int? in try row.value(at: 0, using: ColumnConverter<Int>.default) }, "Optional ColumnConverter")
 	}
 
+	func testIncrementalBLOB() throws {
+		let db = try Database()
+		try db.execute(sql: "create table t(b);")
+		try db.execute(sql: "insert into t(b) values (zeroblob(4));")
+		let rowid = db.lastInsertRowid
+
+		let bytes: [UInt8] = [1, 2, 3, 4]
+		do {
+			let blob = try db.openBLOB(table: "t", column: "b", row: rowid, readOnly: false)
+			XCTAssertEqual(blob.length, 4)
+			try bytes.withUnsafeBytes { try blob.write($0.baseAddress!, length: 4, at: 0) }
+		}
+
+		let stored: Data = try db.prepare(sql: "select b from t;").scalar()
+		XCTAssertEqual(stored, Data(bytes))
+
+		let blob = try db.openBLOB(table: "t", column: "b", row: rowid, schema: "main", readOnly: true)
+		var read = [UInt8](repeating: 0, count: 2)
+		try read.withUnsafeMutableBytes { try blob.read($0.baseAddress!, length: 2, at: 2) }
+		XCTAssertEqual(read, [3, 4])
+
+		// A read-only BLOB can't be written
+		XCTAssertThrowsError(try bytes.withUnsafeBytes { try blob.write($0.baseAddress!, length: 4, at: 0) })
+
+		// Move the BLOB to another row
+		try db.execute(sql: "insert into t(b) values (x'0506');")
+		try blob.reopen(row: db.lastInsertRowid)
+		XCTAssertEqual(blob.length, 2)
+		try read.withUnsafeMutableBytes { try blob.read($0.baseAddress!, length: 2, at: 0) }
+		XCTAssertEqual(read, [5, 6])
+	}
+
 	func testDatabase() {
 		let db = try! Database()
 
@@ -254,7 +286,7 @@ class FeistyDBTests: XCTestCase {
 		XCTAssertEqual(statement.columnCount, 2)
 		XCTAssertEqual(try statement.index(ofColumn: "b"), 1)
 
-		try statement.explain(.explainQueryPlan)
+		try statement.setExplainMode(.explainQueryPlan)
 		XCTAssertEqual(statement.explainMode, .explainQueryPlan)
 		// EXPLAIN QUERY PLAN returns id, parent, notused, and detail
 		XCTAssertEqual(statement.columnCount, 4)
@@ -267,11 +299,11 @@ class FeistyDBTests: XCTestCase {
 		XCTAssertFalse(details.isEmpty)
 
 		try statement.reset()
-		try statement.explain(.explain)
+		try statement.setExplainMode(.explain)
 		// EXPLAIN returns addr, opcode, p1, p2, p3, p4, p5, and comment
 		XCTAssertEqual(statement.columnCount, 8)
 
-		try statement.explain(.normal)
+		try statement.setExplainMode(.normal)
 		XCTAssertEqual(statement.explainMode, .normal)
 		XCTAssertEqual(statement.columnCount, 2)
 		XCTAssertEqual(try statement.index(ofColumn: "b"), 1)
@@ -300,13 +332,33 @@ class FeistyDBTests: XCTestCase {
 		XCTAssertEqual(try statement.scalar() as UInt, UInt.max)
 	}
 
+	func testLimits() throws {
+		let db = try Database()
+		let original = db.limit(of: .variableNumber)
+		XCTAssertGreaterThan(original, 10)
+
+		XCTAssertEqual(try db.setLimit(.variableNumber, to: 10), original)
+		XCTAssertEqual(db.limit(of: .variableNumber), 10)
+		XCTAssertThrowsError(try db.prepare(sql: "SELECT ?11;"))
+
+		XCTAssertThrowsError(try db.setLimit(.variableNumber, to: -1))
+		XCTAssertEqual(db.limit(of: .variableNumber), 10)
+	}
+
+	func testStatus() throws {
+		let db = try Database()
+		let status = try db.status(of: .schemaUsed)
+		XCTAssertGreaterThanOrEqual(status.current, 0)
+		XCTAssertGreaterThanOrEqual(status.highwater, 0)
+	}
+
 	func testParameterNamesInBindingErrors() throws {
 		let db = try Database()
 		// Parameter 1 is named, parameter 2 is anonymous, and parameter 3 is numbered
 		let statement = try db.prepare(sql: "SELECT :name, ?, ?3;")
 
 		// Strings longer than the length limit fail to bind with SQLITE_TOOBIG
-		_ = db.limit(ofParameter: .length, value: 10)
+		try db.setLimit(.length, to: 10)
 		let tooLong = String(repeating: "x", count: 100)
 		func message(_ block: () throws -> Void) -> String? {
 			do {
@@ -890,101 +942,138 @@ class FeistyDBTests: XCTestCase {
 		XCTAssertThrowsError(try db.prepare(sql: "select rot13(a) from t1;"))
 	}
 
-	func testCustomAggregateFunction() {
-		let db = try! Database()
+	func testCustomAggregateFunction() throws {
+		let db = try Database()
 
-		class IntegerSumAggregateFunction: SQLAggregateFunction {
-			func step(_ values: [DatabaseValue]) throws {
-			let value = values.first.unsafelyUnwrapped
-				switch value {
-				case .integer(let i):
-					sum += i
-				default:
+		struct IntegerSum: SQLAggregateFunction {
+			var sum: Int64 = 0
+
+			mutating func step(_ values: [DatabaseValue]) throws {
+				guard case .integer(let i) = values.first.unsafelyUnwrapped else {
 					throw DatabaseError("Only integer values supported")
 				}
+				sum += i
 			}
 
 			func final() throws -> DatabaseValue {
-				defer {
-					sum = 0
-				}
-				return .integer(sum)
+				.integer(sum)
 			}
-
-			var sum: Int64 = 0
 		}
 
-		try! db.addAggregateFunction("integer_sum", arity: 1, IntegerSumAggregateFunction())
+		try db.addAggregateFunction("integer_sum", arity: 1, type: IntegerSum.self)
 
-		try! db.execute(sql: "create table t1(a);")
+		try db.execute(sql: "create table t1(a, b, g);")
+
+		// No rows
+		let empty: Int64 = try db.prepare(sql: "select integer_sum(a) from t1;").scalar()
+		XCTAssertEqual(empty, 0)
 
 		for i in 0..<10 {
-			try! db.execute(sql: "insert into t1(a) values (?);", parameterValues: [i])
+			try db.execute(sql: "insert into t1(a, b, g) values (?, ?, ?);", parameterValues: [i, i * 10, i % 2])
 		}
 
-		let s: Int64 = try! db.prepare(sql: "select integer_sum(a) from t1;").scalar()
+		let s: Int64 = try db.prepare(sql: "select integer_sum(a) from t1;").scalar()
 		XCTAssertEqual(s, 45)
 
-		let ss: Int64 = try! db.prepare(sql: "select integer_sum(a) from t1;").scalar()
-		XCTAssertEqual(ss, 45)
+		// Each aggregate is computed separately
+		do {
+			// The row keeps its statement active, which prevents removing the function, so release it here
+			let row = try XCTUnwrap(db.prepare(sql: "select integer_sum(a), integer_sum(b) from t1;").firstRow())
+			XCTAssertEqual(try row.value(at: 0) as Int64, 45)
+			XCTAssertEqual(try row.value(at: 1) as Int64, 450)
+		}
 
-		try! db.removeFunction("integer_sum", arity: 1)
+		let groups: [Int64] = try db.prepare(sql: "select integer_sum(a) from t1 group by g order by g;").column(0)
+		XCTAssertEqual(groups, [20, 25])
+
+		// A nested aggregate evaluated for each row while the outer aggregate is in progress
+		let nested: Int64 = try db.prepare(sql: "select integer_sum(a + (select integer_sum(b) from t1 as u where u.a = t1.a)) from t1;").scalar()
+		XCTAssertEqual(nested, 495)
+
+		// An error is reported and does not affect later use
+		try db.execute(sql: "insert into t1(a, b, g) values ('x', 0, 2);")
+		XCTAssertThrowsError(try db.prepare(sql: "select integer_sum(a) from t1;").scalar() as Int64)
+		let filtered: Int64 = try db.prepare(sql: "select integer_sum(a) from t1 where g < 2;").scalar()
+		XCTAssertEqual(filtered, 45)
+
+		try db.removeFunction("integer_sum", arity: 1)
 		XCTAssertThrowsError(try db.prepare(sql: "select integer_sum(a) from t1;"))
 	}
 
-	func testCustomAggregateWindowFunction() {
-		let db = try! Database()
+	func testCustomAggregateWindowFunction() throws {
+		let db = try Database()
 
-		class IntegerSumAggregateWindowFunction: SQLAggregateWindowFunction {
-			func step(_ values: [DatabaseValue]) throws {
-				let value = values.first.unsafelyUnwrapped
-				switch value {
-				case .integer(let i):
-					sum += i
-				default:
+		struct IntegerSum: SQLAggregateWindowFunction {
+			var sum: Int64 = 0
+
+			mutating func step(_ values: [DatabaseValue]) throws {
+				guard case .integer(let i) = values.first.unsafelyUnwrapped else {
 					throw DatabaseError("Only integer values supported")
 				}
+				sum += i
 			}
 
-			func inverse(_ values: [DatabaseValue]) throws {
-				let value = values.first.unsafelyUnwrapped
-				switch value {
-				case .integer(let i):
-					sum -= i
-				default:
+			mutating func inverse(_ values: [DatabaseValue]) throws {
+				guard case .integer(let i) = values.first.unsafelyUnwrapped else {
 					throw DatabaseError("Only integer values supported")
 				}
+				sum -= i
 			}
 
 			func value() throws -> DatabaseValue {
-				return .integer(sum)
+				.integer(sum)
 			}
 
 			func final() throws -> DatabaseValue {
-				defer {
-					sum = 0
-				}
-				return .integer(sum)
+				.integer(sum)
 			}
-
-			var sum: Int64 = 0
 		}
 
-		try! db.addAggregateWindowFunction("integer_sum", arity: 1, IntegerSumAggregateWindowFunction())
+		try db.addAggregateWindowFunction("integer_sum", arity: 1, type: IntegerSum.self)
 
-		try! db.execute(sql: "create table t1(a);")
+		try db.execute(sql: "create table t1(a);")
 
 		for i in 0..<10 {
-			try! db.execute(sql: "insert into t1(a) values (?);", parameterValues: [i])
+			try db.execute(sql: "insert into t1(a) values (?);", parameterValues: [i])
 		}
 
-		let s = try! db.prepare(sql: "select integer_sum(a) OVER (ORDER BY a ROWS BETWEEN 1 PRECEDING AND 1 FOLLOWING) from t1;")
-		let results = s.map { try! $0.value(at: 0) as Int64 }
-
+		let s = try db.prepare(sql: "select integer_sum(a) OVER (ORDER BY a ROWS BETWEEN 1 PRECEDING AND 1 FOLLOWING) from t1;")
+		let results = try s.map { try $0.value(at: 0) as Int64 }
 		XCTAssertEqual(results, [1, 3, 6, 9, 12, 15, 18, 21, 24, 17])
 
-		try! db.removeFunction("integer_sum", arity: 1)
-		XCTAssertThrowsError(try db.prepare(sql: "select integer_sum(a) OVER (ORDER BY a ROWS BETWEEN 1 PRECEDING AND 1 FOLLOWING) from t1;"))	}
+		// Two windows in the same query are computed separately
+		let statement = try db.prepare(sql: "select integer_sum(a) OVER (ORDER BY a ROWS BETWEEN 1 PRECEDING AND 1 FOLLOWING), integer_sum(a) OVER (ORDER BY a ROWS BETWEEN CURRENT ROW AND CURRENT ROW) from t1;")
+		var pairs = [[Int64]]()
+		try statement.results { row in
+			pairs.append([try row.value(at: 0), try row.value(at: 1)])
+		}
+		XCTAssertEqual(pairs.map { $0[0] }, [1, 3, 6, 9, 12, 15, 18, 21, 24, 17])
+		XCTAssertEqual(pairs.map { $0[1] }, Array<Int64>(0..<10))
+
+		try db.removeFunction("integer_sum", arity: 1)
+		XCTAssertThrowsError(try db.prepare(sql: "select integer_sum(a) OVER (ORDER BY a ROWS BETWEEN 1 PRECEDING AND 1 FOLLOWING) from t1;"))
+	}
+
+	func testAggregateWindowFunctionEmptyFrame() throws {
+		let db = try Database()
+		try db.addAggregateWindowFunction("counted_sum", arity: 1, type: CountedWindowSum.self)
+
+		try db.execute(sql: "create table t1(a);")
+		for i in 0..<10 {
+			try db.execute(sql: "insert into t1(a) values (?);", parameterValues: [i])
+		}
+
+		CountedWindowSum.created = 0
+		CountedWindowSum.finalized = 0
+
+		// The frame for the first row is empty, so value() is called before any step(_:)
+		let values: [Int64] = try db.prepare(sql: "select counted_sum(a) OVER (ORDER BY a ROWS BETWEEN 1 PRECEDING AND 1 PRECEDING) from t1;").column(0)
+		XCTAssertEqual(values, [0, 0, 1, 2, 3, 4, 5, 6, 7, 8])
+
+		// Every instance created receives final()
+		XCTAssertEqual(CountedWindowSum.created, 1)
+		XCTAssertEqual(CountedWindowSum.finalized, CountedWindowSum.created)
+	}
 
 	func testFTS5() {
 		let db = try! Database()
@@ -1839,6 +1928,81 @@ class FeistyDBTests: XCTestCase {
 		let count: Int = try! db2.prepare(sql: "select count(*) from birds;").scalar()
 		XCTAssert(count == 0)
 	}
+
+	func testChangegroupAndSavedChangeset() throws {
+		let db1 = try Database()
+		let db2 = try Database()
+
+		let sql = "CREATE TABLE birds(id integer primary key, kind);"
+		try db1.execute(sql: sql)
+		try db2.execute(sql: sql)
+
+		let first = try Session(database: db1)
+		XCTAssertTrue(first.isEmpty)
+		try first.attachAll()
+		try db1.execute(sql: "insert into birds(kind) values ('robin');")
+		let firstChangeset = try first.changeset()
+
+		let second = try Session(database: db1, schema: "main")
+		try second.attach("birds")
+		try db1.execute(sql: "insert into birds(kind) values ('finch');")
+		let secondChangeset = try second.changeset()
+
+		let group = try Changegroup()
+		try group.add(firstChangeset)
+		try group.add(secondChangeset)
+
+		// A changeset can be saved and restored from its data
+		let restored = Changeset(data: try group.changeset().data)
+
+		// The iterator keeps its own copy of the changeset, so a temporary changeset may be used
+		let iterator = try ChangesetIterator(Changeset(data: Data(restored.data)))
+		var operationCount = 0
+		while try iterator.nextOperation() != nil {
+			operationCount += 1
+		}
+		XCTAssertEqual(operationCount, 2)
+
+		try db2.apply(restored) { _ in
+			.abort
+		}
+
+		let birds: [String] = try db2.prepare(sql: "select kind from birds order by id;").column(0)
+		XCTAssertEqual(birds, ["robin", "finch"])
+	}
+
+	func testChangesetOperationsAndFilter() throws {
+		let db1 = try Database()
+		let db2 = try Database()
+
+		let sql = "CREATE TABLE birds(id integer primary key, kind); CREATE TABLE fish(id integer primary key, kind);"
+		try db1.batch(sql: sql)
+		try db2.batch(sql: sql)
+
+		let session = try Session(database: db1)
+		try session.attachAll()
+		try db1.execute(sql: "insert into birds(kind) values ('robin');")
+		try db1.execute(sql: "insert into fish(kind) values ('trout');")
+		let changeset = try session.changeset()
+
+		var operations = [(table: String, changeType: Database.RowChangeType, isIndirect: Bool)]()
+		try changeset.operations { operation in
+			operations.append((operation.table, operation.changeType, operation.isIndirect))
+		}
+		XCTAssertEqual(operations.map(\.table).sorted(), ["birds", "fish"])
+		XCTAssertTrue(operations.allSatisfy { $0.changeType == .insert && !$0.isIndirect })
+
+		var inverted = [Database.RowChangeType]()
+		try changeset.operations(options: .invert) { operation in
+			inverted.append(operation.changeType)
+		}
+		XCTAssertEqual(inverted, [.delete, .delete])
+
+		// Apply only the changes to birds
+		try db2.apply(changeset, isIncluded: { $0 == "birds" }, onConflict: { _ in .abort })
+		XCTAssertEqual(try db2.prepare(sql: "select count(*) from birds;").scalar() as Int, 1)
+		XCTAssertEqual(try db2.prepare(sql: "select count(*) from fish;").scalar() as Int, 0)
+	}
 #endif
 
 #if ENABLE_COLUMN_METADATA
@@ -2078,3 +2242,38 @@ final class SecureCodingSegment: NSObject, NSSecureCoding, DatabaseSerializable 
 	}
 }
 #endif
+
+/// An aggregate window function that counts the instances created and finalized.
+private struct CountedWindowSum: SQLAggregateWindowFunction {
+	nonisolated(unsafe) static var created = 0
+	nonisolated(unsafe) static var finalized = 0
+
+	var sum: Int64 = 0
+
+	init() {
+		Self.created += 1
+	}
+
+	mutating func step(_ values: [DatabaseValue]) throws {
+		guard case .integer(let i) = values.first.unsafelyUnwrapped else {
+			throw DatabaseError("Only integer values supported")
+		}
+		sum += i
+	}
+
+	mutating func inverse(_ values: [DatabaseValue]) throws {
+		guard case .integer(let i) = values.first.unsafelyUnwrapped else {
+			throw DatabaseError("Only integer values supported")
+		}
+		sum -= i
+	}
+
+	func value() throws -> DatabaseValue {
+		.integer(sum)
+	}
+
+	func final() throws -> DatabaseValue {
+		Self.finalized += 1
+		return .integer(sum)
+	}
+}

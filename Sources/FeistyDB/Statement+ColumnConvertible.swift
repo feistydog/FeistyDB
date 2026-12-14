@@ -62,6 +62,8 @@ extension Statement {
 extension Statement {
 	/// Returns the value of the leftmost column in the first row.
 	///
+	/// - Requires: The statement has not been stepped since it was prepared or reset.
+	///
 	/// - Throws: An error if there are no columns or the column contains an illegal value.
 	///
 	/// - Returns: The value of the leftmost column in the first row, or `nil` if there are no rows or the value is null.
@@ -70,6 +72,8 @@ extension Statement {
 	}
 
 	/// Returns the value of the leftmost column in the first row.
+	///
+	/// - Requires: The statement has not been stepped since it was prepared or reset.
 	///
 	/// - Throws: An error if there are no rows, no columns, or the column contains a null or illegal value.
 	///
