@@ -21,9 +21,7 @@ extension Row {
 	///
 	/// - Returns: The column's value.
 	public func value(at index: Int) throws -> DatabaseValue {
-		guard index >= 0, index < self.columnCount else {
-			throw DatabaseError("Column index \(index) out of bounds")
-		}
+		try validateColumnIndex(index)
 		return DatabaseValue(statement.stmt, column: Int32(index))
 	}
 
@@ -42,6 +40,10 @@ extension Row {
 	///
 	/// - Returns: A dictionary of the row's values.
 	public func values() -> [String: DatabaseValue] {
+		let columnCount = self.columnCount
+		guard columnCount > 0 else {
+			return [:]
+		}
 		var values = [String: DatabaseValue](minimumCapacity: columnCount)
 		let stmt = statement.stmt
 		for (name, index) in statement.columnNamesAndIndexes {

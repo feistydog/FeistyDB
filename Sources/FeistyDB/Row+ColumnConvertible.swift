@@ -22,9 +22,7 @@ extension Row {
 	///
 	/// - Returns: The column's value or `nil` if null.
 	public func value<T: ColumnConvertible>(at index: Int) throws -> T? {
-		guard index >= 0, index < self.columnCount else {
-			throw DatabaseError("Column index \(index) out of bounds")
-		}
+		try validateColumnIndex(index)
 
 		let stmt = statement.stmt
 		let idx = Int32(index)
@@ -49,18 +47,10 @@ extension Row {
 	///
 	/// - Returns: The column's value.
 	public func value<T: ColumnConvertible>(at index: Int) throws -> T {
-		guard index >= 0, index < self.columnCount else {
-			throw DatabaseError("Column index \(index) out of bounds")
-		}
-
-		let stmt = statement.stmt
-		let idx = Int32(index)
-		switch sqlite3_column_type(stmt, idx) {
-		case SQLITE_NULL:
+		guard let value: T = try value(at: index) else {
 			throw DatabaseError("Database null encountered at column \(index)")
-		default:
-			return try T(stmt, column: idx)
 		}
+		return value
 	}
 
 	/// Returns the value of the column with name `name`.
