@@ -526,15 +526,6 @@ public final class Changegroup {
 	}
 }
 
-/// A rebaser object.
-typealias SQLiteRebaser = UnsafeMutableRawPointer
-
-/// A rebaser.
-struct Rebaser {
-	/// The raw rebaser data.
-	public let data: Data
-}
-
 /// A closure specifying whether `table` should be included when applying a changeset.
 ///
 /// - Parameter table: The name of the table to test for inclusion.
@@ -605,9 +596,6 @@ extension Database {
 	///
 	/// - SeeAlso: [Apply A Changeset To A Database](https://www.sqlite.org/session/sqlite3changeset_apply.html).
 	public func apply(_ changeset: Changeset, options: ChangesetApplyOptions = [], isIncluded: ChangesetTableFilter? = nil, onConflict: @escaping ChangesetConflictHandler) throws {
-		var rebaser: SQLiteRebaser? = nil
-		var size: Int32 = 0
-
 		struct ChangesetApplyContext {
 			let isIncluded: ChangesetTableFilter?
 			let onConflict: ChangesetConflictHandler
@@ -627,6 +615,7 @@ extension Database {
 		}
 		let rc = data.withUnsafeBytes { buf -> Int32 in
 			let ptr = UnsafeMutableRawPointer(mutating: buf.baseAddress)
+			// Rebase data isn't requested: SQLite would allocate it for the caller to free, and it is unused
 			return sqlite3changeset_apply_v2(db, byteCount, ptr, { (context, table_name) -> Int32 in
 				let context_ptr = context.unsafelyUnwrapped.assumingMemoryBound(to: ChangesetApplyContext.self)
 
@@ -669,16 +658,10 @@ extension Database {
 
 				let result = onConflict(conflict)
 				return result.rawValue
-			}, context_ptr, &rebaser, &size, options.rawValue)
+			}, context_ptr, nil, nil, options.rawValue)
 		}
 		guard rc == SQLITE_OK else {
 			throw SQLiteError("Error applying changeset", code: rc)
-		}
-
-		// Rebaser is experimental
-		if rebaser != nil {
-			let rebaserData = size > 0 ? Data(bytes: rebaser!, count: Int(size)) : Data()
-			/*return */_ = Rebaser(data: rebaserData)
 		}
 	}
 }
