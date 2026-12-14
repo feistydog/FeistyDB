@@ -18,11 +18,15 @@ extension Statement {
 	}
 
 	/// Returns the value of the leftmost column in the first row, converted using `converter`, or `nil` if there are no rows or the value is null.
+	///
+	/// - Requires: The statement has not been stepped since it was prepared or reset.
 	public func scalar<T>(using converter: ColumnConverter<T>) throws -> T? {
 		try firstRow()?.value(at: 0, using: converter)
 	}
 
 	/// Returns the value of the leftmost column in the first row, converted using `converter`.
+	///
+	/// - Requires: The statement has not been stepped since it was prepared or reset.
 	///
 	/// - Throws: An error if there are no rows, no columns, the value is null, or `converter` throws.
 	///
