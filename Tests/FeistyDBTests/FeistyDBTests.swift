@@ -1840,7 +1840,8 @@ class FeistyDBTests: XCTestCase {
 		// A changeset can be saved and restored from its data
 		let restored = Changeset(data: try group.changeset().data)
 
-		let iterator = try ChangesetIterator(restored)
+		// The iterator keeps its own copy of the changeset, so a temporary changeset may be used
+		let iterator = try ChangesetIterator(Changeset(data: Data(restored.data)))
 		var operationCount = 0
 		while try iterator.nextOperation() != nil {
 			operationCount += 1

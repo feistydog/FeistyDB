@@ -388,6 +388,9 @@ public final class ChangesetIterator {
 	/// The underlying iterator.
 	var iterator: SQLiteChangesetIterator
 
+	/// A copy of the changeset data, which SQLite reads until the iterator is finalized.
+	let bytes: UnsafeMutableRawPointer
+
 	/// Creates an iterator over the operations in `changeset`.
 	///
 	/// - Parameter changeset: The changeset to iterate.
@@ -400,19 +403,27 @@ public final class ChangesetIterator {
 		guard let byteCount = Int32(exactly: changeset.data.count) else {
 			throw DatabaseError("Changeset of \(changeset.data.count) bytes exceeds the maximum supported size")
 		}
-		var iterator: OpaquePointer?
-		let rc = changeset.data.withUnsafeBytes { buf -> Int32 in
-			let ptr = UnsafeMutableRawPointer(mutating: buf.baseAddress)
-			return sqlite3changeset_start_v2(&iterator, byteCount, ptr, options.rawValue)
-		}
-		guard rc == SQLITE_OK else {
+
+		// SQLite reads the changeset in place until the iterator is finalized, so it needs
+		// storage that outlives this initializer
+		let bytes = UnsafeMutableRawPointer.allocate(byteCount: changeset.data.count, alignment: 1)
+		changeset.data.copyBytes(to: bytes.assumingMemoryBound(to: UInt8.self), count: changeset.data.count)
+
+		var newIterator: SQLiteChangesetIterator?
+		let rc = sqlite3changeset_start_v2(&newIterator, byteCount, bytes, options.rawValue)
+		// SQLite doesn't return an iterator on failure
+		guard rc == SQLITE_OK, let iterator = newIterator else {
+			bytes.deallocate()
 			throw SQLiteError("Error starting changeset iteration", code: rc)
 		}
-		self.iterator = iterator!
+
+		self.iterator = iterator
+		self.bytes = bytes
 	}
 
 	deinit {
 		sqlite3changeset_finalize(iterator)
+		bytes.deallocate()
 	}
 
 	/// Advances the iterator and returns the next changeset operation or `nil` if none.
