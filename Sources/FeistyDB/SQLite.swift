@@ -10,7 +10,7 @@ import CSQLite
 
 /// SQLite library information.
 ///
-/// `SQLite` is a namespace and has no instances.
+/// ``SQLite`` is a namespace and has no instances.
 public enum SQLite {
 	/// The version of SQLite in the format *X.Y.Z*, for example `3.25.3`.
 	///
@@ -41,7 +41,7 @@ public enum SQLite {
 		}
 	}
 
-	/// Deallocates any resources allocated by `initialize()`.
+	/// Deallocates any resources allocated by ``initialize()``.
 	///
 	/// All open database connections must be closed and all other SQLite resources must be deallocated prior to invoking this function.
 	///

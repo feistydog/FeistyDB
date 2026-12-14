@@ -65,7 +65,7 @@ extension Statement {
 	/// - Throws: An error if there are no rows, no columns, the value is null, or `converter` throws.
 	///
 	/// - Note: This overload is disfavored so that when both overloads match, such as
-	///   with an optional result and a converter like `.json()` that also applies to
+	///   with an optional result and a converter like ``ColumnConverter/json(decoder:)`` that also applies to
 	///   `Optional`, the optional-returning overload is chosen.
 	@_disfavoredOverload
 	public func scalar<T>(using converter: ColumnConverter<T>) throws -> T {

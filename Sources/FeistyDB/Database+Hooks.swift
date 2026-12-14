@@ -334,7 +334,7 @@ extension Database {
 		/// - Requires: `index >= 0`.
 		/// - Requires: `index < self.columnCount`.
 		///
-		/// - Note: This is only valid for `.update` and `.delete` row change types.
+		/// - Note: This is only valid for ``Database/PreUpdateChange/ChangeType/update(_:_:)`` and ``Database/PreUpdateChange/ChangeType/delete(_:)`` row change types.
 		///
 		/// - Parameter index: The index of the desired column.
 		///
@@ -360,7 +360,7 @@ extension Database {
 		/// - Requires: `index >= 0`.
 		/// - Requires: `index < self.columnCount`.
 		///
-		/// - Note: This is only valid for `.update` and `.insert` row change types.
+		/// - Note: This is only valid for ``Database/PreUpdateChange/ChangeType/update(_:_:)`` and ``Database/PreUpdateChange/ChangeType/insert(_:)`` row change types.
 		///
 		/// - Parameter index: The index of the desired column.
 		///

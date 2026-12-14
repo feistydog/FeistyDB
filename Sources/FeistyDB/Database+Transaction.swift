@@ -110,8 +110,8 @@ extension Database {
 
 	/// A series of database actions grouped into a transaction.
 	///
-	/// - Parameter database: A `Database` used for database access within the block.
-	/// - Parameter action: Set to `.rollback` to roll the transaction back; defaults to `.commit`.
+	/// - Parameter database: A ``Database`` used for database access within the block.
+	/// - Parameter action: Set to ``Database/TransactionAction/rollback`` to roll the transaction back; defaults to ``Database/TransactionAction/commit``.
 	///
 	/// - Returns: The value to return from the transaction.
 	public typealias TransactionBlock<T> = (_ database: Database, _ action: inout TransactionAction) throws -> T
@@ -125,7 +125,7 @@ extension Database {
 	///
 	/// - Returns: The value returned by `block`.
 	///
-	/// - Important: The transaction commits unless `action` is set to `.rollback` or `block` throws an error.
+	/// - Important: The transaction commits unless `action` is set to ``Database/TransactionAction/rollback`` or `block` throws an error.
 	///   If `block` throws an error the transaction is rolled back and the error is re-thrown.
 	/// - Note: If an error occurs committing the transaction a rollback is attempted and the error is re-thrown.
 	public func transaction<T>(type: Database.TransactionType = .deferred, _ block: TransactionBlock<T>) throws -> T {

@@ -61,8 +61,8 @@ extension Database {
 
 	/// A series of database actions grouped into a savepoint.
 	///
-	/// - Parameter database: A `Database` used for database access within the block.
-	/// - Parameter action: Set to `.rollback` to roll the savepoint back; defaults to `.release`.
+	/// - Parameter database: A ``Database`` used for database access within the block.
+	/// - Parameter action: Set to ``Database/SavepointAction/rollback`` to roll the savepoint back; defaults to ``Database/SavepointAction/release``.
 	///
 	/// - Returns: The value to return from the savepoint.
 	public typealias SavepointBlock<T> = (_ database: Database, _ action: inout SavepointAction) throws -> T
@@ -75,7 +75,7 @@ extension Database {
 	///
 	/// - Returns: The value returned by `block`.
 	///
-	/// - Important: The savepoint releases unless `action` is set to `.rollback` or `block` throws an error.
+	/// - Important: The savepoint releases unless `action` is set to ``Database/SavepointAction/rollback`` or `block` throws an error.
 	///   If `block` throws an error the savepoint's changes are rolled back and the error is re-thrown.
 	/// - Note: If an error occurs releasing the savepoint a rollback is attempted and the error is re-thrown.
 	public func savepoint<T>(_ block: SavepointBlock<T>) throws -> T {

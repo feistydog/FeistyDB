@@ -91,13 +91,13 @@ public final class DatabaseQueue: @unchecked Sendable {
 
 	/// A block called with a database instance.
 	///
-	/// - Parameter database: A `Database` used for database access within the block.
+	/// - Parameter database: A ``Database`` used for database access within the block.
 	public typealias DatabaseBlock<T> = @Sendable (_ database: Database) throws -> sending T
 
 	/// Performs a synchronous operation on the database.
 	///
 	/// - Parameter block: A closure performing the database operation.
-	/// - Parameter database: A `Database` used for database access within `block`.
+	/// - Parameter database: A ``Database`` used for database access within `block`.
 	///
 	/// - Throws: Any error thrown in `block`.
 	///
@@ -116,7 +116,7 @@ public final class DatabaseQueue: @unchecked Sendable {
 	/// - Parameter group: An optional `DispatchGroup` with which to associate `block`.
 	/// - Parameter qos: The quality of service for `block`.
 	/// - Parameter block: A closure performing the database operation.
-	/// - Parameter database: A `Database` used for database access within `block`.
+	/// - Parameter database: A ``Database`` used for database access within `block`.
 	/// - Parameter completion: A closure called with the result of the operation.
 	public func async<T>(group: DispatchGroup? = nil, qos: DispatchQoS = .default, _ block: @escaping DatabaseBlock<T>, completion: @escaping CompletionHandler<T>) {
 		queue.async(group: group, qos: qos) {
@@ -133,7 +133,7 @@ public final class DatabaseQueue: @unchecked Sendable {
 	/// Performs a synchronous operation on the database.
 	///
 	/// - Parameter block: A closure performing the database operation.
-	/// - Parameter database: A `Database` used for database access within `block`.
+	/// - Parameter database: A ``Database`` used for database access within `block`.
 	///
 	/// - Throws: Any error thrown in `block`.
 	///
@@ -146,8 +146,8 @@ public final class DatabaseQueue: @unchecked Sendable {
 
 	/// A series of database actions grouped into a transaction.
 	///
-	/// - Parameter database: A `Database` used for database access within the block.
-	/// - Parameter action: Set to `.rollback` to roll the transaction back; defaults to `.commit`.
+	/// - Parameter database: A ``Database`` used for database access within the block.
+	/// - Parameter action: Set to ``Database/TransactionAction/rollback`` to roll the transaction back; defaults to ``Database/TransactionAction/commit``.
 	///
 	/// - Returns: The value to return from the transaction.
 	public typealias TransactionBlock<T> = @Sendable (_ database: Database, _ action: inout Database.TransactionAction) throws -> sending T
@@ -161,7 +161,7 @@ public final class DatabaseQueue: @unchecked Sendable {
 	///
 	/// - Returns: The value returned by `block`.
 	///
-	/// - Important: The transaction commits unless `action` is set to `.rollback` or `block` throws an error.
+	/// - Important: The transaction commits unless `action` is set to ``Database/TransactionAction/rollback`` or `block` throws an error.
 	///   If `block` throws an error the transaction is rolled back and the error is re-thrown.
 	/// - Note: If an error occurs committing the transaction a rollback is attempted and the error is re-thrown.
 	public func transaction<T>(type: Database.TransactionType = .deferred, _ block: TransactionBlock<T>) throws -> sending T {
@@ -176,7 +176,7 @@ public final class DatabaseQueue: @unchecked Sendable {
 	/// - Parameter block: A closure performing the database operation.
 	/// - Parameter completion: A closure called with the result of the transaction.
 	///
-	/// - Important: The transaction commits unless `action` is set to `.rollback` or `block` throws an error.
+	/// - Important: The transaction commits unless `action` is set to ``Database/TransactionAction/rollback`` or `block` throws an error.
 	///   If `block` throws an error the transaction is rolled back and the error is passed to `completion` as `.failure`.
 	/// - Note: If an error occurs committing the transaction a rollback is attempted and the error is passed to `completion` as `.failure`.
 	public func asyncTransaction<T>(type: Database.TransactionType = .deferred, group: DispatchGroup? = nil, qos: DispatchQoS = .default, _ block: @escaping TransactionBlock<T>, completion: @escaping CompletionHandler<T>) {
@@ -192,8 +192,8 @@ public final class DatabaseQueue: @unchecked Sendable {
 
 	/// A series of database actions grouped into a savepoint.
 	///
-	/// - Parameter database: A `Database` used for database access within the block.
-	/// - Parameter action: Set to `.rollback` to roll the savepoint back; defaults to `.release`.
+	/// - Parameter database: A ``Database`` used for database access within the block.
+	/// - Parameter action: Set to ``Database/SavepointAction/rollback`` to roll the savepoint back; defaults to ``Database/SavepointAction/release``.
 	///
 	/// - Returns: The value to return from the savepoint.
 	public typealias SavepointBlock<T> = @Sendable (_ database: Database, _ action: inout Database.SavepointAction) throws -> sending T
@@ -206,7 +206,7 @@ public final class DatabaseQueue: @unchecked Sendable {
 	///
 	/// - Returns: The value returned by `block`.
 	///
-	/// - Important: The savepoint releases unless `action` is set to `.rollback` or `block` throws an error.
+	/// - Important: The savepoint releases unless `action` is set to ``Database/SavepointAction/rollback`` or `block` throws an error.
 	///   If `block` throws an error the savepoint's changes are rolled back and the error is re-thrown.
 	/// - Note: If an error occurs releasing the savepoint a rollback is attempted and the error is re-thrown.
 	public func savepoint<T>(_ block: SavepointBlock<T>) throws -> sending T {
@@ -220,7 +220,7 @@ public final class DatabaseQueue: @unchecked Sendable {
 	/// - Parameter block: A closure performing the database operation.
 	/// - Parameter completion: A closure called with the result of the savepoint.
 	///
-	/// - Important: The savepoint releases unless `action` is set to `.rollback` or `block` throws an error.
+	/// - Important: The savepoint releases unless `action` is set to ``Database/SavepointAction/rollback`` or `block` throws an error.
 	///   If `block` throws an error the savepoint's changes are rolled back and the error is passed to `completion` as `.failure`.
 	/// - Note: If an error occurs releasing the savepoint a rollback is attempted and the error is passed to `completion` as `.failure`.
 	public func asyncSavepoint<T>(group: DispatchGroup? = nil, qos: DispatchQoS = .default, _ block: @escaping SavepointBlock<T>, completion: @escaping CompletionHandler<T>) {
@@ -236,7 +236,7 @@ public final class DatabaseQueue: @unchecked Sendable {
 
 	/// A series of database read actions grouped into a read transaction.
 	///
-	/// - Parameter database: A `Database` used for database access within the block.
+	/// - Parameter database: A ``Database`` used for database access within the block.
 	///
 	/// - Returns: The value to return from the transaction.
 	public typealias ReadTransactionBlock<T> = @Sendable (_ database: Database) throws -> sending T
@@ -285,7 +285,7 @@ public final class DatabaseQueue: @unchecked Sendable {
 	/// - Attention: Use of this function should be avoided whenever possible.
 	///
 	/// - Parameter block: A closure performing the database operation.
-	/// - Parameter database: The `Database` object.
+	/// - Parameter database: The ``Database`` object.
 	///
 	/// - Throws: Any error thrown in `block`.
 	///
@@ -344,7 +344,7 @@ extension DatabaseQueue {
 	///
 	/// - Returns: The value returned by `block`.
 	///
-	/// - Important: The transaction commits unless `action` is set to `.rollback` or `block` throws an error.
+	/// - Important: The transaction commits unless `action` is set to ``Database/TransactionAction/rollback`` or `block` throws an error.
 	///   If `block` throws an error the transaction is rolled back and the error is re-thrown.
 	/// - Note: If an error occurs committing the transaction a rollback is attempted and the error is re-thrown.
 	public func performTransaction<T>(type: Database.TransactionType = .deferred, _ block: @escaping TransactionBlock<T>) async throws -> sending T {
@@ -359,7 +359,7 @@ extension DatabaseQueue {
 	///
 	/// - Returns: The value returned by `block`.
 	///
-	/// - Important: The savepoint releases unless `action` is set to `.rollback` or `block` throws an error.
+	/// - Important: The savepoint releases unless `action` is set to ``Database/SavepointAction/rollback`` or `block` throws an error.
 	///   If `block` throws an error the savepoint's changes are rolled back and the error is re-thrown.
 	/// - Note: If an error occurs releasing the savepoint a rollback is attempted and the error is re-thrown.
 	public func performSavepoint<T>(_ block: @escaping SavepointBlock<T>) async throws -> sending T {

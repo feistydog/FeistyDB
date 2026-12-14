@@ -41,7 +41,7 @@ extension Database {
 
 	/// A series of database read actions grouped into a read transaction.
 	///
-	/// - Parameter database: A `Database` used for database access within the block.
+	/// - Parameter database: A ``Database`` used for database access within the block.
 	///
 	/// - Returns: The value to return from the transaction.
 	public typealias ReadTransactionBlock<T> = (_ database: Database) throws -> T

@@ -17,7 +17,7 @@ public typealias SQLitePreparedStatement = OpaquePointer
 ///
 /// **Creation**
 ///
-/// A statement is not created directly but is obtained from a `Database`.
+/// A statement is not created directly but is obtained from a ``Database``.
 ///
 /// ```swift
 /// let statement = try db.prepare(sql: "select count(*) from t1;")
@@ -306,7 +306,7 @@ extension Statement: Sequence {
 	/// Returns an iterator for accessing the result rows.
 	///
 	/// Because the iterator discards errors, the preferred way of accessing result rows
-	/// is via `nextRow()` or `results(_:)`.
+	/// is via ``nextRow()`` or ``results(_:)``.
 	///
 	/// - Returns: An iterator over the result rows.
 	public func makeIterator() -> Statement {
@@ -318,7 +318,7 @@ extension Statement: IteratorProtocol {
 	/// Returns the next result row or `nil` if none.
 	///
 	/// Because the iterator discards errors, the preferred way of accessing result rows
-	/// is via `nextRow()` or `results(_:)`.
+	/// is via ``nextRow()`` or ``results(_:)``.
 	///
 	/// - Returns: The next result row of returned data.
 	public func next() -> Row? {
