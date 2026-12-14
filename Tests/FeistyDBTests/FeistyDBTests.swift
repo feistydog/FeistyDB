@@ -1002,6 +1002,27 @@ class FeistyDBTests: XCTestCase {
 		XCTAssertThrowsError(try db.prepare(sql: "select integer_sum(a) OVER (ORDER BY a ROWS BETWEEN 1 PRECEDING AND 1 FOLLOWING) from t1;"))
 	}
 
+	func testAggregateWindowFunctionEmptyFrame() throws {
+		let db = try Database()
+		try db.addAggregateWindowFunction("counted_sum", arity: 1, type: CountedWindowSum.self)
+
+		try db.execute(sql: "create table t1(a);")
+		for i in 0..<10 {
+			try db.execute(sql: "insert into t1(a) values (?);", parameterValues: [i])
+		}
+
+		CountedWindowSum.created = 0
+		CountedWindowSum.finalized = 0
+
+		// The frame for the first row is empty, so value() is called before any step(_:)
+		let values: [Int64] = try db.prepare(sql: "select counted_sum(a) OVER (ORDER BY a ROWS BETWEEN 1 PRECEDING AND 1 PRECEDING) from t1;").column(0)
+		XCTAssertEqual(values, [0, 0, 1, 2, 3, 4, 5, 6, 7, 8])
+
+		// Every instance created receives final()
+		XCTAssertEqual(CountedWindowSum.created, 1)
+		XCTAssertEqual(CountedWindowSum.finalized, CountedWindowSum.created)
+	}
+
 	func testFTS5() {
 		let db = try! Database()
 		try! db.execute(sql: "CREATE VIRTUAL TABLE email USING fts5(sender, title, body);")
@@ -2068,3 +2089,38 @@ final class SecureCodingSegment: NSObject, NSSecureCoding, DatabaseSerializable 
 	}
 }
 #endif
+
+/// An aggregate window function that counts the instances created and finalized.
+private struct CountedWindowSum: SQLAggregateWindowFunction {
+	nonisolated(unsafe) static var created = 0
+	nonisolated(unsafe) static var finalized = 0
+
+	var sum: Int64 = 0
+
+	init() {
+		Self.created += 1
+	}
+
+	mutating func step(_ values: [DatabaseValue]) throws {
+		guard case .integer(let i) = values.first.unsafelyUnwrapped else {
+			throw DatabaseError("Only integer values supported")
+		}
+		sum += i
+	}
+
+	mutating func inverse(_ values: [DatabaseValue]) throws {
+		guard case .integer(let i) = values.first.unsafelyUnwrapped else {
+			throw DatabaseError("Only integer values supported")
+		}
+		sum -= i
+	}
+
+	func value() throws -> DatabaseValue {
+		.integer(sum)
+	}
+
+	func final() throws -> DatabaseValue {
+		Self.finalized += 1
+		return .integer(sum)
+	}
+}

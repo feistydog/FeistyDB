@@ -99,7 +99,9 @@ public protocol SQLAggregateFunction {
 /// A custom SQL aggregate window function.
 ///
 /// SQLite creates a new instance using `init()` for each window function evaluation, such as
-/// each partition, and discards it after calling `final()`.
+/// each partition, and discards it after calling `final()`. The same instance receives every
+/// `step(_:)`, `inverse(_:)`, and `value()` call for that evaluation, including `value()` calls
+/// for frames that contain no rows.
 public protocol SQLAggregateWindowFunction: SQLAggregateFunction {
 	/// Invokes the inverse aggregate function for one or more values in a row.
 	///
@@ -335,10 +337,14 @@ extension Database {
 		}, { sqlite_context in
 			let type = sqlite3_user_data(sqlite_context).unsafelyUnwrapped.assumingMemoryBound(to: (any SQLAggregateWindowFunction.Type).self).pointee
 
+			// The window may not have included any rows yet; the instance created then is used for later callbacks
+			guard let function = aggregateFunction(sqlite_context, create: true, { type.init() }) else {
+				sqlite3_result_error_nomem(sqlite_context)
+				return
+			}
+
 			do {
-				// The function has no instance if the window has not included any rows
-				let function = aggregateFunction(sqlite_context, create: false, { type.init() })?.pointee ?? type.init()
-				set_sqlite3_result(sqlite_context, value: try function.value())
+				set_sqlite3_result(sqlite_context, value: try function.pointee.value())
 			} catch {
 				sqlite3_result_error(sqlite_context, "\(error)", -1)
 			}
