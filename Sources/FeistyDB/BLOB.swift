@@ -65,10 +65,10 @@ public final class BLOB {
 	///
 	/// - Parameter buffer: A buffer to hold the bytes.
 	/// - Parameter length: The number of bytes to read.
-	/// - Parameter offset: The starting offset in the BLOB to start reading.
+	/// - Parameter offset: The offset in the BLOB at which to start reading.
 	///
 	/// - Throws: An error if insufficient bytes are available or a read error occurs.
-	public func read(_ buffer: UnsafeMutableRawPointer, length: Int, from offset: Int) throws {
+	public func read(_ buffer: UnsafeMutableRawPointer, length: Int, at offset: Int) throws {
 		guard let n = Int32(exactly: length) else {
 			throw DatabaseError("BLOB length \(length) out of range")
 		}
@@ -91,10 +91,10 @@ public final class BLOB {
 	///
 	/// - Parameter buffer: A buffer holding the bytes.
 	/// - Parameter length: The number of bytes to write.
-	/// - Parameter offset: The starting offset in the BLOB to start writing.
+	/// - Parameter offset: The offset in the BLOB at which to start writing.
 	///
-	/// - Throws: An error if insufficient bytes are available or a read error occurs.
-	public func write(_ buffer: UnsafeRawPointer, length: Int, from offset: Int) throws {
+	/// - Throws: An error if insufficient bytes are available, the BLOB is read-only, or a write error occurs.
+	public func write(_ buffer: UnsafeRawPointer, length: Int, at offset: Int) throws {
 		guard let n = Int32(exactly: length) else {
 			throw DatabaseError("BLOB length \(length) out of range")
 		}
@@ -112,7 +112,7 @@ public final class BLOB {
 	/// - Parameter row: The rowid of the desired row.
 	///
 	/// - Throws: An error if the BLOB could not be moved to the specified row.
-	public func reopen(_ row: Int64) throws {
+	public func reopen(row: Int64) throws {
 		guard sqlite3_blob_reopen(blob, row) == SQLITE_OK else {
 			throw SQLiteError("Error reopening BLOB for row \(row)", takingDescriptionFromDatabase: database.db)
 		}
