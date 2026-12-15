@@ -12,7 +12,7 @@ import CSQLite
 ///
 /// **Creation**
 ///
-/// A row is not created directly but is obtained from a `Statement`.
+/// A row is not created directly but is obtained from a ``Statement``.
 ///
 /// ```swift
 /// try statement.execute() { row in
@@ -22,8 +22,8 @@ import CSQLite
 ///
 /// **Column Value Access**
 ///
-/// The database-native column value is expressed by `DatabaseValue`, however custom type conversion is possible when
-/// a type implements either the `ColumnConvertible` or `DatabaseSerializable` protocol.
+/// The database-native column value is expressed by ``DatabaseValue``, however custom type conversion is possible when
+/// a type implements either the ``ColumnConvertible`` or ``DatabaseSerializable`` protocol.
 ///
 /// The value of columns is accessed by the `value(at:)` or `value(named:)` methods.
 ///

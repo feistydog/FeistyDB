@@ -17,7 +17,7 @@ public typealias SQLitePreparedStatement = OpaquePointer
 ///
 /// **Creation**
 ///
-/// A statement is not created directly but is obtained from a `Database`.
+/// A statement is not created directly but is obtained from a ``Database``.
 ///
 /// ```swift
 /// let statement = try db.prepare(sql: "select count(*) from t1;")
@@ -219,10 +219,9 @@ public final class Statement {
 	/// Executes the statement and applies `block` to each result row.
 	///
 	/// - Parameter block: A closure applied to each result row.
-	/// - Parameter row: A result row of returned data.
 	///
 	/// - Throws: Any error thrown in `block` or an error if the statement did not successfully run to completion.
-	public func results(_ block: ((_ row: Row) throws -> ())) throws {
+	public func results(_ block: (_ row: Row) throws -> Void) throws {
 		var result = sqlite3_step(stmt)
 		while result == SQLITE_ROW {
 			try block(Row(statement: self))
@@ -274,8 +273,7 @@ public final class Statement {
 	///
 	/// **Use of this function should be avoided whenever possible.**
 	///
-	/// - Parameter block: A closure performing the operation.
-	/// - Parameter stmt: The raw `sqlite3_stmt *` statement object.
+	/// - Parameter block: A closure performing the operation. It receives `stmt`, the raw `sqlite3_stmt *` statement object.
 	///
 	/// - Throws: Any error thrown in `block`.
 	///
@@ -290,7 +288,7 @@ extension Statement {
 	///
 	/// This steps the statement once and does not reset it first, so it returns the first row
 	/// only if the statement has not been stepped since it was prepared or reset. Statements
-	/// provided by ``Database.withCachedStatement(forKey:_:)`` are always reset.
+	/// provided by ``Database/withCachedStatement(forKey:_:)`` are always reset.
 	///
 	/// - Requires: The statement has not been stepped since it was prepared or reset.
 	///
@@ -306,7 +304,7 @@ extension Statement: Sequence {
 	/// Returns an iterator for accessing the result rows.
 	///
 	/// Because the iterator discards errors, the preferred way of accessing result rows
-	/// is via `nextRow()` or `results(_:)`.
+	/// is via ``nextRow()`` or ``results(_:)``.
 	///
 	/// - Returns: An iterator over the result rows.
 	public func makeIterator() -> Statement {
@@ -318,7 +316,7 @@ extension Statement: IteratorProtocol {
 	/// Returns the next result row or `nil` if none.
 	///
 	/// Because the iterator discards errors, the preferred way of accessing result rows
-	/// is via `nextRow()` or `results(_:)`.
+	/// is via ``nextRow()`` or ``results(_:)``.
 	///
 	/// - Returns: The next result row of returned data.
 	public func next() -> Row? {

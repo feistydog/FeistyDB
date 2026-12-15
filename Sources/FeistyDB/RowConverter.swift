@@ -24,7 +24,7 @@ import Foundation
 /// }
 /// ```
 ///
-/// An implementation of `RowConverter` for `Person` could be:
+/// An implementation of ``RowConverter`` for `Person` could be:
 ///
 /// ```swift
 /// extension RowConverter where T == Person {
@@ -47,7 +47,7 @@ import Foundation
 public struct RowConverter<T>: Sendable {
 	/// Converts `row` to `T` and returns the result.
 	///
-	/// - Parameter row: A `Row` object.
+	/// - Parameter row: A ``Row`` object.
 	///
 	/// - Throws: An error if the type conversion could not be accomplished.
 	public let convert: @Sendable (_ row: Row) throws -> T
@@ -55,7 +55,6 @@ public struct RowConverter<T>: Sendable {
 	/// Creates a new row converter.
 	///
 	/// - Parameter convert: A closure converting `row` to `T`.
-	/// - Parameter row: A `Row` object.
 	public init(convert: @escaping @Sendable (_ row: Row) throws -> T) {
 		self.convert = convert
 	}

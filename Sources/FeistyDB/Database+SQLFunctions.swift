@@ -70,9 +70,9 @@ extension Database.SQLFunctionFlags {
 
 /// A custom SQL aggregate function.
 ///
-/// SQLite creates a new instance using `init()` for each use of the function in a query, such as
+/// SQLite creates a new instance using ``init()`` for each use of the function in a query, such as
 /// each group of a `GROUP BY` or each occurrence of the function in the result columns, and
-/// discards it after calling `final()`. An instance therefore only needs to hold the state of
+/// discards it after calling ``final()``. An instance therefore only needs to hold the state of
 /// a single aggregate.
 public protocol SQLAggregateFunction {
 	/// Creates an aggregate function with its initial state.
@@ -98,9 +98,9 @@ public protocol SQLAggregateFunction {
 
 /// A custom SQL aggregate window function.
 ///
-/// SQLite creates a new instance using `init()` for each window function evaluation, such as
-/// each partition, and discards it after calling `final()`. The same instance receives every
-/// `step(_:)`, `inverse(_:)`, and `value()` call for that evaluation, including `value()` calls
+/// SQLite creates a new instance using ``SQLAggregateFunction/init()`` for each window function evaluation, such as
+/// each partition, and discards it after calling ``SQLAggregateFunction/final()``. The same instance receives every
+/// ``SQLAggregateFunction/step(_:)``, ``inverse(_:)``, and ``value()`` call for that evaluation, including ``value()`` calls
 /// for frames that contain no rows.
 public protocol SQLAggregateWindowFunction: SQLAggregateFunction {
 	/// Invokes the inverse aggregate function for one or more values in a row.

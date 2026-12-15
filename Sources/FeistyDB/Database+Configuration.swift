@@ -75,9 +75,9 @@ extension Database {
 		}
 	}
 
-	/// Enables or disables the query planner stability guarantee for the database connection.
+	/// Whether the database connection guarantees query planner stability.
 	/// - SeeAlso: [The SQLite Query Planner Stability Guarantee](https://sqlite.org/queryplanner-ng.html#qpstab).
-	public var queryPlannerStabilityGuarantee: Bool {
+	public var guaranteesQueryPlannerStability: Bool {
 		get {
 			var enabled: Int32 = 0
 			_ = csqlite_sqlite3_db_config_enable_qpsg(db, -1, &enabled)
@@ -88,10 +88,10 @@ extension Database {
 		}
 	}
 
-	/// Enables or disables the defensive flag for the database connection.
+	/// Whether the defensive flag is set for the database connection.
 	///
-	/// When enabled the defensive flag disables language features that allow ordinary SQL to deliberately corrupt the database.
-	public var defensive: Bool {
+	/// When set the defensive flag disables language features that allow ordinary SQL to deliberately corrupt the database.
+	public var isDefensive: Bool {
 		get {
 			var enabled: Int32 = 0
 			_ = csqlite_sqlite3_db_config_defensive(db, -1, &enabled)
@@ -102,9 +102,9 @@ extension Database {
 		}
 	}
 
-	/// Enables or disables the `writable_schema` flag for the database connection.
+	/// Whether the schema is writable for the database connection, as with the `writable_schema` pragma.
 	/// - SeeAlso: [PRAGMA writable_schema](https://sqlite.org/pragma.html#pragma_writable_schema).
-	public var writableSchema: Bool {
+	public var schemaIsWritable: Bool {
 		get {
 			var enabled: Int32 = 0
 			_ = csqlite_sqlite3_db_config_writable_schema(db, -1, &enabled)
@@ -115,10 +115,10 @@ extension Database {
 		}
 	}
 
-	/// Enables or disables the legacy `ALTER TABLE RENAME` behavior for the database connection.
+	/// Whether the database connection uses the legacy `ALTER TABLE RENAME` behavior.
 	/// - SeeAlso: [PRAGMA legacy_alter_table](https://sqlite.org/pragma.html#pragma_legacy_alter_table).
 	/// - SeeAlso: [ALTER TABLE RENAME](https://sqlite.org/lang_altertable.html#altertabrename).
-	public var legacyAlterTableBehavior: Bool {
+	public var usesLegacyAlterTable: Bool {
 		get {
 			var enabled: Int32 = 0
 			_ = csqlite_sqlite3_db_config_legacy_alter_table(db, -1, &enabled)
@@ -159,9 +159,9 @@ extension Database {
 		}
 	}
 
-	/// Tells SQLite to assume that database schemas for the database connection are untainted by malicious content.
+	/// Whether SQLite assumes that database schemas for the database connection are untainted by malicious content.
 	/// - SeeAlso: [PRAGMA trusted_schema](https://sqlite.org/pragma.html#pragma_trusted_schema).
-	public var trustedSchema: Bool {
+	public var schemaIsTrusted: Bool {
 		get {
 			var enabled: Int32 = 0
 			_ = csqlite_sqlite3_db_config_trusted_schema(db, -1, &enabled)
@@ -172,10 +172,9 @@ extension Database {
 		}
 	}
 
-
 #if ENABLE_STMT_SCANSTATUS
-	/// Enables or disables collection of `sqlite3_stmt_scanstatus_v2()` statistics for the database connection.
-	public var statementScanStatus: Bool {
+	/// Whether `sqlite3_stmt_scanstatus_v2()` statistics are collected for the database connection.
+	public var statementScanStatusIsEnabled: Bool {
 		get {
 			var enabled: Int32 = 0
 			_ = csqlite_sqlite3_db_config_stmt_scanstatus(db, -1, &enabled)
@@ -187,11 +186,11 @@ extension Database {
 	}
 #endif
 
-	/// Changes the default order in which tables and indexes are scanned for the database connection.
+	/// Whether the database connection reverses the default order in which tables and indexes are scanned.
 	///
 	/// If `true` scans start at the end and work toward the beginning rather than starting at the beginning and working toward the end.
 	/// - SeeAlso: [PRAGMA reverse_unordered_selects](https://sqlite.org/pragma.html#pragma_reverse_unordered_selects)
-	public var reverseScanOrder: Bool {
+	public var reversesScanOrder: Bool {
 		get {
 			var enabled: Int32 = 0
 			_ = csqlite_sqlite3_db_config_reverse_scanorder(db, -1, &enabled)

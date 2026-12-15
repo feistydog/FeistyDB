@@ -88,14 +88,20 @@ extension Database {
 	/// The hook is called after the commit completes and may use the database, for example
 	/// to run a checkpoint.
 	///
+	/// If the hook throws, the statement that committed the transaction reports an error, although the
+	/// commit has already taken place. SQLite reports a generic error from the step that committed;
+	/// the hook's result code is reported when the statement is next reset. That code is the code of a
+	/// thrown ``SQLiteError``, or `SQLITE_ERROR` for other errors and for an ``SQLiteError`` whose code
+	/// is not an error, such as `SQLITE_OK`, `SQLITE_ROW`, or `SQLITE_DONE`.
+	///
 	/// - Parameter database: The database connection that committed the transaction.
 	/// - Parameter schema: The name of the database that was written to, such as `main`.
 	/// - Parameter pageCount: The number of pages in the write-ahead log file.
 	///
-	/// - Returns: Normally `SQLITE_OK`.
+	/// - Throws: Any error, which causes the committing statement to report an error.
 	///
 	/// - SeeAlso: [Write-Ahead Log Commit Hook](https://www.sqlite.org/c3ref/wal_hook.html).
-	public typealias WALCommitHook = (_ database: Database, _ schema: String, _ pageCount: Int) -> Int32
+	public typealias WALCommitHook = (_ database: Database, _ schema: String, _ pageCount: Int) throws -> Void
 
 	/// Sets the hook called when a database transaction is committed in write-ahead log mode.
 	///
@@ -104,9 +110,8 @@ extension Database {
 	/// ```swift
 	/// db.setWALCommitHook { database, schema, pageCount in
 	/// 	if pageCount >= 1_000 {
-	/// 		try? database.walCheckpoint(schema: schema)
+	/// 		try database.walCheckpoint(schema: schema)
 	/// 	}
-	/// 	return SQLITE_OK
 	/// }
 	/// ```
 	///
@@ -130,7 +135,20 @@ extension Database {
 				return SQLITE_OK
 			}
 			let schema = String(cString: db_name.unsafelyUnwrapped)
-			return walCommitHook.block(database, schema, Int(pageCount))
+			do {
+				try walCommitHook.block(database, schema, Int(pageCount))
+				return SQLITE_OK
+			} catch let error as SQLiteError {
+				// An error code is required; a result code that isn't an error would hide the failure
+				switch error.code {
+				case .ok, .row, .done:
+					return SQLITE_ERROR
+				default:
+					return error.code.code
+				}
+			} catch {
+				return SQLITE_ERROR
+			}
 		}, Unmanaged.passUnretained(self).toOpaque())
 	}
 
@@ -251,14 +269,14 @@ extension Database {
 
 	/// Sets a busy handler that sleeps when an attempt is made to access a locked database table.
 	///
-	/// - Parameter ms: The minimum time in milliseconds to sleep.
+	/// - Parameter milliseconds: The minimum time in milliseconds to sleep. A value of zero or less removes the busy handler.
 	///
 	/// - Throws: An error if the busy timeout could not be set.
 	///
 	/// - SeeAlso: [Set A Busy Timeout](https://www.sqlite.org/c3ref/busy_timeout.html).
-	public func setBusyTimeout(_ ms: Int) throws {
+	public func setBusyTimeout(milliseconds: Int) throws {
 		// Values beyond Int32.max ms (about 24.8 days) mean "as long as possible"
-		guard sqlite3_busy_timeout(db, Int32(clamping: ms)) == SQLITE_OK else {
+		guard sqlite3_busy_timeout(db, Int32(clamping: milliseconds)) == SQLITE_OK else {
 			throw DatabaseError("Error setting busy timeout")
 		}
 		// sqlite3_busy_timeout() replaces any custom busy handler
@@ -299,8 +317,8 @@ extension Database {
 		/// The name of the table being changed.
 		public let table: String
 
-		/// Returns the number of columns in the row that is being inserted, updated, or deleted.
-		public var count: Int {
+		/// The number of columns in the row that is being inserted, updated, or deleted.
+		public var columnCount: Int {
 			Int(sqlite3_preupdate_count(db))
 		}
 
@@ -314,9 +332,9 @@ extension Database {
 		/// - Note: Column indexes are 0-based. The leftmost column in a row has index 0.
 		///
 		/// - Requires: `index >= 0`.
-		/// - Requires: `index < self.count`.
+		/// - Requires: `index < self.columnCount`.
 		///
-		/// - Note: This is only valid for `.update` and `.delete` row change types.
+		/// - Note: This is only valid for ``Database/PreUpdateChange/ChangeType/update(_:_:)`` and ``Database/PreUpdateChange/ChangeType/delete(_:)`` row change types.
 		///
 		/// - Parameter index: The index of the desired column.
 		///
@@ -340,9 +358,9 @@ extension Database {
 		/// - Note: Column indexes are 0-based. The leftmost column in a row has index 0.
 		///
 		/// - Requires: `index >= 0`.
-		/// - Requires: `index < self.count`.
+		/// - Requires: `index < self.columnCount`.
 		///
-		/// - Note: This is only valid for `.update` and `.insert` row change types.
+		/// - Note: This is only valid for ``Database/PreUpdateChange/ChangeType/update(_:_:)`` and ``Database/PreUpdateChange/ChangeType/insert(_:)`` row change types.
 		///
 		/// - Parameter index: The index of the desired column.
 		///

@@ -5,16 +5,16 @@
 // Part of https://github.com/feistydog/FeistyDB
 //
 
+#if ENABLE_DATABASE_CONCURRENCY
+
 import Foundation
 import CSQLite
-
-#if ENABLE_DATABASE_CONCURRENCY
 
 /// An actor providing serialized, asynchronous access to a database.
 ///
 /// The database is isolated to the actor, so the compiler checks that it is only
 /// used by one task at a time. Database code may be written as extensions on
-/// `DatabaseActor`, which have synchronous access to `database`:
+/// ``DatabaseActor``, which have synchronous access to ``database``:
 ///
 /// ```swift
 /// extension DatabaseActor {
@@ -71,7 +71,7 @@ public actor DatabaseActor {
 
 	/// A block called with the actor's database.
 	///
-	/// - Parameter database: A `Database` used for database access within the block.
+	/// - Parameter database: A ``Database`` used for database access within the block.
 	public typealias DatabaseBlock<T> = @Sendable (_ database: Database) throws -> sending T
 
 	/// Performs an operation on the database.
@@ -87,8 +87,8 @@ public actor DatabaseActor {
 
 	/// A series of database actions grouped into a transaction.
 	///
-	/// - Parameter database: A `Database` used for database access within the block.
-	/// - Parameter action: Set to `.rollback` to roll the transaction back; defaults to `.commit`.
+	/// - Parameter database: A ``Database`` used for database access within the block.
+	/// - Parameter action: Set to ``Database/TransactionAction/rollback`` to roll the transaction back; defaults to ``Database/TransactionAction/commit``.
 	///
 	/// - Returns: The value to return from the transaction.
 	public typealias TransactionBlock<T> = @Sendable (_ database: Database, _ action: inout Database.TransactionAction) throws -> sending T
@@ -102,7 +102,7 @@ public actor DatabaseActor {
 	///
 	/// - Returns: The value returned by `block`.
 	///
-	/// - Important: The transaction commits unless `action` is set to `.rollback` or `block` throws an error.
+	/// - Important: The transaction commits unless `action` is set to ``Database/TransactionAction/rollback`` or `block` throws an error.
 	///   If `block` throws an error the transaction is rolled back and the error is re-thrown.
 	/// - Note: If an error occurs committing the transaction a rollback is attempted and the error is re-thrown.
 	public func transaction<T>(type: Database.TransactionType = .deferred, _ block: TransactionBlock<T>) throws -> sending T {
@@ -111,7 +111,7 @@ public actor DatabaseActor {
 
 	/// A series of database reads grouped into a read transaction.
 	///
-	/// - Parameter database: A `Database` used for database access within the block.
+	/// - Parameter database: A ``Database`` used for database access within the block.
 	///
 	/// - Returns: The value to return from the transaction.
 	public typealias ReadTransactionBlock<T> = @Sendable (_ database: Database) throws -> sending T
@@ -131,8 +131,8 @@ public actor DatabaseActor {
 
 	/// A series of database actions grouped into a savepoint.
 	///
-	/// - Parameter database: A `Database` used for database access within the block.
-	/// - Parameter action: Set to `.rollback` to roll the savepoint back; defaults to `.release`.
+	/// - Parameter database: A ``Database`` used for database access within the block.
+	/// - Parameter action: Set to ``Database/SavepointAction/rollback`` to roll the savepoint back; defaults to ``Database/SavepointAction/release``.
 	///
 	/// - Returns: The value to return from the savepoint.
 	public typealias SavepointBlock<T> = @Sendable (_ database: Database, _ action: inout Database.SavepointAction) throws -> sending T
@@ -145,7 +145,7 @@ public actor DatabaseActor {
 	///
 	/// - Returns: The value returned by `block`.
 	///
-	/// - Important: The savepoint releases unless `action` is set to `.rollback` or `block` throws an error.
+	/// - Important: The savepoint releases unless `action` is set to ``Database/SavepointAction/rollback`` or `block` throws an error.
 	///   If `block` throws an error the savepoint's changes are rolled back and the error is re-thrown.
 	/// - Note: If an error occurs releasing the savepoint a rollback is attempted and the error is re-thrown.
 	public func savepoint<T>(_ block: SavepointBlock<T>) throws -> sending T {

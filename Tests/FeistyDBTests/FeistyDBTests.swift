@@ -46,6 +46,14 @@ class FeistyDBTests: XCTestCase {
 		XCTAssertFalse(SQLite.isKeyword("BEGINNING"))
 	}
 
+	func testSQLiteCompileOptions() {
+		// SQLite always reports its threading mode
+		XCTAssertTrue(SQLite.isCompileOptionUsed("THREADSAFE"))
+		XCTAssertTrue(SQLite.isCompileOptionUsed("SQLITE_THREADSAFE"))
+		XCTAssertFalse(SQLite.isCompileOptionUsed("NOT_A_COMPILE_OPTION"))
+		XCTAssertTrue(SQLite.compileOptions.contains { $0.hasPrefix("THREADSAFE=") })
+	}
+
 	func testDatabaseValueLiterals() {
 		var v: DatabaseValue
 		v = nil
@@ -190,6 +198,25 @@ class FeistyDBTests: XCTestCase {
 		XCTAssertEqual(read, [5, 6])
 	}
 
+	func testSavepointNamesAreQuoted() throws {
+		let db = try Database()
+		try db.execute(sql: "create table t1(a);")
+
+		for name in ["plain", "it's", "say \"hi\"", "x'; DROP TABLE t1; --", "y\"; DROP TABLE t1; --"] {
+			try db.begin(savepoint: name)
+			try db.execute(sql: "insert into t1(a) values (1);")
+			try db.rollback(toSavepoint: name)
+			try db.release(savepoint: name)
+		}
+
+		// The names were not interpreted as SQL and every insert was rolled back
+		let count: Int = try db.prepare(sql: "select count(*) from t1;").scalar()
+		XCTAssertEqual(count, 0)
+		XCTAssertTrue(db.isInAutocommitMode)
+
+		XCTAssertThrowsError(try db.begin(savepoint: "a\0b"))
+	}
+
 	func testDatabase() {
 		let db = try! Database()
 
@@ -270,7 +297,7 @@ class FeistyDBTests: XCTestCase {
 		XCTAssertThrowsError(try db.addFunction("f", arity: Int.max) { _ in .null })
 
 		// A very long busy timeout is clamped
-		XCTAssertNoThrow(try db.setBusyTimeout(Int.max))
+		XCTAssertNoThrow(try db.setBusyTimeout(milliseconds: Int.max))
 
 		// Non-positive counts produce empty randomness
 		XCTAssertEqual(try SQLite.randomness(-1), Data())
@@ -330,6 +357,40 @@ class FeistyDBTests: XCTestCase {
 		try statement.reset()
 		try statement.bind(value: UInt.max, toParameter: 1)
 		XCTAssertEqual(try statement.scalar() as UInt, UInt.max)
+	}
+
+	func testConfiguration() throws {
+		let db = try Database()
+
+		let flags: [ReferenceWritableKeyPath<Database, Bool>] = [
+			\.enforcesForeignKeyConstraints,
+			\.triggersAreEnabled,
+			\.viewsAreEnabled,
+			\.extensionLoadingIsEnabled,
+			\.checkpointOnCloseIsDisabled,
+			\.guaranteesQueryPlannerStability,
+			\.isDefensive,
+			\.schemaIsWritable,
+			\.usesLegacyAlterTable,
+			\.doubleQuotedStringsInDMLAreEnabled,
+			\.doubleQuotedStringsInDDLAreEnabled,
+			\.schemaIsTrusted,
+			\.reversesScanOrder,
+		]
+		for flag in flags {
+			let original = db[keyPath: flag]
+			db[keyPath: flag] = !original
+			XCTAssertEqual(db[keyPath: flag], !original, "\(flag)")
+			db[keyPath: flag] = original
+			XCTAssertEqual(db[keyPath: flag], original, "\(flag)")
+		}
+
+#if ENABLE_STMT_SCANSTATUS
+		db.statementScanStatusIsEnabled = false
+		XCTAssertFalse(db.statementScanStatusIsEnabled)
+		db.statementScanStatusIsEnabled = true
+		XCTAssertTrue(db.statementScanStatusIsEnabled)
+#endif
 	}
 
 	func testLimits() throws {
@@ -536,7 +597,7 @@ class FeistyDBTests: XCTestCase {
 			var updates = 0
 			db.setCommitHook { commits += 1; return true }
 			db.setUpdateHook { _, _, _, _ in updates += 1 }
-			try db.setBusyTimeout(10)
+			try db.setBusyTimeout(milliseconds: 10)
 			XCTAssertNotNil(replaced)   // still held by the rollback hook
 			db.removeRollbackHook()
 			XCTAssertNil(replaced)
@@ -576,8 +637,8 @@ class FeistyDBTests: XCTestCase {
 		db.setWALCommitHook { db, schema, pageCount in
 			commits.append((schema, pageCount))
 			// Checkpointing from inside the hook is permitted
-			checkpointed = (try? db.walCheckpoint(schema: schema)) != nil
-			return SQLITE_OK
+			try db.walCheckpoint(schema: schema)
+			checkpointed = true
 		}
 
 		try db.execute(sql: "insert into t1(a) values (1);")
@@ -594,7 +655,6 @@ class FeistyDBTests: XCTestCase {
 		var replacementCalled = false
 		db.setWALCommitHook { _, _, _ in
 			replacementCalled = true
-			return SQLITE_OK
 		}
 		try db.execute(sql: "insert into t1(a) values (2);")
 		XCTAssertTrue(replacementCalled)
@@ -612,7 +672,6 @@ class FeistyDBTests: XCTestCase {
 		replacementCalled = false
 		db.setWALCommitHook { _, _, _ in
 			replacementCalled = true
-			return SQLITE_OK
 		}
 		try db.setWALAutocheckpoint(1000)
 		autocheckpoint = try db.prepare(sql: "pragma wal_autocheckpoint;").scalar()
@@ -621,10 +680,59 @@ class FeistyDBTests: XCTestCase {
 		XCTAssertFalse(replacementCalled)
 
 		// Setting the pragma replaces the hook; removing it afterward must not crash
-		db.setWALCommitHook { _, _, _ in SQLITE_OK }
+		db.setWALCommitHook { _, _, _ in }
 		autocheckpoint = try db.prepare(sql: "pragma wal_autocheckpoint=200;").scalar()
 		XCTAssertEqual(autocheckpoint, 200)
 		db.removeWALCommitHook()
+	}
+
+	func testWALCommitHookErrors() throws {
+		let url = temporaryFileURL()
+		addTeardownBlock {
+			try? FileManager.default.removeItem(atPath: url.path + "-wal")
+			try? FileManager.default.removeItem(atPath: url.path + "-shm")
+		}
+
+		let db = try Database(url: url)
+		let _: String = try db.prepare(sql: "pragma journal_mode=wal;").scalar()
+		try db.execute(sql: "create table t1(a);")
+
+		// A thrown SQLiteError's result code is reported when the statement is reset
+		db.setWALCommitHook { _, _, _ in
+			throw SQLiteError("Hook failed", code: SQLITE_FULL)
+		}
+		let statement = try db.prepare(sql: "insert into t1(a) values (1);")
+		XCTAssertThrowsError(try statement.execute())
+		XCTAssertThrowsError(try statement.reset()) { error in
+			guard case .full = (error as? SQLiteError)?.code else {
+				return XCTFail("Unexpected error \(error)")
+			}
+		}
+
+		// Other errors are reported as SQLITE_ERROR
+		struct HookError: Error {}
+		db.setWALCommitHook { _, _, _ in
+			throw HookError()
+		}
+		XCTAssertThrowsError(try db.execute(sql: "insert into t1(a) values (2);"))
+
+		// An SQLiteError whose code isn't an error is reported as SQLITE_ERROR
+		db.setWALCommitHook { _, _, _ in
+			throw SQLiteError("Not an error", code: SQLITE_DONE)
+		}
+		let done = try db.prepare(sql: "insert into t1(a) values (3);")
+		XCTAssertThrowsError(try done.execute())
+		XCTAssertThrowsError(try done.reset()) { error in
+			guard case .error = (error as? SQLiteError)?.code else {
+				return XCTFail("Unexpected error \(error)")
+			}
+		}
+
+		// The commits took place
+		db.removeWALCommitHook()
+		let count: Int = try db.prepare(sql: "select count(*) from t1;").scalar()
+		XCTAssertEqual(count, 3)
+		XCTAssertTrue(db.isInAutocommitMode)
 	}
 
 	func testWALCommitHookDoesNotRetainDatabase() throws {
@@ -641,8 +749,7 @@ class FeistyDBTests: XCTestCase {
 			let _: String = try db.prepare(sql: "pragma journal_mode=wal;").scalar()
 			db.setWALCommitHook { db, schema, _ in
 				commits += 1
-				_ = try? db.walCheckpoint(schema: schema)
-				return SQLITE_OK
+				try db.walCheckpoint(schema: schema)
 			}
 			try db.execute(sql: "create table t1(a);")
 			weakDatabase = db
@@ -1834,6 +1941,8 @@ class FeistyDBTests: XCTestCase {
 				XCTFail("pre-update hook incorrect changeType")
 				return
 			}
+
+			XCTAssertEqual(change.columnCount, 2)
 
 			let value = try! change.newValue(at: 0)
 			guard case .text(let s) = value, s == "skeleton" else {

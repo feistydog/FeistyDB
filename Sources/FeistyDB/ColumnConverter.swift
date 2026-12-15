@@ -10,7 +10,7 @@ import CSQLite
 
 /// A conversion from a non-null column in a result row to a value of type `T`.
 ///
-/// `ColumnConvertible` gives each type exactly one representation. A `ColumnConverter`
+/// ``ColumnConvertible`` gives each type exactly one representation. A ``ColumnConverter``
 /// lets the call site choose the representation instead:
 ///
 /// ```swift
@@ -18,7 +18,7 @@ import CSQLite
 /// let tag: UUID? = try row.value(named: "tag", using: .uuidString)
 /// ```
 ///
-/// Most converters are built from a type that is already `ColumnConvertible`:
+/// Most converters are built from a type that is already ``ColumnConvertible``:
 ///
 /// ```swift
 /// extension ColumnConverter where T == Money {
@@ -33,7 +33,7 @@ public struct ColumnConverter<T>: Sendable {
 
 	/// Creates a converter operating directly on the prepared statement.
 	///
-	/// This is the fastest form and mirrors `ColumnConvertible.init(_:column:)`.
+	/// This is the fastest form and mirrors ``ColumnConvertible/init(_:column:)``.
 	public init(raw convert: @escaping @Sendable (_ stmt: SQLitePreparedStatement, _ idx: Int32) throws -> T) {
 		self.convert = convert
 	}
@@ -45,7 +45,7 @@ public struct ColumnConverter<T>: Sendable {
 
 	/// Creates a converter from the column's ``DatabaseValue``.
 	///
-	/// Useful when the stored type varies; costs materializing a `DatabaseValue`.
+	/// Useful when the stored type varies; costs materializing a ``DatabaseValue``.
 	public init(databaseValue transform: @escaping @Sendable (_ value: DatabaseValue) throws -> T) {
 		self.convert = { stmt, idx in try transform(DatabaseValue(stmt, column: idx)) }
 	}
@@ -57,7 +57,7 @@ public struct ColumnConverter<T>: Sendable {
 }
 
 extension ColumnConverter where T: ColumnConvertible {
-	/// The type's own `ColumnConvertible` conversion.
+	/// The type's own ``ColumnConvertible`` conversion.
 	public static var `default`: Self {
 		Self(raw: { stmt, idx in try T(stmt, column: idx) })
 	}

@@ -9,7 +9,9 @@ import Foundation
 import CSQLite
 
 /// SQLite library information.
-public struct SQLite {
+///
+/// ``SQLite`` is a namespace and has no instances.
+public enum SQLite {
 	/// The version of SQLite in the format *X.Y.Z*, for example `3.25.3`.
 	///
 	/// - SeeAlso: [Run-Time Library Version Numbers](https://www.sqlite.org/c3ref/libversion.html).
@@ -39,7 +41,7 @@ public struct SQLite {
 		}
 	}
 
-	/// Deallocates any resources allocated by `initialize()`.
+	/// Deallocates any resources allocated by ``initialize()``.
 	///
 	/// All open database connections must be closed and all other SQLite resources must be deallocated prior to invoking this function.
 	///
@@ -150,10 +152,10 @@ public struct SQLite {
 	///
 	/// - Parameter option: The option to check.
 	///
-	/// - Returns: `True` if `option` was defined at compile time, `False` otherwise.
+	/// - Returns: `true` if `option` was defined at compile time, `false` otherwise.
 	///
 	/// - SeeAlso: [Run-Time Library Compilation Options Diagnostics](https://sqlite.org/c3ref/compileoption_get.html).
-	public static func compileOptionUsed(_ option: String) -> Bool {
+	public static func isCompileOptionUsed(_ option: String) -> Bool {
 		return sqlite3_compileoption_used(option) != 0
 	}
 }
