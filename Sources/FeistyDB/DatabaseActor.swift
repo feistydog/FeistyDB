@@ -5,10 +5,10 @@
 // Part of https://github.com/feistydog/FeistyDB
 //
 
+#if ENABLE_DATABASE_CONCURRENCY
+
 import Foundation
 import CSQLite
-
-#if ENABLE_DATABASE_CONCURRENCY
 
 /// An actor providing serialized, asynchronous access to a database.
 ///

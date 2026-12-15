@@ -5,11 +5,11 @@
 // Part of https://github.com/feistydog/FeistyDB
 //
 
+#if ENABLE_DATABASE_CONCURRENCY
+
 import Dispatch
 import Foundation
 import CSQLite
-
-#if ENABLE_DATABASE_CONCURRENCY
 
 /// A queue providing serialized execution of read operations on a database.
 ///
