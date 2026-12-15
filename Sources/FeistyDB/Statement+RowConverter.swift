@@ -12,7 +12,6 @@ extension Statement {
 	///
 	/// - Parameter converter: A ``RowConverter`` object to use for converting result rows to `type`.
 	/// - Parameter block: A closure applied to each resultant object.
-	/// - Parameter object: A resultant object.
 	///
 	/// - Throws: Any error thrown in `block` or an error if the statement did not successfully run to completion or object initialization fails.
 	public func results<T>(_ converter: RowConverter<T>, _ block: ((_ object: T) throws -> ())) throws {

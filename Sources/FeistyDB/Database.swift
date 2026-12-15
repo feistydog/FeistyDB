@@ -211,8 +211,7 @@ public final class Database {
 	///
 	/// **Use of this function should be avoided whenever possible.**
 	///
-	/// - Parameter block: The closure performing the database operation.
-	/// - Parameter db: The raw `sqlite3 *` database connection handle.
+	/// - Parameter block: The closure performing the database operation. It receives `db`, the raw `sqlite3 *` database connection handle.
 	///
 	/// - Throws: Any error thrown in `block`.
 	///
@@ -253,7 +252,6 @@ extension Database {
 	///
 	/// - Parameter sql: The SQL statement to execute.
 	/// - Parameter block: A closure applied to each result row.
-	/// - Parameter row: A result row of returned data.
 	///
 	/// - Throws: An error if `sql` could not be compiled or executed.
 	public func results(sql: String, _ block: ((_ row: Row) throws -> ())) throws {
@@ -265,8 +263,7 @@ extension Database {
 	/// Multiple SQL statements are separated with a semicolon (`;`).
 	///
 	/// - Parameter sql: The SQL statement or statements to execute.
-	/// - Parameter block: An optional closure applied to each result row.
-	/// - Parameter row: A dictionary of returned data keyed by column name.
+	/// - Parameter block: An optional closure applied to each result row. It receives `row`, a dictionary of returned data keyed by column name, with `nil` for null values.
 	///
 	/// - Throws: An error if `sql` could not be compiled or executed.
 	public func batch(sql: String, _ block: ((_ row: [String: String?]) -> Void)? = nil) throws {
@@ -375,7 +372,6 @@ extension Database {
 	///
 	/// - Parameter key: The key used to identify the statement.
 	/// - Parameter block: A closure performing the statement operation.
-	/// - Parameter statement: A ``Statement`` used for statement access within `block`.
 	///
 	/// - Throws: An error if no statement for the specified key was found or the statement is in use,
 	///   any error thrown by `block`, or an error if the statement could not be reset.
@@ -501,7 +497,6 @@ extension Database {
 	///
 	/// - Parameter sql: The SQL statement to execute.
 	/// - Parameter block: A closure performing the statement operation.
-	/// - Parameter statement: A ``Statement`` used for statement access within `block`.
 	///
 	/// - Throws: An error if `sql` could not be compiled or the statement is in use, any error
 	///   thrown by `block`, or an error if the statement could not be reset.
