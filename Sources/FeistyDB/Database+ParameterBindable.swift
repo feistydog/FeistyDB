@@ -38,7 +38,6 @@ extension Database {
 	/// - Parameter sql: The SQL statement to execute.
 	/// - Parameter values: A collection of values to bind to SQL parameters.
 	/// - Parameter block: A closure applied to each result row.
-	/// - Parameter row: A result row of returned data.
 	///
 	/// - Throws: Any error thrown in `block` or an error if `sql` could not be compiled, `values` could not be bound, or the statement could not be executed.
 	public func results<C: Collection>(sql: String, parameterValues values: C, _ block: ((_ row: Row) throws -> ())) throws where C.Element: ParameterBindable {
@@ -50,7 +49,6 @@ extension Database {
 	/// - Parameter sql: The SQL statement to execute.
 	/// - Parameter parameters: A collection of name and value pairs to bind to SQL parameters.
 	/// - Parameter block: A closure applied to each result row.
-	/// - Parameter row: A result row of returned data.
 	///
 	/// - Throws: Any error thrown in `block` or an error if `sql` could not be compiled, `parameters` could not be bound, or the statement could not be executed.
 	public func results<C: Collection, V: ParameterBindable>(sql: String, parameters: C, _ block: ((_ row: Row) throws -> ())) throws where C.Element == (key: String, value: V) {
@@ -88,7 +86,6 @@ extension Database {
 	/// - Parameter sql: The SQL statement to execute.
 	/// - Parameter values: A series of values to bind to SQL parameters.
 	/// - Parameter block: A closure applied to each result row.
-	/// - Parameter row: A result row of returned data.
 	///
 	/// - Throws: Any error thrown in `block` or an error if `sql` could not be compiled, `values` could not be bound, or the statement could not be executed.
 	public func results(sql: String, parameterValues values: [ParameterBindable?], _ block: ((_ row: Row) throws -> ())) throws {
@@ -100,7 +97,6 @@ extension Database {
 	/// - Parameter sql: The SQL statement to execute.
 	/// - Parameter parameters: A dictionary of names and values to bind to SQL parameters.
 	/// - Parameter block: A closure applied to each result row.
-	/// - Parameter row: A result row of returned data.
 	///
 	/// - Throws: Any error thrown in `block` or an error if `sql` could not be compiled, `parameters` could not be bound, or the statement could not be executed.
 	public func results(sql: String, parameters: [String: ParameterBindable?], _ block: ((_ row: Row) throws -> ())) throws {

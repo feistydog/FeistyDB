@@ -55,7 +55,6 @@ public struct RowConverter<T>: Sendable {
 	/// Creates a new row converter.
 	///
 	/// - Parameter convert: A closure converting `row` to `T`.
-	/// - Parameter row: A ``Row`` object.
 	public init(convert: @escaping @Sendable (_ row: Row) throws -> T) {
 		self.convert = convert
 	}

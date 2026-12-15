@@ -96,7 +96,6 @@ public final class DatabaseReadQueue: @unchecked Sendable {
 	/// Performs a synchronous read operation on the database.
 	///
 	/// - Parameter block: A closure performing the database operation.
-	/// - Parameter database: A ``Database`` used for database access within `block`.
 	///
 	/// - Throws: Any error thrown in `block`.
 	///
@@ -115,7 +114,6 @@ public final class DatabaseReadQueue: @unchecked Sendable {
 	/// - Parameter group: An optional `DispatchGroup` with which to associate `block`.
 	/// - Parameter qos: The quality of service for `block`.
 	/// - Parameter block: A closure performing the database operation.
-	/// - Parameter database: A ``Database`` used for database access within `block`.
 	/// - Parameter completion: A closure called with the result of the operation.
 	public func async<T>(group: DispatchGroup? = nil, qos: DispatchQoS = .default, _ block: @escaping DatabaseBlock<T>, completion: @escaping CompletionHandler<T>) {
 		queue.async(group: group, qos: qos) {
@@ -132,7 +130,6 @@ public final class DatabaseReadQueue: @unchecked Sendable {
 	/// Performs a synchronous read operation on the database.
 	///
 	/// - Parameter block: A closure performing the database operation.
-	/// - Parameter database: A ``Database`` used for database access within `block`.
 	///
 	/// - Throws: Any error thrown in `block`.
 	///

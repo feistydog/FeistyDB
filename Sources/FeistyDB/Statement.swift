@@ -219,7 +219,6 @@ public final class Statement {
 	/// Executes the statement and applies `block` to each result row.
 	///
 	/// - Parameter block: A closure applied to each result row.
-	/// - Parameter row: A result row of returned data.
 	///
 	/// - Throws: Any error thrown in `block` or an error if the statement did not successfully run to completion.
 	public func results(_ block: ((_ row: Row) throws -> ())) throws {
@@ -274,8 +273,7 @@ public final class Statement {
 	///
 	/// **Use of this function should be avoided whenever possible.**
 	///
-	/// - Parameter block: A closure performing the operation.
-	/// - Parameter stmt: The raw `sqlite3_stmt *` statement object.
+	/// - Parameter block: A closure performing the operation. It receives `stmt`, the raw `sqlite3_stmt *` statement object.
 	///
 	/// - Throws: Any error thrown in `block`.
 	///
@@ -290,7 +288,7 @@ extension Statement {
 	///
 	/// This steps the statement once and does not reset it first, so it returns the first row
 	/// only if the statement has not been stepped since it was prepared or reset. Statements
-	/// provided by ``Database.withCachedStatement(forKey:_:)`` are always reset.
+	/// provided by ``Database/withCachedStatement(forKey:_:)`` are always reset.
 	///
 	/// - Requires: The statement has not been stepped since it was prepared or reset.
 	///
