@@ -218,7 +218,7 @@ public struct Changeset: Sendable {
 	/// - Parameter block: A closure applied to each changeset operation.
 	///
 	/// - Throws: Any error thrown in `block` or an error if the iteratation did not successfully run to completion.
-	public func operations(options: ChangesetIterator.Options = [], _ block: ((_ operation: ChangesetOperation) throws -> ())) throws {
+	public func operations(options: ChangesetIterator.Options = [], _ block: (_ operation: ChangesetOperation) throws -> Void) throws {
 		let iterator = try ChangesetIterator(self, options: options)
 		var operation = try iterator.nextOperation()
 		while operation != nil {
