@@ -221,7 +221,7 @@ public final class Statement {
 	/// - Parameter block: A closure applied to each result row.
 	///
 	/// - Throws: Any error thrown in `block` or an error if the statement did not successfully run to completion.
-	public func results(_ block: ((_ row: Row) throws -> ())) throws {
+	public func results(_ block: (_ row: Row) throws -> Void) throws {
 		var result = sqlite3_step(stmt)
 		while result == SQLITE_ROW {
 			try block(Row(statement: self))

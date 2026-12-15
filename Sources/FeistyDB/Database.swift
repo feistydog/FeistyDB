@@ -254,7 +254,7 @@ extension Database {
 	/// - Parameter block: A closure applied to each result row.
 	///
 	/// - Throws: An error if `sql` could not be compiled or executed.
-	public func results(sql: String, _ block: ((_ row: Row) throws -> ())) throws {
+	public func results(sql: String, _ block: (_ row: Row) throws -> Void) throws {
 		try prepare(sql: sql).results(block)
 	}
 
