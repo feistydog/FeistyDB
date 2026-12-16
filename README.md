@@ -336,6 +336,12 @@ try db.addCollation("localized_compare", { (lhs, rhs) -> ComparisonResult in
 let s = try db.prepare(sql: "SELECT * FROM t1 ORDER BY a COLLATE localized_compare;")
 ```
 
+## Documentation
+
+The [latest documentation](https://swiftpackageindex.com/feistydog/FeistyDB/main/documentation/feistydb) is hosted by [Swift Package Index](https://swiftpackageindex.com/).
+
+All public classes, structs, and functions should be documented. If you notice a documentation shortcoming please [open a new issue](https://github.com/feistydog/FeistyDB/issues/new/choose).
+
 ## License
 
 FeistyDB is released under the [MIT License](LICENSE.txt).
