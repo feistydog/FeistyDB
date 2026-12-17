@@ -305,10 +305,10 @@ class FeistyDBTests: XCTestCase {
 		// A very long busy timeout is clamped
 		XCTAssertNoThrow(try db.setBusyTimeout(milliseconds: Int.max))
 
-		// Non-positive counts produce empty randomness
-		XCTAssertEqual(try SQLite.randomness(-1), Data())
-		XCTAssertEqual(try SQLite.randomness(0), Data())
-		XCTAssertEqual(try SQLite.randomness(16).count, 16)
+		// Non-positive counts return no bytes
+		XCTAssertEqual(try SQLite.randomBytes(count: -1), Data())
+		XCTAssertEqual(try SQLite.randomBytes(count: 0), Data())
+		XCTAssertEqual(try SQLite.randomBytes(count: 16).count, 16)
 	}
 
 	func testExplainChangesColumns() throws {
@@ -1439,7 +1439,7 @@ class FeistyDBTests: XCTestCase {
 		XCTAssertNoThrow(try SQLite.unregisterExtensions(.all))
 
 		try SQLite.shutdown()
-		XCTAssertEqual(try SQLite.randomness(8).count, 8)
+		XCTAssertEqual(try SQLite.randomBytes(count: 8).count, 8)
 
 		try SQLite.shutdown()
 		XCTAssertNoThrow(try SQLite.registerExtensions(.uuid))
