@@ -362,35 +362,20 @@ class FeistyDBTests: XCTestCase {
 	func testConfiguration() throws {
 		let db = try Database()
 
-		let flags: [ReferenceWritableKeyPath<Database, Bool>] = [
-			\.enforcesForeignKeyConstraints,
-			\.triggersAreEnabled,
-			\.viewsAreEnabled,
-			\.extensionLoadingIsEnabled,
-			\.checkpointOnCloseIsDisabled,
-			\.guaranteesQueryPlannerStability,
-			\.isDefensive,
-			\.schemaIsWritable,
-			\.usesLegacyAlterTable,
-			\.doubleQuotedStringsInDMLAreEnabled,
-			\.doubleQuotedStringsInDDLAreEnabled,
-			\.schemaIsTrusted,
-			\.reversesScanOrder,
-		]
-		for flag in flags {
-			let original = db[keyPath: flag]
-			db[keyPath: flag] = !original
-			XCTAssertEqual(db[keyPath: flag], !original, "\(flag)")
-			db[keyPath: flag] = original
-			XCTAssertEqual(db[keyPath: flag], original, "\(flag)")
+		for option in Database.ConfigurationOption.allCases {
+			let original = try db.isEnabled(option)
+			try db.setEnabled(!original, for: option)
+			XCTAssertEqual(try db.isEnabled(option), !original, "\(option)")
+			try db.setEnabled(original, for: option)
+			XCTAssertEqual(try db.isEnabled(option), original, "\(option)")
 		}
 
-#if ENABLE_STMT_SCANSTATUS
-		db.statementScanStatusIsEnabled = false
-		XCTAssertFalse(db.statementScanStatusIsEnabled)
-		db.statementScanStatusIsEnabled = true
-		XCTAssertTrue(db.statementScanStatusIsEnabled)
-#endif
+		// The option takes effect
+		try db.batch(sql: "create table parent(id integer primary key); create table child(parent_id references parent(id));")
+		try db.setEnabled(true, for: .foreignKeys)
+		XCTAssertThrowsError(try db.execute(sql: "insert into child(parent_id) values (1);"))
+		try db.setEnabled(false, for: .foreignKeys)
+		try db.execute(sql: "insert into child(parent_id) values (1);")
 	}
 
 	func testLimits() throws {
