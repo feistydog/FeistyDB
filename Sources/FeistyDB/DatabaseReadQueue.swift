@@ -27,6 +27,20 @@ import CSQLite
 ///
 /// The interface is similar to `DispatchQueue` and a dispatch queue is used
 /// internally for work item management.
+///
+/// - Important: Readers in WAL mode don't block a writer, with one exception: a reader
+///   that finds the WAL-index header in the middle of an update briefly takes the write
+///   lock to reread it. A transaction started on the write queue in that moment fails
+///   with `SQLITE_BUSY` unless the write queue's database has a busy timeout or busy handler.
+///   When using read queues, set a busy timeout on the write queue's database:
+///
+///   ```swift
+///   try writeQueue.sync { db in
+///       try db.setBusyTimeout(milliseconds: 1000)
+///   }
+///   ```
+///
+/// - SeeAlso: [Other cases in which queries in WAL mode return SQLITE_BUSY](https://www.sqlite.org/wal.html#sometimes_queries_return_sqlite_busy_in_wal_mode).
 public final class DatabaseReadQueue: @unchecked Sendable {
 	/// The underlying database.
 	let database: Database
