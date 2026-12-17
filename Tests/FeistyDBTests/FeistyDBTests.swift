@@ -671,6 +671,16 @@ class FeistyDBTests: XCTestCase {
 		db.removeWALCommitHook()
 	}
 
+	func testInMemoryAndTemporaryDatabases() throws {
+		for db in [try Database(), try Database.temporary()] {
+			try db.execute(sql: "create table t1(a);")
+			try db.execute(sql: "insert into t1(a) values (1);")
+			XCTAssertEqual(try db.prepare(sql: "select count(*) from t1;").scalar() as Int, 1)
+			// Neither database has a file of its own
+			XCTAssertThrowsError(try db.url(forSchema: "main"))
+		}
+	}
+
 	func testBusyHandler() throws {
 		let url = temporaryFileURL()
 		let writer = try Database(url: url)
