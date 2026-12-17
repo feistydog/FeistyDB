@@ -347,14 +347,14 @@ public struct ChangesetOperation {
 		return DatabaseValue(value.unsafelyUnwrapped)
 	}
 
-	/// Returns the primary key definition of a table.
+	/// Returns which columns of the table are part of its primary key.
 	///
-	/// - Returns: An array corresponding to the table columns where `true` indicates if that column is part of the table's primary key.
+	/// - Returns: An array with an element for each column of the table, `true` if that column is part of the table's primary key.
 	///
 	/// - Throws: An error if the changeset operation is invalid.
 	///
 	/// - SeeAlso: [Obtain The Primary Key Definition Of A Table](https://www.sqlite.org/session/sqlite3changeset_pk.html).
-	public func primaryKey() throws -> [Bool] {
+	public func primaryKeyColumns() throws -> [Bool] {
 		var pk: UnsafeMutablePointer<UInt8>? = nil
 		var cols: Int32 = 0
 		let rc = sqlite3changeset_pk(iterator, &pk, &cols)

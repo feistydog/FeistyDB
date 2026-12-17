@@ -61,7 +61,7 @@ extension Database {
 	///   so calling this method replaces any hook set with ``setWALCommitHook(_:)``.
 	///
 	/// - SeeAlso: [Configure an auto-checkpoint](https://www.sqlite.org/c3ref/wal_autocheckpoint.html).
-	public func setWALAutocheckpoint(_ pageCount: Int) throws {
+	public func setWALAutocheckpoint(pageCount: Int) throws {
 		guard sqlite3_wal_autocheckpoint(db, Int32(clamping: pageCount)) == SQLITE_OK else {
 			throw SQLiteError("Error configuring WAL autocheckpoint", takingDescriptionFromDatabase: db)
 		}

@@ -120,7 +120,7 @@ extension Database {
 	///
 	/// - Parameter block: A closure called when a transaction is committed.
 	///
-	/// - Important: Calling ``setWALAutocheckpoint(_:)`` or setting `PRAGMA wal_autocheckpoint`
+	/// - Important: Calling ``setWALAutocheckpoint(pageCount:)`` or setting `PRAGMA wal_autocheckpoint`
 	///   replaces this hook.
 	///
 	/// - SeeAlso: [Configure an auto-checkpoint](https://www.sqlite.org/c3ref/wal_autocheckpoint.html).
@@ -155,7 +155,7 @@ extension Database {
 	/// Removes the write-ahead log commit hook.
 	///
 	/// - Important: Automatic checkpoints remain disabled after the hook is removed. Call
-	///   ``setWALAutocheckpoint(_:)`` to enable them again.
+	///   ``setWALAutocheckpoint(pageCount:)`` to enable them again.
 	public func removeWALCommitHook() {
 		_ = sqlite3_wal_hook(db, nil, nil)
 		walCommitHook = nil
