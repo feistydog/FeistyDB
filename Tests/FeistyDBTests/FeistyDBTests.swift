@@ -2140,6 +2140,18 @@ class FeistyDBTests: XCTestCase {
 	}
 #endif
 
+	func testSQL() throws {
+		let db = try Database()
+		let statement = try db.prepare(sql: "select ?, :b;")
+		XCTAssertEqual(statement.sql, "select ?, :b;")
+
+		try statement.bind(value: 1, toParameter: 1)
+		try statement.bind(value: "x", toParameter: ":b")
+		// The original SQL text is unaffected by bound parameters
+		XCTAssertEqual(statement.sql, "select ?, :b;")
+		XCTAssertEqual(statement.expandedSQL, "select 1, 'x';")
+	}
+
 #if ENABLE_NORMALIZE
 	func testNormalizedSQL() throws {
 		let db = try Database()

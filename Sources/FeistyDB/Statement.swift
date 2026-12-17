@@ -118,9 +118,9 @@ public final class Statement {
 	}
 
 	/// The original SQL text of the statement.
-	public private(set) lazy var sql: String = {
+	public var sql: String {
 		String(cString: sqlite3_sql(stmt))
-	}()
+	}
 
 #if ENABLE_NORMALIZE
 	/// The normalized SQL text of the statement.
