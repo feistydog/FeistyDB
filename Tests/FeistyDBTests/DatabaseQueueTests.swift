@@ -246,6 +246,9 @@ final class DatabaseQueueTests: XCTestCase {
 			let mode: String = try db.prepare(sql: "pragma journal_mode=wal;").scalar()
 			XCTAssertEqual(mode, "wal")
 			try db.execute(sql: "create table t1(a);")
+			// A reader that sees the WAL-index header mid-update briefly takes
+			// the write lock to reread it, so the writer can see SQLITE_BUSY
+			try db.setBusyTimeout(milliseconds: 1000)
 		}
 
 		let readQueues = try (0 ..< 4).map { i in
