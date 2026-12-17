@@ -19,11 +19,11 @@ extension Statement {
 	/// - Requires: `index <= parameterCount`.
 	/// - Requires: `length >= 0`.
 	///
-	/// - Parameter index: The index of the SQL parameter to bind.
 	/// - Parameter length: The desired length of the BLOB in bytes.
+	/// - Parameter index: The index of the SQL parameter to bind.
 	///
 	/// - Throws: An error if the BLOB could not be bound.
-	public func bindZeroBLOB(toParameter index: Int, length: Int) throws {
+	public func bindZeroBLOB(length: Int, toParameter index: Int) throws {
 		guard length >= 0 else {
 			throw DatabaseError("Invalid zeroblob length \(length)")
 		}
@@ -42,11 +42,11 @@ extension Statement {
 	///
 	/// - Requires: `length >= 0`.
 	///
-	/// - Parameter name: The name of the SQL parameter to bind.
 	/// - Parameter length: The desired length of the BLOB in bytes.
+	/// - Parameter name: The name of the SQL parameter to bind.
 	///
 	/// - Throws: An error if the SQL parameter `name` does not exist or the BLOB could not be bound.
-	public func bindZeroBLOB(toParameter name: String, length: Int) throws {
+	public func bindZeroBLOB(length: Int, toParameter name: String) throws {
 		guard length >= 0 else {
 			throw DatabaseError("Invalid zeroblob length \(length)")
 		}

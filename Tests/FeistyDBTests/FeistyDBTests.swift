@@ -190,6 +190,12 @@ class FeistyDBTests: XCTestCase {
 		// A read-only BLOB can't be written
 		XCTAssertThrowsError(try bytes.withUnsafeBytes { try blob.write($0.baseAddress!, length: 4, at: 0) })
 
+		// Bind a zero-filled BLOB
+		let insert = try db.prepare(sql: "insert into t(b) values (?);")
+		try insert.bindZeroBLOB(length: 3, toParameter: 1)
+		try insert.execute()
+		XCTAssertEqual(try db.prepare(sql: "select b from t where rowid = ?;").bind(parameterValues: [db.lastInsertRowid]).scalar() as Data, Data(count: 3))
+
 		// Move the BLOB to another row
 		try db.execute(sql: "insert into t(b) values (x'0506');")
 		try blob.reopen(row: db.lastInsertRowid)
@@ -658,7 +664,7 @@ class FeistyDBTests: XCTestCase {
 		db.setWALCommitHook { _, _, _ in
 			replacementCalled = true
 		}
-		try db.setWALAutocheckpoint(1000)
+		try db.setWALAutocheckpoint(pageCount: 1000)
 		autocheckpoint = try db.prepare(sql: "pragma wal_autocheckpoint;").scalar()
 		XCTAssertEqual(autocheckpoint, 1000)
 		try db.execute(sql: "insert into t1(a) values (4);")
@@ -2094,6 +2100,7 @@ class FeistyDBTests: XCTestCase {
 		var operations = [(table: String, changeType: Database.RowChangeType, isIndirect: Bool)]()
 		try changeset.operations { operation in
 			operations.append((operation.table, operation.changeType, operation.isIndirect))
+			XCTAssertEqual(try operation.primaryKeyColumns(), [true, false])
 		}
 		XCTAssertEqual(operations.map(\.table).sorted(), ["birds", "fish"])
 		XCTAssertTrue(operations.allSatisfy { $0.changeType == .insert && !$0.isIndirect })
