@@ -11,10 +11,7 @@ import CSQLite
 extension Database {
 	/// Database connection configuration options that may be enabled or disabled.
 	///
-	/// Each option corresponds to an `SQLITE_DBCONFIG_` option of the same name. Options that take
-	/// values other than enabled or disabled, such as `SQLITE_DBCONFIG_LOOKASIDE` and
-	/// `SQLITE_DBCONFIG_MAINDBNAME`, aren't included, nor is `SQLITE_DBCONFIG_RESET_DATABASE`, which
-	/// is a step in resetting a database rather than a setting.
+	/// Each option corresponds to an `SQLITE_DBCONFIG_` option of the same name.
 	///
 	/// - SeeAlso: [Database Connection Configuration Options](https://sqlite.org/c3ref/c_dbconfig_defensive.html).
 	public enum ConfigurationOption: CaseIterable, Sendable {
