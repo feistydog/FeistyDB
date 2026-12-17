@@ -573,7 +573,7 @@ class FeistyDBTests: XCTestCase {
 				db.setCommitHook { _ = token; return true }
 				db.setRollbackHook { _ = token }
 				db.setUpdateHook { _, _, _, _ in _ = token }
-				try db.setBusyHandler { _ in _ = token; return false }
+				try db.setBusyHandler { _ in _ = token; return .fail }
 			}
 			XCTAssertNotNil(replaced)
 
@@ -597,7 +597,7 @@ class FeistyDBTests: XCTestCase {
 				let token = Token()
 				installed = token
 				db.setRollbackHook { _ = token }
-				try db.setBusyHandler { _ in _ = token; return false }
+				try db.setBusyHandler { _ in _ = token; return .fail }
 			}
 		}
 		XCTAssertNil(installed)
@@ -669,6 +669,34 @@ class FeistyDBTests: XCTestCase {
 		autocheckpoint = try db.prepare(sql: "pragma wal_autocheckpoint=200;").scalar()
 		XCTAssertEqual(autocheckpoint, 200)
 		db.removeWALCommitHook()
+	}
+
+	func testBusyHandler() throws {
+		let url = temporaryFileURL()
+		let writer = try Database(url: url)
+		try writer.execute(sql: "create table t1(a);")
+		let other = try Database(url: url)
+
+		var attempts = [Int]()
+		try other.setBusyHandler { attempt in
+			attempts.append(attempt)
+			return attempt < 2 ? .retry : .fail
+		}
+
+		// Hold a write lock so the other connection is busy
+		try writer.begin(type: .immediate)
+		XCTAssertThrowsError(try other.execute(sql: "insert into t1(a) values (1);")) { error in
+			guard case .busy = (error as? SQLiteError)?.code else {
+				return XCTFail("Unexpected error \(error)")
+			}
+		}
+		try writer.rollback()
+
+		// The handler retried twice, then failed on its third call
+		XCTAssertEqual(attempts, [0, 1, 2])
+
+		try other.removeBusyHandler()
+		try other.execute(sql: "insert into t1(a) values (1);")
 	}
 
 	func testWALCommitHookErrors() throws {
