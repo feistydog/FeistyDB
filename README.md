@@ -42,7 +42,7 @@ Features may be enabled or disabled using package traits.
 
 | Package Trait | Default | Enables | SQLite Option |
 | --- | :---: | --- | --- |
-| ENABLE_DATABASE_CONCURRENCY | Y | `DatabaseActor`, `DatabaseQueue` and `DatabaseReadQueue` where Dispatch is available | [SQLITE_THREADSAFE=2](https://sqlite.org/threadsafe.html) |
+| ENABLE_DATABASE_CONCURRENCY | Y | `DatabaseActor`; `DatabaseQueue` and `DatabaseReadQueue` on platforms where Dispatch is available | [SQLITE_THREADSAFE=2](https://sqlite.org/threadsafe.html) |
 | ENABLE_COLUMN_METADATA | | `Statement.databaseName(ofColumn:)`, `tableName(ofColumn:)`, and `originName(ofColumn:)` | [SQLITE_ENABLE_COLUMN_METADATA](https://sqlite.org/compile.html#enable_column_metadata) |
 | ENABLE_NORMALIZE | | `Statement.normalizedSQL` | [SQLITE_ENABLE_NORMALIZE](https://sqlite.org/compile.html#enable_normalize) |
 | ENABLE_PREUPDATE_HOOK | | `Database.setPreUpdateHook(_:)` and `PreUpdateChange` | [SQLITE_ENABLE_PREUPDATE_HOOK](https://sqlite.org/c3ref/preupdate_blobwrite.html) |
