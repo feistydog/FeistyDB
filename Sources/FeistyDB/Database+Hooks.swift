@@ -120,7 +120,7 @@ extension Database {
 	///
 	/// - Parameter block: A closure called when a transaction is committed.
 	///
-	/// - Important: Calling ``setWALAutocheckpoint(_:)`` or setting `PRAGMA wal_autocheckpoint`
+	/// - Important: Calling ``setWALAutocheckpoint(pageCount:)`` or setting `PRAGMA wal_autocheckpoint`
 	///   replaces this hook.
 	///
 	/// - SeeAlso: [Configure an auto-checkpoint](https://www.sqlite.org/c3ref/wal_autocheckpoint.html).
@@ -155,7 +155,7 @@ extension Database {
 	/// Removes the write-ahead log commit hook.
 	///
 	/// - Important: Automatic checkpoints remain disabled after the hook is removed. Call
-	///   ``setWALAutocheckpoint(_:)`` to enable them again.
+	///   ``setWALAutocheckpoint(pageCount:)`` to enable them again.
 	public func removeWALCommitHook() {
 		_ = sqlite3_wal_hook(db, nil, nil)
 		walCommitHook = nil
@@ -229,14 +229,29 @@ extension Database.RowChangeType {
 }
 
 extension Database {
+	/// The action a busy handler requests.
+	public enum BusyHandlerResult: Sendable {
+		/// Try again to access the database.
+		case retry
+		/// Stop trying, so the operation fails with `SQLITE_BUSY`.
+		case fail
+	}
+
 	/// A hook that may be called when an attempt is made to access a locked database table.
 	///
-	/// - Parameter attempts: The number of times the busy handler has been called for the same event.
+	/// For example, to try up to five more times before failing:
+	/// ```swift
+	/// try db.setBusyHandler { attempts in
+	///     attempts < 5 ? .retry : .fail
+	/// }
+	/// ```
 	///
-	/// - Returns: `true` if the attempts to access the database should stop, `false` to continue.
+	/// - Parameter attempts: The number of times the busy handler has previously been called for the same event.
+	///
+	/// - Returns: ``BusyHandlerResult/retry`` to try again to access the database, or ``BusyHandlerResult/fail`` to stop.
 	///
 	/// - SeeAlso: [Register A Callback To Handle SQLITE_BUSY Errors](https://www.sqlite.org/c3ref/busy_handler.html).
-	public typealias BusyHandler = (_ attempts: Int) -> Bool
+	public typealias BusyHandler = (_ attempts: Int) -> BusyHandlerResult
 
 	/// Sets a callback that may be invoked when an attempt is made to access a locked database table.
 	///
@@ -250,7 +265,13 @@ extension Database {
 	public func setBusyHandler(_ block: @escaping BusyHandler) throws {
 		let context = HookContext(block)
 		guard sqlite3_busy_handler(db, { context, count in
-			Unmanaged<HookContext<BusyHandler>>.fromOpaque(context.unsafelyUnwrapped).takeUnretainedValue().block(Int(count)) ? 0 : 1
+			// A nonzero return tells SQLite to retry
+			switch Unmanaged<HookContext<BusyHandler>>.fromOpaque(context.unsafelyUnwrapped).takeUnretainedValue().block(Int(count)) {
+			case .retry:
+				return 1
+			case .fail:
+				return 0
+			}
 		}, Unmanaged.passUnretained(context).toOpaque()) == SQLITE_OK else {
 			throw DatabaseError("Error setting busy handler")
 		}

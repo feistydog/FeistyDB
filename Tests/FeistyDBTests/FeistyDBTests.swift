@@ -190,6 +190,12 @@ class FeistyDBTests: XCTestCase {
 		// A read-only BLOB can't be written
 		XCTAssertThrowsError(try bytes.withUnsafeBytes { try blob.write($0.baseAddress!, length: 4, at: 0) })
 
+		// Bind a zero-filled BLOB
+		let insert = try db.prepare(sql: "insert into t(b) values (?);")
+		try insert.bindZeroBLOB(length: 3, toParameter: 1)
+		try insert.execute()
+		XCTAssertEqual(try db.prepare(sql: "select b from t where rowid = ?;").bind(parameterValues: [db.lastInsertRowid]).scalar() as Data, Data(count: 3))
+
 		// Move the BLOB to another row
 		try db.execute(sql: "insert into t(b) values (x'0506');")
 		try blob.reopen(row: db.lastInsertRowid)
@@ -299,10 +305,10 @@ class FeistyDBTests: XCTestCase {
 		// A very long busy timeout is clamped
 		XCTAssertNoThrow(try db.setBusyTimeout(milliseconds: Int.max))
 
-		// Non-positive counts produce empty randomness
-		XCTAssertEqual(try SQLite.randomness(-1), Data())
-		XCTAssertEqual(try SQLite.randomness(0), Data())
-		XCTAssertEqual(try SQLite.randomness(16).count, 16)
+		// Non-positive counts return no bytes
+		XCTAssertEqual(try SQLite.randomBytes(count: -1), Data())
+		XCTAssertEqual(try SQLite.randomBytes(count: 0), Data())
+		XCTAssertEqual(try SQLite.randomBytes(count: 16).count, 16)
 	}
 
 	func testExplainChangesColumns() throws {
@@ -362,35 +368,20 @@ class FeistyDBTests: XCTestCase {
 	func testConfiguration() throws {
 		let db = try Database()
 
-		let flags: [ReferenceWritableKeyPath<Database, Bool>] = [
-			\.enforcesForeignKeyConstraints,
-			\.triggersAreEnabled,
-			\.viewsAreEnabled,
-			\.extensionLoadingIsEnabled,
-			\.checkpointOnCloseIsDisabled,
-			\.guaranteesQueryPlannerStability,
-			\.isDefensive,
-			\.schemaIsWritable,
-			\.usesLegacyAlterTable,
-			\.doubleQuotedStringsInDMLAreEnabled,
-			\.doubleQuotedStringsInDDLAreEnabled,
-			\.schemaIsTrusted,
-			\.reversesScanOrder,
-		]
-		for flag in flags {
-			let original = db[keyPath: flag]
-			db[keyPath: flag] = !original
-			XCTAssertEqual(db[keyPath: flag], !original, "\(flag)")
-			db[keyPath: flag] = original
-			XCTAssertEqual(db[keyPath: flag], original, "\(flag)")
+		for option in Database.ConfigurationOption.allCases {
+			let original = try db.isEnabled(option)
+			try db.setEnabled(!original, for: option)
+			XCTAssertEqual(try db.isEnabled(option), !original, "\(option)")
+			try db.setEnabled(original, for: option)
+			XCTAssertEqual(try db.isEnabled(option), original, "\(option)")
 		}
 
-#if ENABLE_STMT_SCANSTATUS
-		db.statementScanStatusIsEnabled = false
-		XCTAssertFalse(db.statementScanStatusIsEnabled)
-		db.statementScanStatusIsEnabled = true
-		XCTAssertTrue(db.statementScanStatusIsEnabled)
-#endif
+		// The option takes effect
+		try db.batch(sql: "create table parent(id integer primary key); create table child(parent_id references parent(id));")
+		try db.setEnabled(true, for: .foreignKeys)
+		XCTAssertThrowsError(try db.execute(sql: "insert into child(parent_id) values (1);"))
+		try db.setEnabled(false, for: .foreignKeys)
+		try db.execute(sql: "insert into child(parent_id) values (1);")
 	}
 
 	func testLimits() throws {
@@ -588,7 +579,7 @@ class FeistyDBTests: XCTestCase {
 				db.setCommitHook { _ = token; return true }
 				db.setRollbackHook { _ = token }
 				db.setUpdateHook { _, _, _, _ in _ = token }
-				try db.setBusyHandler { _ in _ = token; return false }
+				try db.setBusyHandler { _ in _ = token; return .fail }
 			}
 			XCTAssertNotNil(replaced)
 
@@ -612,7 +603,7 @@ class FeistyDBTests: XCTestCase {
 				let token = Token()
 				installed = token
 				db.setRollbackHook { _ = token }
-				try db.setBusyHandler { _ in _ = token; return false }
+				try db.setBusyHandler { _ in _ = token; return .fail }
 			}
 		}
 		XCTAssertNil(installed)
@@ -673,7 +664,7 @@ class FeistyDBTests: XCTestCase {
 		db.setWALCommitHook { _, _, _ in
 			replacementCalled = true
 		}
-		try db.setWALAutocheckpoint(1000)
+		try db.setWALAutocheckpoint(pageCount: 1000)
 		autocheckpoint = try db.prepare(sql: "pragma wal_autocheckpoint;").scalar()
 		XCTAssertEqual(autocheckpoint, 1000)
 		try db.execute(sql: "insert into t1(a) values (4);")
@@ -684,6 +675,44 @@ class FeistyDBTests: XCTestCase {
 		autocheckpoint = try db.prepare(sql: "pragma wal_autocheckpoint=200;").scalar()
 		XCTAssertEqual(autocheckpoint, 200)
 		db.removeWALCommitHook()
+	}
+
+	func testInMemoryAndTemporaryDatabases() throws {
+		for db in [try Database(), try Database.temporary()] {
+			try db.execute(sql: "create table t1(a);")
+			try db.execute(sql: "insert into t1(a) values (1);")
+			XCTAssertEqual(try db.prepare(sql: "select count(*) from t1;").scalar() as Int, 1)
+			// Neither database has a file of its own
+			XCTAssertThrowsError(try db.url(forSchema: "main"))
+		}
+	}
+
+	func testBusyHandler() throws {
+		let url = temporaryFileURL()
+		let writer = try Database(url: url)
+		try writer.execute(sql: "create table t1(a);")
+		let other = try Database(url: url)
+
+		var attempts = [Int]()
+		try other.setBusyHandler { attempt in
+			attempts.append(attempt)
+			return attempt < 2 ? .retry : .fail
+		}
+
+		// Hold a write lock so the other connection is busy
+		try writer.begin(type: .immediate)
+		XCTAssertThrowsError(try other.execute(sql: "insert into t1(a) values (1);")) { error in
+			guard case .busy = (error as? SQLiteError)?.code else {
+				return XCTFail("Unexpected error \(error)")
+			}
+		}
+		try writer.rollback()
+
+		// The handler retried twice, then failed on its third call
+		XCTAssertEqual(attempts, [0, 1, 2])
+
+		try other.removeBusyHandler()
+		try other.execute(sql: "insert into t1(a) values (1);")
 	}
 
 	func testWALCommitHookErrors() throws {
@@ -1436,7 +1465,7 @@ class FeistyDBTests: XCTestCase {
 		XCTAssertNoThrow(try SQLite.unregisterExtensions(.all))
 
 		try SQLite.shutdown()
-		XCTAssertEqual(try SQLite.randomness(8).count, 8)
+		XCTAssertEqual(try SQLite.randomBytes(count: 8).count, 8)
 
 		try SQLite.shutdown()
 		XCTAssertNoThrow(try SQLite.registerExtensions(.uuid))
@@ -2097,6 +2126,7 @@ class FeistyDBTests: XCTestCase {
 		var operations = [(table: String, changeType: Database.RowChangeType, isIndirect: Bool)]()
 		try changeset.operations { operation in
 			operations.append((operation.table, operation.changeType, operation.isIndirect))
+			XCTAssertEqual(try operation.primaryKeyColumns(), [true, false])
 		}
 		XCTAssertEqual(operations.map(\.table).sorted(), ["birds", "fish"])
 		XCTAssertTrue(operations.allSatisfy { $0.changeType == .insert && !$0.isIndirect })
@@ -2135,6 +2165,18 @@ class FeistyDBTests: XCTestCase {
 		XCTAssertThrowsError(try statement.originName(ofColumn: 2))
 	}
 #endif
+
+	func testSQL() throws {
+		let db = try Database()
+		let statement = try db.prepare(sql: "select ?, :b;")
+		XCTAssertEqual(statement.sql, "select ?, :b;")
+
+		try statement.bind(value: 1, toParameter: 1)
+		try statement.bind(value: "x", toParameter: ":b")
+		// The original SQL text is unaffected by bound parameters
+		XCTAssertEqual(statement.sql, "select ?, :b;")
+		XCTAssertEqual(statement.expandedSQL, "select 1, 'x';")
+	}
 
 #if ENABLE_NORMALIZE
 	func testNormalizedSQL() throws {

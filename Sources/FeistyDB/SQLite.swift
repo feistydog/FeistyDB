@@ -106,16 +106,16 @@ public enum SQLite {
 		} != 0
 	}
 
-	/// Generates `count` bytes of randomness.
+	/// Returns `count` bytes from SQLite's pseudo-random number generator.
 	///
-	/// - Parameter count: The number of random bytes to generate.
+	/// - Parameter count: The number of random bytes to return.
 	///
 	/// - Throws: An error if SQLite could not be initialized.
 	///
-	/// - Returns: A `Data` object containing `count` bytes of randomness, or an empty `Data` object if `count` is not positive.
+	/// - Returns: A `Data` object containing `count` random bytes, or an empty `Data` object if `count` is not positive.
 	///
 	/// - SeeAlso: [Pseudo-Random Number Generator](https://www.sqlite.org/c3ref/randomness.html).
-	public static func randomness(_ count: Int) throws -> Data {
+	public static func randomBytes(count: Int) throws -> Data {
 		guard count > 0 else {
 			return Data()
 		}

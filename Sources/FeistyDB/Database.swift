@@ -69,16 +69,41 @@ public final class Database {
 	/// `StaticSQLKey` which can't be equal to a caller's key.
 	private var statementCache = [AnyHashable: CachedStatement]()
 
-	/// Creates a connection to a temporary database.
+	/// Creates a connection to a new, empty in-memory database.
 	///
-	/// - Parameter inMemory: Whether the temporary database should be created in-memory or on-disk.
+	/// The database ceases to exist when the connection is closed.
 	///
 	/// - Throws: An error if the database could not be created.
-	public convenience init(inMemory: Bool = true) throws {
+	///
+	/// - SeeAlso: [In-Memory Databases](https://sqlite.org/inmemorydb.html).
+	public convenience init() throws {
+		try self.init(temporaryPath: ":memory:")
+	}
+
+	/// Creates a connection to a new, empty temporary database.
+	///
+	/// SQLite keeps a temporary database in memory but may write it to a private temporary
+	/// file when it grows, so it can be larger than an in-memory database. The file is deleted
+	/// when the connection is closed.
+	///
+	/// - Throws: An error if the database could not be created.
+	///
+	/// - Returns: A connection to the temporary database.
+	///
+	/// - SeeAlso: [Temporary Databases](https://sqlite.org/inmemorydb.html#temp_db).
+	public static func temporary() throws -> Database {
+		try Database(temporaryPath: "")
+	}
+
+	/// Creates a connection to an in-memory or temporary database.
+	///
+	/// - Parameter path: `:memory:` for an in-memory database or an empty string for a temporary database.
+	///
+	/// - Throws: An error if the database could not be created.
+	private convenience init(temporaryPath path: String) throws {
 		// SQLite may be built with SQLITE_OMIT_AUTOINIT, so ensure it is initialized before use
 		try SQLite.initialize()
 		var db: SQLiteDatabaseConnection?
-		let path = inMemory ? ":memory:" : ""
 		let result = sqlite3_open_v2(path, &db, SQLITE_OPEN_READWRITE | SQLITE_OPEN_CREATE, nil)
 		guard result == SQLITE_OK else {
 			sqlite3_close(db)
