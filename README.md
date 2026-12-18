@@ -75,6 +75,16 @@ Without `ENABLE_DATABASE_CONCURRENCY`, SQLite is built in single-thread mode (`S
 
 To change other SQLite options, add CSQLite as a direct dependency and enable the [traits](https://github.com/sbooth/CSQLite#customization) you need. Traits are combined across all packages in the build, so enabling a CSQLite trait in your package enables it for FeistyDB too. If a package requests `THREADSAFE_SERIALIZED`, it takes precedence over FeistyDB's multi-thread mode.
 
+#### WebAssembly
+
+FeistyDB builds for WebAssembly using a [Swift SDK for WebAssembly](https://www.swift.org/documentation/articles/wasm-getting-started.html). On WASI some features are unavailable or behave differently:
+
+- `DatabaseQueue` and `DatabaseReadQueue` are unavailable because Dispatch is unavailable. Use `DatabaseActor` for asynchronous access.
+- [WAL mode](https://sqlite.org/wal.html) is unavailable because SQLite doesn't support shared memory on WASI. `pragma journal_mode=wal` leaves the journal mode unchanged.
+- SQLite locks databases using a lock file ([`unix-dotfile`](https://sqlite.org/vfs.html)), so only one connection can hold a lock on a database at a time. While one connection is reading or writing, other connections to the same database, including readers, get `SQLITE_BUSY`.
+- SQLite extensions can't be loaded at run time.
+- Databases can only be opened in host directories the WebAssembly runtime makes available, which may not include the temporary directory.
+
 ## Quick Start
 
 ```swift
