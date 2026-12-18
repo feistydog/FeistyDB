@@ -1456,6 +1456,32 @@ class FeistyDBTests: XCTestCase {
 		XCTAssertEqual(u?.uuidString.lowercased(), s.lowercased())
 	}
 
+	func testAddExtensions() throws {
+		// Ensure no extensions are registered for all connections
+		try SQLite.unregisterExtensions(.all)
+
+		let db = try Database()
+		XCTAssertThrowsError(try db.prepare(sql: "select uuid();"))
+
+		try db.addExtensions([.uuid, .sha3])
+		let uuid: String = try db.prepare(sql: "select uuid();").scalar()
+		XCTAssertNotNil(UUID(uuidString: uuid))
+		let hash: Data = try db.prepare(sql: "select sha3('abc');").scalar()
+		XCTAssertEqual(hash.count, 32)
+		XCTAssertThrowsError(try db.prepare(sql: "select decimal_add('0.1', '0.2');"))
+
+		// Adding an extension again is harmless
+		try db.addExtensions(.all)
+		let sum: String = try db.prepare(sql: "select decimal_add('0.1', '0.2');").scalar()
+		XCTAssertEqual(sum, "0.3")
+		let series: [Int] = try db.prepare(sql: "select value from generate_series(1, 3);").column(0)
+		XCTAssertEqual(series, [1, 2, 3])
+
+		// Extensions are added to a single connection
+		let other = try Database()
+		XCTAssertThrowsError(try other.prepare(sql: "select uuid();"))
+	}
+
 	func testUseAfterShutdown() throws {
 		// SQLite must not be used without initialization, which is required after shutdown.
 		// Shutting down requires that no database connections are open.

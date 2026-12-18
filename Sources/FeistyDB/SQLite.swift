@@ -163,6 +163,9 @@ public enum SQLite {
 extension SQLite {
 	/// SQLite extensions included with FeistyDB.
 	///
+	/// Extensions can be registered for all future database connections using ``SQLite/registerExtensions(_:)``
+	/// or added to a single database connection using ``Database/addExtensions(_:)``.
+	///
 	/// - SeeAlso: [Run-Time Loadable Extensions](https://sqlite.org/loadext.html).
 	public struct Extensions: OptionSet, Sendable {
 		public let rawValue: Int
@@ -197,14 +200,15 @@ extension SQLite {
 		/// All extensions.
 		public static let all: Extensions = [.decimal, .ieee754, .series, .sha3, .uuid]
 
-		/// Each extension with the functions registering and unregistering it.
-		fileprivate static var registrations: [(option: Extensions, name: String, register: () -> Int32, unregister: () -> Int32)] {
+		/// Each extension with the functions registering and unregistering it for all database
+		/// connections, and adding it to a single database connection.
+		static var registrations: [(option: Extensions, name: String, register: () -> Int32, unregister: () -> Int32, add: (SQLiteDatabaseConnection?) -> Int32)] {
 			[
-				(.decimal, "decimal", csqlite_sqlite3_auto_extension_decimal, csqlite_sqlite3_cancel_auto_extension_decimal),
-				(.ieee754, "ieee754", csqlite_sqlite3_auto_extension_ieee754, csqlite_sqlite3_cancel_auto_extension_ieee754),
-				(.series, "series", csqlite_sqlite3_auto_extension_series, csqlite_sqlite3_cancel_auto_extension_series),
-				(.sha3, "sha3", csqlite_sqlite3_auto_extension_sha3, csqlite_sqlite3_cancel_auto_extension_sha3),
-				(.uuid, "uuid", csqlite_sqlite3_auto_extension_uuid, csqlite_sqlite3_cancel_auto_extension_uuid),
+				(.decimal, "decimal", csqlite_sqlite3_auto_extension_decimal, csqlite_sqlite3_cancel_auto_extension_decimal, csqlite_sqlite3_extension_decimal_init),
+				(.ieee754, "ieee754", csqlite_sqlite3_auto_extension_ieee754, csqlite_sqlite3_cancel_auto_extension_ieee754, csqlite_sqlite3_extension_ieee754_init),
+				(.series, "series", csqlite_sqlite3_auto_extension_series, csqlite_sqlite3_cancel_auto_extension_series, csqlite_sqlite3_extension_series_init),
+				(.sha3, "sha3", csqlite_sqlite3_auto_extension_sha3, csqlite_sqlite3_cancel_auto_extension_sha3, csqlite_sqlite3_extension_sha3_init),
+				(.uuid, "uuid", csqlite_sqlite3_auto_extension_uuid, csqlite_sqlite3_cancel_auto_extension_uuid, csqlite_sqlite3_extension_uuid_init),
 			]
 		}
 	}
