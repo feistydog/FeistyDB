@@ -21,7 +21,7 @@ let package = Package(
 	traits: [
 		.trait(
 			name: "ENABLE_DATABASE_CONCURRENCY",
-			description: "Includes DatabaseQueue, DatabaseReadQueue, and DatabaseActor, and builds SQLite in multi-thread mode (SQLITE_THREADSAFE=2)"
+			description: "Includes DatabaseActor, DatabaseQueue and DatabaseReadQueue where Dispatch is available, and builds SQLite in multi-thread mode (SQLITE_THREADSAFE=2)"
 		),
 		.trait(
 			name: "ENABLE_COLUMN_METADATA",
