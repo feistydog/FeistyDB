@@ -208,7 +208,7 @@ final class DatabaseActorTests: XCTestCase {
 	}
 
 	func testInitWithURL() async throws {
-		let url = URL(fileURLWithPath: NSTemporaryDirectory()).appendingPathComponent(UUID().uuidString)
+		let url = testFileDirectory.appendingPathComponent(UUID().uuidString)
 		addTeardownBlock {
 			try? FileManager.default.removeItem(at: url)
 		}

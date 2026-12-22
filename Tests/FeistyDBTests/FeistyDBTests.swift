@@ -9,14 +9,32 @@ import XCTest
 import CSQLite
 @testable import FeistyDB
 
+/// The directory in which tests create database files.
+///
+/// On WASI the runtime exposes only some host directories to the tests, which may not include
+/// the temporary directory.
+let testFileDirectory: URL = {
+#if os(WASI)
+	URL(fileURLWithPath: FileManager.default.currentDirectoryPath)
+#else
+	URL(fileURLWithPath: NSTemporaryDirectory())
+#endif
+}()
+
+/// Skips the current test on WASI, where SQLite doesn't support WAL mode because it lacks shared memory.
+func skipUnlessWALIsSupported() throws {
+#if os(WASI)
+	throw XCTSkip("SQLite doesn't support WAL mode on WASI")
+#endif
+}
+
 class FeistyDBTests: XCTestCase {
 	/// Creates a URL for a temporary file on disk. Registers a teardown block to
 	/// delete a file at that URL (if one exists) during test teardown.
 	func temporaryFileURL() -> URL {
-		// Create a URL for an unique file in the system's temporary directory.
-		let directory = NSTemporaryDirectory()
+		// Create a URL for an unique file in the test file directory.
 		let filename = UUID().uuidString
-		let fileURL = URL(fileURLWithPath: directory).appendingPathComponent(filename)
+		let fileURL = testFileDirectory.appendingPathComponent(filename)
 
 		// Add a teardown block to delete any file at `fileURL`.
 		addTeardownBlock {
@@ -610,6 +628,8 @@ class FeistyDBTests: XCTestCase {
 	}
 
 	func testWALCommitHook() throws {
+		try skipUnlessWALIsSupported()
+
 		let url = temporaryFileURL()
 		addTeardownBlock {
 			try? FileManager.default.removeItem(atPath: url.path + "-wal")
@@ -716,6 +736,8 @@ class FeistyDBTests: XCTestCase {
 	}
 
 	func testWALCommitHookErrors() throws {
+		try skipUnlessWALIsSupported()
+
 		let url = temporaryFileURL()
 		addTeardownBlock {
 			try? FileManager.default.removeItem(atPath: url.path + "-wal")
@@ -765,6 +787,8 @@ class FeistyDBTests: XCTestCase {
 	}
 
 	func testWALCommitHookDoesNotRetainDatabase() throws {
+		try skipUnlessWALIsSupported()
+
 		let url = temporaryFileURL()
 		addTeardownBlock {
 			try? FileManager.default.removeItem(atPath: url.path + "-wal")

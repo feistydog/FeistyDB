@@ -5,7 +5,8 @@
 // Part of https://github.com/feistydog/FeistyDB
 //
 
-#if ENABLE_DATABASE_CONCURRENCY
+// Dispatch is unavailable on some platforms, such as WASI
+#if ENABLE_DATABASE_CONCURRENCY && canImport(Dispatch)
 
 import Dispatch
 import Foundation
